@@ -105,6 +105,8 @@ class LocalMusicService:
         self._total_tracks = 0
         self._total_albums = 0
         self._total_artists = 0
+        self._art_upgrade_lock = threading.Lock()
+        self._art_upgrade_inflight: set[str] = set()
         
         self._init_db()
         self._update_counts()
@@ -157,6 +159,18 @@ class LocalMusicService:
                         artist TEXT NOT NULL,
                         role TEXT NOT NULL DEFAULT 'artist',
                         PRIMARY KEY (track_id, artist, role)
+                    )
+                """)
+                cursor.execute("""
+                    CREATE TABLE IF NOT EXISTS artwork_upgrades (
+                        album_id TEXT PRIMARY KEY,
+                        status TEXT NOT NULL,
+                        local_width INTEGER DEFAULT 0,
+                        local_height INTEGER DEFAULT 0,
+                        youtube_width INTEGER DEFAULT 0,
+                        youtube_height INTEGER DEFAULT 0,
+                        youtube_browse_id TEXT,
+                        checked_at REAL
                     )
                 """)
                 cursor.execute("CREATE INDEX IF NOT EXISTS idx_tracks_album ON tracks(album_id)")
@@ -1170,6 +1184,406 @@ class LocalMusicService:
         except Exception as e:
             logger.debug(f"Error extracting embedded artwork bytes from {file_path}: {e}")
         return None
+
+    @staticmethod
+    def _upgrade_yt_thumbnail_url(url: str) -> str:
+        """Upgrades Google/YouTube Music thumbnail URL to 1200x1200 master resolution."""
+        if not url:
+            return ""
+        upgraded = re.sub(r"=w\d+-h\d+[^?&]*", "=w1200-h1200-l90-rj", url)
+        upgraded = re.sub(r"=s\d+[^?&]*", "=s1200", upgraded)
+        return upgraded
+
+    @staticmethod
+    def _normalize_match_text(text: str) -> str:
+        """Normalizes album/artist strings for strict fuzzy comparison."""
+        if not text:
+            return ""
+        cleaned = re.sub(r"\([^)]*\)|\[[^\]]*\]", " ", text.lower())
+        cleaned = re.sub(r"[^a-z0-9]+", " ", cleaned)
+        return " ".join(cleaned.split())
+
+    @classmethod
+    def _find_best_youtube_album_match(
+        cls,
+        title: str,
+        artist: str,
+        candidates: List[Dict[str, Any]],
+        composer: str = "",
+    ) -> Optional[Dict[str, Any]]:
+        """Picks the best matching YouTube Music album candidate, or None if no strong match."""
+        norm_title = cls._normalize_match_text(title)
+        if not norm_title:
+            return None
+        title_tokens = set(norm_title.split())
+
+        generic_artists = {"", "various artists", "various", "compilations", "soundtrack", "unknown", "unknown artist"}
+        norm_artist = cls._normalize_match_text(artist)
+        norm_composer = cls._normalize_match_text(composer)
+        expected_artist_tokens: set[str] = set()
+        if norm_artist not in generic_artists:
+            expected_artist_tokens |= set(norm_artist.split())
+        if norm_composer not in generic_artists:
+            expected_artist_tokens |= set(norm_composer.split())
+
+        best_candidate = None
+        best_score = 0.0
+
+        for cand in candidates or []:
+            if not isinstance(cand, dict):
+                continue
+            thumb = cand.get("thumbnail") or ""
+            if not thumb and isinstance(cand.get("thumbnails"), list) and cand["thumbnails"]:
+                last_t = cand["thumbnails"][-1]
+                thumb = last_t.get("url", "") if isinstance(last_t, dict) else str(last_t)
+            if not thumb:
+                continue
+
+            cand_title_raw = cand.get("title") or ""
+            cand_norm_title = cls._normalize_match_text(cand_title_raw)
+            if not cand_norm_title:
+                continue
+            cand_title_tokens = set(cand_norm_title.split())
+
+            # Title similarity score
+            if cand_norm_title == norm_title:
+                title_score = 1.0
+            elif cand_norm_title.startswith(norm_title + " ") or norm_title.startswith(cand_norm_title + " "):
+                title_score = 0.88
+            else:
+                union = title_tokens | cand_title_tokens
+                inter = title_tokens & cand_title_tokens
+                title_score = (len(inter) / len(union)) if union else 0.0
+
+            if title_score < 0.75:
+                continue
+
+            # Artist similarity check when we have a non-generic local artist/composer
+            cand_artist_raw = cand.get("artist") or ""
+            if not cand_artist_raw and isinstance(cand.get("artists"), list):
+                cand_artist_raw = " ".join(
+                    a.get("name", "") if isinstance(a, dict) else str(a)
+                    for a in cand["artists"]
+                )
+            cand_artist_tokens = set(cls._normalize_match_text(cand_artist_raw).split())
+
+            artist_bonus = 0.0
+            if expected_artist_tokens:
+                if cand_artist_tokens & expected_artist_tokens:
+                    artist_bonus = 0.25
+                elif title_score < 1.0:
+                    # Reject partial title matches if artist doesn't match at all
+                    continue
+
+            total_score = title_score + artist_bonus
+            if total_score > best_score:
+                best_score = total_score
+                best_candidate = {**cand, "thumbnail": thumb}
+
+        return best_candidate
+
+    @staticmethod
+    def _get_image_dimensions(source: Any) -> Tuple[int, int]:
+        """Returns (width, height) from a file path or raw bytes, or (0, 0) on error."""
+        try:
+            import io
+            from PIL import Image
+
+            if isinstance(source, (bytes, bytearray)):
+                with Image.open(io.BytesIO(source)) as img:
+                    return int(img.width), int(img.height)
+            elif isinstance(source, str) and os.path.exists(source):
+                with Image.open(source) as img:
+                    return int(img.width), int(img.height)
+        except Exception:
+            pass
+        return 0, 0
+
+    @staticmethod
+    def _embed_artwork_in_track(file_path: str, jpeg_bytes: bytes, width: int, height: int) -> bool:
+        """Replaces embedded front-cover artwork in FLAC/MP3/MP4/Ogg/Opus without re-encoding audio."""
+        if not file_path or not os.path.exists(file_path) or not os.access(file_path, os.W_OK):
+            return False
+        try:
+            import base64
+            import mutagen
+            from mutagen.flac import FLAC, Picture
+            from mutagen.id3 import APIC, ID3
+            from mutagen.mp3 import MP3
+            from mutagen.mp4 import MP4, MP4Cover
+
+            audio = mutagen.File(file_path)
+            if audio is None:
+                return False
+
+            if isinstance(audio, FLAC):
+                pic = Picture()
+                pic.type = 3  # Front cover
+                pic.mime = "image/jpeg"
+                pic.desc = "Front Cover"
+                pic.width = width
+                pic.height = height
+                pic.depth = 24
+                pic.data = jpeg_bytes
+                audio.clear_pictures()
+                audio.add_picture(pic)
+                audio.save()
+                return True
+
+            if isinstance(audio, MP3):
+                if audio.tags is None:
+                    audio.add_tags()
+                audio.tags.delall("APIC")
+                audio.tags.add(
+                    APIC(
+                        encoding=3,
+                        mime="image/jpeg",
+                        type=3,
+                        desc="Cover",
+                        data=jpeg_bytes,
+                    )
+                )
+                audio.save()
+                return True
+
+            if isinstance(audio, MP4):
+                if audio.tags is None:
+                    audio.add_tags()
+                audio.tags["covr"] = [MP4Cover(jpeg_bytes, imageformat=MP4Cover.FORMAT_JPEG)]
+                audio.save()
+                return True
+
+            # Ogg Vorbis / Opus
+            if hasattr(audio, "tags") and audio.tags is not None and file_path.lower().endswith((".ogg", ".opus")):
+                pic = Picture()
+                pic.type = 3
+                pic.mime = "image/jpeg"
+                pic.desc = "Front Cover"
+                pic.width = width
+                pic.height = height
+                pic.depth = 24
+                pic.data = jpeg_bytes
+                audio.tags["metadata_block_picture"] = [base64.b64encode(pic.write()).decode("ascii")]
+                audio.save()
+                return True
+
+        except Exception as e:
+            logger.warning(f"Failed to embed artwork in {file_path}: {e}")
+        return False
+
+    def upgrade_album_artwork_from_youtube(
+        self,
+        album_id: str,
+        ytmusic_search_fn=None,
+        force: bool = False,
+        download_fn=None,
+    ) -> Optional[Dict[str, Any]]:
+        """
+        Checks YouTube Music for a matching album cover and upgrades Nivas cache,
+        album Folder.jpg, and embedded track artwork if YouTube's cover is strictly
+        higher resolution than the current local artwork.
+        """
+        if not album_id:
+            return None
+
+        with self._art_upgrade_lock:
+            if album_id in self._art_upgrade_inflight:
+                return None
+            self._art_upgrade_inflight.add(album_id)
+
+        try:
+            now = time.time()
+            with self._get_conn() as conn:
+                cursor = conn.cursor()
+                if not force:
+                    cursor.execute(
+                        "SELECT status, checked_at FROM artwork_upgrades WHERE album_id = ?",
+                        (album_id,),
+                    )
+                    prev = cursor.fetchone()
+                    if prev:
+                        if prev["status"] in ("upgraded", "kept_local"):
+                            return {"upgraded": False, "reason": prev["status"]}
+                        if prev["status"] == "no_match" and (now - float(prev["checked_at"] or 0)) < 30 * 86400:
+                            return {"upgraded": False, "reason": "no_match_cached"}
+
+                cursor.execute(
+                    "SELECT id, title, artist, folder_path FROM albums WHERE id = ?",
+                    (album_id,),
+                )
+                alb = cursor.fetchone()
+                if not alb or not alb["title"]:
+                    return None
+                title = alb["title"]
+                artist = alb["artist"] or ""
+                folder_path = alb["folder_path"]
+
+                cursor.execute(
+                    "SELECT id, file_path, composer FROM tracks WHERE album_id = ? ORDER BY disc_number ASC, track_number ASC",
+                    (album_id,),
+                )
+                track_rows = cursor.fetchall()
+
+            composer = next((r["composer"] for r in track_rows if r["composer"]), "") or ""
+
+            # Measure current local artwork resolution
+            cur_w, cur_h = 0, 0
+            existing_art_path = self.get_artwork_path(album_id)
+            if existing_art_path and os.path.exists(existing_art_path):
+                cur_w, cur_h = self._get_image_dimensions(existing_art_path)
+            if cur_w == 0 or cur_h == 0:
+                for trk in track_rows:
+                    fp = trk["file_path"]
+                    if fp and os.path.exists(fp):
+                        emb = self._extract_embedded_artwork_bytes(fp)
+                        if emb:
+                            cur_w, cur_h = self._get_image_dimensions(emb)
+                            if cur_w > 0 and cur_h > 0:
+                                break
+
+            # Search YouTube Music for the album
+            if ytmusic_search_fn is None:
+                from .ytmusic import ytmusic_service
+                ytmusic_search_fn = ytmusic_service.search
+
+            generic_artists = {"", "various artists", "various", "compilations", "soundtrack", "unknown", "unknown artist"}
+            search_artist = "" if artist.strip().lower() in generic_artists else artist.strip()
+            if not search_artist and composer.strip().lower() not in generic_artists:
+                search_artist = composer.strip()
+            clean_title = re.sub(r"\([^)]*\)|\[[^\]]*\]", " ", title).replace("_", " ").strip()
+            query = f"{search_artist} {clean_title}".strip() or title
+
+            candidates = ytmusic_search_fn(query, "albums") or []
+            match = self._find_best_youtube_album_match(title, artist, candidates, composer=composer)
+            if not match:
+                self._record_artwork_upgrade(album_id, "no_match", cur_w, cur_h, 0, 0, None, now)
+                return {"upgraded": False, "reason": "no_match"}
+
+            hi_res_url = self._upgrade_yt_thumbnail_url(match["thumbnail"])
+            if download_fn is not None:
+                raw_bytes = download_fn(hi_res_url)
+            else:
+                import urllib.request
+                req = urllib.request.Request(hi_res_url, headers={"User-Agent": "Mozilla/5.0"})
+                with urllib.request.urlopen(req, timeout=10) as resp:
+                    raw_bytes = resp.read()
+
+            if not raw_bytes:
+                self._record_artwork_upgrade(album_id, "no_match", cur_w, cur_h, 0, 0, match.get("browseId"), now)
+                return {"upgraded": False, "reason": "download_failed"}
+
+            import io
+            from PIL import Image
+
+            with Image.open(io.BytesIO(raw_bytes)) as img:
+                yt_w, yt_h = int(img.width), int(img.height)
+                # Ensure cover is valid and reasonably square (avoid wide video thumbnails)
+                aspect = (yt_w / yt_h) if yt_h else 0.0
+                if yt_w < 300 or yt_h < 300 or not (0.85 <= aspect <= 1.15):
+                    self._record_artwork_upgrade(album_id, "kept_local", cur_w, cur_h, yt_w, yt_h, match.get("browseId"), now)
+                    return {"upgraded": False, "reason": "invalid_yt_aspect"}
+
+                if (yt_w * yt_h) <= (cur_w * cur_h) or min(yt_w, yt_h) <= min(cur_w, cur_h):
+                    self._record_artwork_upgrade(album_id, "kept_local", cur_w, cur_h, yt_w, yt_h, match.get("browseId"), now)
+                    logger.info(
+                        "Keeping local artwork for '%s' (%dx%d >= YouTube %dx%d)",
+                        title, cur_w, cur_h, yt_w, yt_h,
+                    )
+                    return {"upgraded": False, "reason": "kept_local", "local_size": (cur_w, cur_h), "youtube_size": (yt_w, yt_h)}
+
+                out_buf = io.BytesIO()
+                img.convert("RGB").save(out_buf, format="JPEG", quality=92)
+                jpeg_bytes = out_buf.getvalue()
+
+            # 1. Atomically update Nivas artwork cache
+            cached_art = os.path.join(self.artwork_cache_dir, f"{album_id}.jpg")
+            tmp_cache = f"{cached_art}.tmp"
+            with open(tmp_cache, "wb") as f:
+                f.write(jpeg_bytes)
+            os.replace(tmp_cache, cached_art)
+
+            # 2. Update Folder.jpg (or existing cover image) on NAS if writable
+            folder_updated = False
+            if folder_path and os.path.isdir(folder_path) and os.access(folder_path, os.W_OK):
+                target_folder_art = os.path.join(folder_path, "Folder.jpg")
+                try:
+                    for fname in os.listdir(folder_path):
+                        if fname.lower() in ("folder.jpg", "folder.jpeg", "cover.jpg", "cover.jpeg"):
+                            target_folder_art = os.path.join(folder_path, fname)
+                            break
+                    tmp_folder = f"{target_folder_art}.tmp"
+                    with open(tmp_folder, "wb") as f:
+                        f.write(jpeg_bytes)
+                    os.replace(tmp_folder, target_folder_art)
+                    folder_updated = True
+                except Exception as e:
+                    logger.warning(f"Could not update folder artwork in {folder_path}: {e}")
+
+            # 3. Embed updated artwork directly into every audio track in the album
+            tracks_updated = 0
+            updated_track_stats: List[Tuple[int, float, str]] = []
+            for trk in track_rows:
+                fp = trk["file_path"]
+                if fp and self._embed_artwork_in_track(fp, jpeg_bytes, yt_w, yt_h):
+                    tracks_updated += 1
+                    try:
+                        st = os.stat(fp)
+                        updated_track_stats.append((st.st_size, st.st_mtime, trk["id"]))
+                    except OSError:
+                        pass
+
+            if updated_track_stats:
+                with self._get_conn() as conn:
+                    conn.executemany(
+                        "UPDATE tracks SET has_artwork = 1, file_size = ?, mtime = ? WHERE id = ?",
+                        updated_track_stats,
+                    )
+                    conn.execute("UPDATE albums SET has_artwork = 1 WHERE id = ?", (album_id,))
+
+            self._record_artwork_upgrade(album_id, "upgraded", cur_w, cur_h, yt_w, yt_h, match.get("browseId"), now)
+            logger.info(
+                "Upgraded artwork for '%s' (%dx%d -> %dx%d, folder=%s, tracks=%d/%d)",
+                title, cur_w, cur_h, yt_w, yt_h, folder_updated, tracks_updated, len(track_rows),
+            )
+            return {
+                "upgraded": True,
+                "album_id": album_id,
+                "old_size": (cur_w, cur_h),
+                "new_size": (yt_w, yt_h),
+                "folder_updated": folder_updated,
+                "tracks_updated": tracks_updated,
+                "cache_bust": int(now),
+            }
+        except Exception as e:
+            logger.warning(f"YouTube artwork upgrade failed for {album_id}: {e}")
+            return None
+        finally:
+            with self._art_upgrade_lock:
+                self._art_upgrade_inflight.discard(album_id)
+
+    def _record_artwork_upgrade(
+        self,
+        album_id: str,
+        status: str,
+        local_w: int,
+        local_h: int,
+        yt_w: int,
+        yt_h: int,
+        browse_id: Optional[str],
+        checked_at: float,
+    ) -> None:
+        try:
+            with self._get_conn() as conn:
+                conn.execute(
+                    """
+                    INSERT OR REPLACE INTO artwork_upgrades
+                    (album_id, status, local_width, local_height, youtube_width, youtube_height, youtube_browse_id, checked_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (album_id, status, local_w, local_h, yt_w, yt_h, browse_id, checked_at),
+                )
+        except Exception as e:
+            logger.debug(f"Failed to record artwork upgrade state for {album_id}: {e}")
 
     def _format_track_dict(self, row: sqlite3.Row) -> Dict[str, Any]:
         album_id = row["album_id"]

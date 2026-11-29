@@ -726,8 +726,54 @@ class PlayerEngine:
         loop = asyncio.get_running_loop()
         self._play_task = loop.create_task(self._orchestrate_playback(video_id, self.current_track, generation_id))
 
+        if is_local:
+            alb_id = track.get("albumId")
+            if not alb_id:
+                thumb = str(track.get("thumbnail") or "")
+                if thumb.startswith("/api/ytmusic/local/artwork/"):
+                    alb_id = thumb.split("/api/ytmusic/local/artwork/", 1)[1].split("?", 1)[0]
+            if alb_id:
+                loop.create_task(self._maybe_upgrade_local_artwork(alb_id))
+
         self._broadcast_state()
         return self.get_state()
+
+    async def _maybe_upgrade_local_artwork(self, album_id: str):
+        try:
+            from .local_music import local_music_service
+
+            loop = asyncio.get_running_loop()
+            result = await loop.run_in_executor(
+                None,
+                lambda: local_music_service.upgrade_album_artwork_from_youtube(
+                    album_id,
+                    ytmusic_search_fn=ytmusic_service.search,
+                ),
+            )
+            if not result or not result.get("upgraded"):
+                return
+
+            cache_bust = result.get("cache_bust") or int(time.time())
+            base_url = f"/api/ytmusic/local/artwork/{album_id}"
+            busted_url = f"{base_url}?v={cache_bust}"
+            updated = False
+
+            if self.current_track:
+                cur_thumb = str(self.current_track.get("thumbnail") or "")
+                if cur_thumb == base_url or cur_thumb.startswith(f"{base_url}?"):
+                    self.current_track["thumbnail"] = busted_url
+                    updated = True
+
+            for item in self.queue:
+                q_thumb = str(item.get("thumbnail") or "")
+                if q_thumb == base_url or q_thumb.startswith(f"{base_url}?"):
+                    item["thumbnail"] = busted_url
+                    updated = True
+
+            if updated:
+                self._broadcast_state()
+        except Exception as e:
+            logger.debug("Background YouTube artwork upgrade skipped for %s: %s", album_id, e)
 
     async def _fetch_autoplay_recommendations(self, video_id: str):
         try:
@@ -1776,7 +1822,7 @@ class PlayerEngine:
             return None
         try:
             if url.startswith("/api/ytmusic/local/artwork/"):
-                alb_id = url.split("/api/ytmusic/local/artwork/", 1)[1]
+                alb_id = url.split("/api/ytmusic/local/artwork/", 1)[1].split("?", 1)[0]
                 try:
                     from .local_music import local_music_service
                     art_file = local_music_service.get_artwork_path(alb_id)
