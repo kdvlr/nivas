@@ -234,17 +234,36 @@ class LocalMusicService:
         except Exception as e:
             logger.error(f"Error updating local music counts: {e}")
 
-    def start_background_scan(self, only_if_empty: bool = False):
+    def start_background_scan(
+        self,
+        only_if_empty: bool = False,
+        force: bool = False,
+        folder: Optional[str] = None,
+    ):
         """Spawns an asynchronous background scan if not already scanning."""
         if self._is_scanning:
             return
         if only_if_empty and self._total_tracks > 0:
             logger.info(f"Local music database already indexed ({self._total_tracks} tracks, {self._total_albums} albums). Reusing scan index.")
             return
-        threading.Thread(target=self.scan_library, daemon=True, name="local-music-scanner").start()
+        threading.Thread(
+            target=self.scan_library,
+            kwargs={"folder": folder, "force": force},
+            daemon=True,
+            name="local-music-scanner",
+        ).start()
 
-    def scan_library(self) -> Dict[str, Any]:
-        """Scans the music directory and populates SQLite index."""
+    def scan_library(
+        self,
+        folder: Optional[str] = None,
+        force: bool = False,
+        max_workers: int = 8,
+    ) -> Dict[str, Any]:
+        """Scans the music directory (or a single subfolder) and populates SQLite index.
+
+        Incremental by default: files whose (mtime, file_size) match SQLite skip
+        mutagen parsing completely. New/modified files are parsed concurrently.
+        """
         if self._is_scanning:
             return {"status": "already_scanning", "total_tracks": self._total_tracks}
 
@@ -252,29 +271,97 @@ class LocalMusicService:
             logger.info(f"Local music directory {self.music_dir} does not exist. Skipping scan.")
             return {"status": "directory_not_found", "path": self.music_dir}
 
+        music_real = os.path.realpath(self.music_dir)
+        scan_root = self.music_dir
+        is_partial = False
+        if folder:
+            candidate = folder if os.path.isabs(folder) else os.path.join(self.music_dir, folder)
+            cand_real = os.path.realpath(candidate)
+            try:
+                if os.path.commonpath([music_real, cand_real]) != music_real:
+                    return {"status": "invalid_folder", "path": folder}
+            except ValueError:
+                return {"status": "invalid_folder", "path": folder}
+            if not os.path.isdir(candidate):
+                return {"status": "directory_not_found", "path": candidate}
+            scan_root = os.path.normpath(candidate)
+            is_partial = (cand_real != music_real)
+
         self._is_scanning = True
         start_time = time.time()
-        logger.info(f"Starting local music scan in {self.music_dir}...")
+        logger.info(
+            "Starting local music scan in %s (force=%s, partial=%s, workers=%d)...",
+            scan_root,
+            force,
+            is_partial,
+            max_workers,
+        )
 
         # Import mutagen dynamically
         try:
             import mutagen
-            from mutagen.easyid3 import EasyID3
-            from mutagen.mp4 import MP4
-            from mutagen.flac import FLAC
-            from mutagen.id3 import ID3, APIC
         except ImportError:
             logger.warning("Mutagen is not installed. Scanning metadata via basic path heuristic.")
             mutagen = None
 
-        discovered_tracks = []
+        from concurrent.futures import ThreadPoolExecutor, as_completed
+
+        existing_by_path: Dict[str, Dict[str, Any]] = {}
+        existing_album_comp: Dict[str, int] = {}
+        if not force:
+            try:
+                with self._get_conn() as conn:
+                    conn.row_factory = sqlite3.Row
+                    cursor = conn.cursor()
+                    if is_partial:
+                        prefix = scan_root.rstrip(os.sep) + os.sep
+                        cursor.execute(
+                            "SELECT * FROM tracks WHERE file_path LIKE ?",
+                            (prefix + "%",),
+                        )
+                    else:
+                        cursor.execute("SELECT * FROM tracks")
+                    for row in cursor.fetchall():
+                        d = dict(row)
+                        existing_by_path[d["file_path"]] = d
+                    cursor.execute("SELECT id, is_compilation FROM albums")
+                    for row in cursor.fetchall():
+                        existing_album_comp[row["id"]] = int(row["is_compilation"] or 0)
+            except Exception as e:
+                logger.warning(f"Could not preload existing track cache (falling back to full parse): {e}")
+
         scanned_track_ids = set()
-        album_map = {}  # album_id -> dict
+        album_map: Dict[str, Dict[str, Any]] = {}
+        to_parse = []
+        tracks_skipped = 0
+        tracks_parsed = 0
         batch_size = 100
-        uncommitted_tracks = []
+        uncommitted_tracks: List[Dict[str, Any]] = []
+
+        def _fold_album(track_info: Dict[str, Any], folder_path: str):
+            alb_id = track_info["album_id"]
+            if alb_id not in album_map:
+                album_map[alb_id] = {
+                    "id": alb_id,
+                    "title": track_info["album"],
+                    "artist": track_info.get("album_artist") or track_info["artist"],
+                    "year": track_info["year"],
+                    "track_count": 0,
+                    "has_artwork": track_info["has_artwork"],
+                    "folder_path": folder_path,
+                    "is_compilation": track_info.get(
+                        "is_compilation", existing_album_comp.get(alb_id, 0)
+                    ),
+                    "formats": set(),
+                }
+            album_map[alb_id]["track_count"] += 1
+            if track_info["has_artwork"]:
+                album_map[alb_id]["has_artwork"] = 1
+            if track_info.get("file_format"):
+                album_map[alb_id]["formats"].add(track_info["file_format"])
 
         try:
-            for root, dirs, files in os.walk(self.music_dir):
+            for root, dirs, files in os.walk(scan_root):
                 # Exclude hidden and system directories (e.g. .AppleDouble, .Trashes)
                 dirs[:] = [d for d in dirs if not d.startswith(".")]
 
@@ -298,48 +385,55 @@ class LocalMusicService:
                     except OSError:
                         continue
 
-                    try:
-                        track_info = self._extract_metadata(full_path, file, root, ext, mutagen, folder_has_art)
-                        track_info["file_size"] = file_size
-                        track_info["mtime"] = mtime
-                        discovered_tracks.append(track_info)
-                        scanned_track_ids.add(track_info["id"])
-                        uncommitted_tracks.append(track_info)
+                    cached = existing_by_path.get(full_path)
+                    if (
+                        cached is not None
+                        and not force
+                        and cached.get("file_size") == file_size
+                        and abs((cached.get("mtime") or 0.0) - mtime) < 1e-3
+                        and (not folder_has_art or cached.get("has_artwork") == 1)
+                    ):
+                        tracks_skipped += 1
+                        scanned_track_ids.add(cached["id"])
+                        _fold_album(cached, root)
+                        continue
 
-                        # Group into albums using resolved album_artist
-                        alb_id = track_info["album_id"]
-                        if alb_id not in album_map:
-                            album_map[alb_id] = {
-                                "id": alb_id,
-                                "title": track_info["album"],
-                                "artist": track_info["album_artist"],
-                                "year": track_info["year"],
-                                "track_count": 0,
-                                "has_artwork": track_info["has_artwork"],
-                                "folder_path": root,
-                                "is_compilation": track_info.get("is_compilation", 0),
-                                "formats": set(),
-                            }
-                        album_map[alb_id]["track_count"] += 1
-                        if track_info["has_artwork"]:
-                            album_map[alb_id]["has_artwork"] = 1
-                        if track_info.get("file_format"):
-                            album_map[alb_id]["formats"].add(track_info["file_format"])
+                    to_parse.append((full_path, file, root, ext, folder_has_art, file_size, mtime))
 
-                        if len(uncommitted_tracks) >= batch_size:
-                            self._commit_track_batch(uncommitted_tracks)
-                            uncommitted_tracks = []
-                            self._total_tracks = len(discovered_tracks)
-                            self._total_albums = len(album_map)
-                    except Exception as e:
-                        logger.debug(f"Error parsing track {full_path}: {e}")
+            if to_parse:
+                def _parse_one(item):
+                    full_path, file, root, ext, folder_has_art, file_size, mtime = item
+                    track_info = self._extract_metadata(full_path, file, root, ext, mutagen, folder_has_art)
+                    track_info["file_size"] = file_size
+                    track_info["mtime"] = mtime
+                    return track_info, root
 
-            # Commit remaining tracks
+                worker_count = max(1, min(max_workers, len(to_parse)))
+                with ThreadPoolExecutor(max_workers=worker_count, thread_name_prefix="music-tag") as pool:
+                    futures = [pool.submit(_parse_one, item) for item in to_parse]
+                    for fut in as_completed(futures):
+                        try:
+                            track_info, root = fut.result()
+                            tracks_parsed += 1
+                            scanned_track_ids.add(track_info["id"])
+                            uncommitted_tracks.append(track_info)
+                            _fold_album(track_info, root)
+
+                            if len(uncommitted_tracks) >= batch_size:
+                                self._commit_track_batch(uncommitted_tracks)
+                                uncommitted_tracks = []
+                                if not is_partial:
+                                    self._total_tracks = tracks_skipped + tracks_parsed
+                                    self._total_albums = len(album_map)
+                        except Exception as e:
+                            logger.debug(f"Error parsing track during parallel scan: {e}")
+
+            # Commit remaining newly parsed tracks
             if uncommitted_tracks:
                 self._commit_track_batch(uncommitted_tracks)
                 uncommitted_tracks = []
 
-            # Save all albums and clean up deleted files
+            # Save albums and clean up deleted files
             with self._get_conn() as conn:
                 cursor = conn.cursor()
                 album_rows = [
@@ -351,24 +445,34 @@ class LocalMusicService:
                     )
                     for a in album_map.values()
                 ]
-                cursor.executemany("""
-                    INSERT OR REPLACE INTO albums (
-                        id, title, artist, year, track_count, has_artwork, folder_path, is_compilation, file_format
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """, album_rows)
+                if album_rows:
+                    cursor.executemany("""
+                        INSERT OR REPLACE INTO albums (
+                            id, title, artist, year, track_count, has_artwork, folder_path, is_compilation, file_format
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """, album_rows)
 
-                # Clean up tracks no longer on disk if scan discovered tracks
-                if scanned_track_ids:
+                # Clean up tracks no longer on disk (scoped to scan_root for partial scans)
+                if is_partial:
+                    prefix = scan_root.rstrip(os.sep) + os.sep
+                    cursor.execute("SELECT id FROM tracks WHERE file_path LIKE ?", (prefix + "%",))
+                    existing_ids = {row[0] for row in cursor.fetchall()}
+                    deleted_ids = existing_ids - scanned_track_ids
+                elif scanned_track_ids:
                     cursor.execute("SELECT id FROM tracks")
                     existing_ids = {row[0] for row in cursor.fetchall()}
                     deleted_ids = existing_ids - scanned_track_ids
-                    if deleted_ids:
-                        logger.info(f"Pruning {len(deleted_ids)} deleted tracks from database.")
-                        for chunk_start in range(0, len(deleted_ids), 500):
-                            chunk = list(deleted_ids)[chunk_start:chunk_start + 500]
-                            placeholders = ','.join('?' for _ in chunk)
-                            cursor.execute(f"DELETE FROM tracks WHERE id IN ({placeholders})", chunk)
-                            cursor.execute(f"DELETE FROM track_artists WHERE track_id IN ({placeholders})", chunk)
+                else:
+                    deleted_ids = set()
+
+                if deleted_ids:
+                    logger.info(f"Pruning {len(deleted_ids)} deleted tracks from database.")
+                    deleted_list = list(deleted_ids)
+                    for chunk_start in range(0, len(deleted_list), 500):
+                        chunk = deleted_list[chunk_start:chunk_start + 500]
+                        placeholders = ','.join('?' for _ in chunk)
+                        cursor.execute(f"DELETE FROM tracks WHERE id IN ({placeholders})", chunk)
+                        cursor.execute(f"DELETE FROM track_artists WHERE track_id IN ({placeholders})", chunk)
 
                 # Purge any dot-underscore or orphaned records
                 cursor.execute("DELETE FROM tracks WHERE file_path LIKE '%/._%' OR file_path LIKE '%/.%'")
@@ -380,10 +484,20 @@ class LocalMusicService:
             self._last_scan_time = time.time()
             self._update_counts()
             elapsed = time.time() - start_time
-            logger.info(f"Local music scan complete in {elapsed:.2f}s: {self._total_tracks} tracks, {self._total_albums} albums, {self._total_artists} artists.")
+            logger.info(
+                "Local music scan complete in %.2fs: %d total (%d parsed, %d unchanged/skipped), %d albums, %d artists.",
+                elapsed,
+                tracks_skipped + tracks_parsed,
+                tracks_parsed,
+                tracks_skipped,
+                self._total_albums,
+                self._total_artists,
+            )
             return {
                 "status": "success",
-                "tracks_scanned": len(discovered_tracks),
+                "tracks_scanned": tracks_skipped + tracks_parsed,
+                "tracks_parsed": tracks_parsed,
+                "tracks_skipped": tracks_skipped,
                 "albums_scanned": len(album_map),
                 "duration_seconds": elapsed,
             }

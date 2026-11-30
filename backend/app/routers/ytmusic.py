@@ -153,9 +153,9 @@ def get_local_status():
     return local_music_service.get_status()
 
 @router.post("/local/scan")
-def trigger_local_scan():
-    local_music_service.start_background_scan()
-    return {"status": "scanning_started"}
+def trigger_local_scan(force: bool = False, folder: Optional[str] = None):
+    local_music_service.start_background_scan(force=force, folder=folder)
+    return {"status": "scanning_started", "force": force, "folder": folder}
 
 @router.get("/local/artists")
 def get_local_artists():
