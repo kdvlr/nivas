@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  BOTTOM_ELF_SCHEDULE_MS,
   christmasPhotoYear,
   computeDailyChoresComplete,
   getAdventOrnamentCount,
@@ -8,6 +9,7 @@ import {
   getSantaRouteStop,
   isChristmasDayActive,
   isChristmasEveEvening,
+  pickFrameElfPlacement,
 } from './decemberMagic.ts'
 
 describe('December & Christmas slideshow helpers', () => {
@@ -70,5 +72,15 @@ describe('December & Christmas slideshow helpers', () => {
       ),
       { total: 2, done: 2, allDone: true },
     )
+  })
+
+  it('alternates frame elves between top-sitting and bottom-leaning poses and finishes duck sequence within slide duration', () => {
+    assert.equal(pickFrameElfPlacement(0), 'top')
+    assert.equal(pickFrameElfPlacement(1), 'bottom')
+    assert.equal(pickFrameElfPlacement(42, 'bottom'), 'bottom')
+    assert.equal(pickFrameElfPlacement(43, 'top'), 'top')
+    assert.equal(BOTTOM_ELF_SCHEDULE_MS[0][1], 'peek')
+    assert.equal(BOTTOM_ELF_SCHEDULE_MS.at(-1)?.[1], 'gone')
+    assert.ok((BOTTOM_ELF_SCHEDULE_MS.at(-1)?.[0] ?? 0) < 9000)
   })
 })

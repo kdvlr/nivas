@@ -114,3 +114,21 @@ export function computeDailyChoresComplete(
   const done = todays.filter((c) => Boolean(c.completed)).length
   return { total, done, allDone: total > 0 && done >= total }
 }
+
+export type FrameElfPlacement = 'top' | 'bottom'
+export type BottomElfPhase = 'peek' | 'lean' | 'surprised' | 'duck' | 'gone'
+
+export const BOTTOM_ELF_SCHEDULE_MS: Array<[number, BottomElfPhase]> = [
+  [0, 'peek'],
+  [900, 'lean'],
+  [4300, 'surprised'],
+  [5250, 'duck'],
+  [5850, 'gone'],
+]
+
+/** Picks whether a December photo frame hosts an elf sitting on top or peeking/leaning at the bottom border. */
+export function pickFrameElfPlacement(seed: number, forcedPlacement?: string | null): FrameElfPlacement {
+  const override = forcedPlacement?.toLowerCase()
+  if (override === 'top' || override === 'bottom') return override
+  return Math.abs(Math.trunc(seed)) % 2 === 0 ? 'top' : 'bottom'
+}
