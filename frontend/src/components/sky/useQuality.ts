@@ -11,9 +11,9 @@ const forcedTier = (): Quality | null => {
   return v === 'high' || v === 'medium' || v === 'low' ? (v as Quality) : null
 }
 
-// v2: v1 latched devices to 'low' permanently, which silently removed every
-// sky effect. Renaming the key discards those stale verdicts.
-const STORAGE_KEY = 'nivas-sky-quality-v2'
+// v3: discard stale 'low' verdicts measured before Live Photos moved to
+// staggered 30fps Main@3.1 streams so Android kiosks re-benchmark cleanly.
+const STORAGE_KEY = 'nivas-sky-quality-v3'
 
 function stored(): Quality | null {
   try {

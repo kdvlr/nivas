@@ -36,6 +36,11 @@ PLAYBACK_DIR.mkdir(parents=True, exist_ok=True)
 # Cap on the long edge: the kiosk is 1920x1080, so anything larger is wasted.
 MAX_W = 1920
 MAX_H = 1080
+# Live Photo / micro-clip cap: paired portrait cards are ~800px on a 1080p kiosk,
+# so 960px @ 30fps Main@3.1 silent H.264 decodes ~5x lighter on Android MediaCodec.
+LIVE_MAX_EDGE = 960
+LIVE_DURATION_THRESHOLD_SEC = 6.5
+PLAYBACK_PROFILE_TAG = "v2_fps30_main31"
 
 
 @dataclass
@@ -93,7 +98,8 @@ def _key(src: Path, kind: str) -> str:
     # configured photos dir) and the request handlers (which resolve to an
     # absolute path) agree on the same cache entry.
     st = src.stat()
-    raw = f"{src.resolve().as_posix()}_{st.st_mtime}_{st.st_size}_{kind}_{MAX_W}x{MAX_H}"
+    profile = f"{MAX_W}x{MAX_H}_{PLAYBACK_PROFILE_TAG}" if kind == "playback" else f"{MAX_W}x{MAX_H}"
+    raw = f"{src.resolve().as_posix()}_{st.st_mtime}_{st.st_size}_{kind}_{profile}"
     return hashlib.md5(raw.encode()).hexdigest()
 
 
@@ -170,8 +176,66 @@ def make_poster(src: Path) -> Path | None:
         return None
 
 
+def _probe_duration(ff: str, src: Path) -> float | None:
+    """Return video duration in seconds via ffprobe, or None if unavailable."""
+    ffprobe = shutil.which("ffprobe") or str(Path(ff).with_name("ffprobe"))
+    if not Path(ffprobe).is_file():
+        return None
+    try:
+        proc = subprocess.run(
+            [
+                ffprobe,
+                "-v", "error",
+                "-show_entries", "format=duration",
+                "-of", "default=noprint_wrappers=1:nokey=1",
+                str(src),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=False,
+        )
+        if proc.returncode == 0 and proc.stdout.strip():
+            return float(proc.stdout.strip())
+    except Exception:
+        pass
+    return None
+
+
+def _build_playback_cmd(ff: str, src: Path, tmp: Path, is_live_clip: bool) -> list[str]:
+    """Build ffmpeg transcode flags tuned for kiosk hardware decoding."""
+    if is_live_clip:
+        vf = (
+            f"scale='min({LIVE_MAX_EDGE},iw)':'min({LIVE_MAX_EDGE},ih)'"
+            ":force_original_aspect_ratio=decrease:force_divisible_by=2,fps=30"
+        )
+        quality_flags = ["-crf", "24", "-maxrate", "1500k", "-bufsize", "3M"]
+        # Live Photos are always muted in gallery & slideshow; omitting AAC avoids spinning up audio codecs.
+        audio_flags = ["-an"]
+    else:
+        vf = (
+            f"scale='min({MAX_W},iw)':'min({MAX_H},ih)'"
+            ":force_original_aspect_ratio=decrease:force_divisible_by=2,fps=30"
+        )
+        quality_flags = ["-crf", "23", "-maxrate", "3M", "-bufsize", "6M"]
+        audio_flags = ["-c:a", "aac", "-b:a", "128k", "-ac", "2"]
+
+    return [
+        ff, "-y", "-loglevel", "error",
+        "-i", str(src),
+        "-vf", vf,
+        "-c:v", "libx264", "-preset", "veryfast",
+        *quality_flags,
+        "-pix_fmt", "yuv420p",
+        "-profile:v", "main", "-level", "3.1",
+        *audio_flags,
+        "-movflags", "+faststart",
+        str(tmp),
+    ]
+
+
 def make_playback(src: Path) -> Path | None:
-    """Transcode to 1080p-capped H.264/AAC, streamable from the first byte."""
+    """Transcode to Android-friendly 30fps Main@3.1 H.264 MP4 with +faststart."""
     ff = ffmpeg_path()
     if ff is None:
         return None
@@ -180,22 +244,9 @@ def make_playback(src: Path) -> Path | None:
         if out.exists():
             return out
         tmp = out.with_suffix(".tmp.mp4")
-        ok = _run(
-        [
-            ff, "-y", "-loglevel", "error",
-            "-i", str(src),
-            "-vf", f"scale='min({MAX_W},iw)':'min({MAX_H},ih)':force_original_aspect_ratio=decrease:force_divisible_by=2",
-            "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
-            "-maxrate", "3M", "-bufsize", "6M",
-            "-pix_fmt", "yuv420p",
-            "-profile:v", "high", "-level", "4.0",
-            # audio may be absent; -c:a is ignored gracefully when there's no track
-            "-c:a", "aac", "-b:a", "128k", "-ac", "2",
-            "-movflags", "+faststart",
-            str(tmp),
-        ],
-        timeout=45 * 60,
-    )
+        dur = _probe_duration(ff, src)
+        is_live_clip = dur is not None and dur <= LIVE_DURATION_THRESHOLD_SEC
+        ok = _run(_build_playback_cmd(ff, src, tmp, is_live_clip), timeout=45 * 60)
         if ok and tmp.exists() and tmp.stat().st_size > 0:
             tmp.replace(out)
             return out

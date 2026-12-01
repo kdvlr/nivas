@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef, useId, useCallback } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion, AnimatePresence, useIsPresent } from 'framer-motion'
+import { getPlayableSlideIndices, isMediaAutoplayable } from '../lib/slideshowVideoHelper'
 import { autumnVisits } from '../lib/autumnAmbience'
 import { playBalloonPopSound } from '../lib/useAudioChime'
 import Icon from './Icon'
@@ -5403,14 +5404,20 @@ function CelestialGlow({ phase, kind, hideMoon = false }: SkyState & { hideMoon?
 
 interface CleanVideoProps extends React.VideoHTMLAttributes<HTMLVideoElement> {
   src: string
+  onReady?: () => void
 }
 
-function CleanVideo({ src, ...props }: CleanVideoProps) {
+function CleanVideo({ src, onReady, onError, ...props }: CleanVideoProps) {
   const videoRef = useRef<HTMLVideoElement>(null)
+  const disposedRef = useRef(false)
 
   useEffect(() => {
+    disposedRef.current = false
     const el = videoRef.current
     if (el) {
+      if (src && el.getAttribute('src') !== src) {
+        el.setAttribute('src', src)
+      }
       el.muted = true
       el.defaultMuted = true
       const p = el.play()
@@ -5421,19 +5428,31 @@ function CleanVideo({ src, ...props }: CleanVideoProps) {
       }
     }
     return () => {
+      disposedRef.current = true
       if (el) {
         try {
           el.pause()
-          el.src = ""
+          el.removeAttribute('src')
           el.load()
-        } catch (e) {
+        } catch {
           // ignore
         }
       }
     }
   }, [src])
 
-  return <video ref={videoRef} src={src} {...props} />
+  return (
+    <video
+      ref={videoRef}
+      src={src}
+      onPlaying={onReady}
+      onCanPlay={onReady}
+      onError={(e) => {
+        if (!disposedRef.current) onError?.(e)
+      }}
+      {...props}
+    />
+  )
 }
 
 /**
@@ -5475,12 +5494,15 @@ interface RigProps {
   pair: boolean
   pairIdx: number
   quality: Quality
+  videoActive?: boolean
   seasonalDate?: Date
   onOpenVideo: (url: string) => void
 }
 
-function PhotoRig({ item, phase, kind, index, pair, pairIdx, quality, seasonalDate, onOpenVideo }: RigProps) {
+function PhotoRig({ item, phase, kind, index, pair, pairIdx, quality, videoActive = true, seasonalDate, onOpenVideo }: RigProps) {
   const [mediaFailed, setMediaFailed] = useState(false)
+  const [videoReady, setVideoReady] = useState(false)
+  const isPresent = useIsPresent()
   // On the lowest tier the perpetual sway is dropped: the entrance drift still
   // reads as floating, but nothing animates once a photo has settled.
   const diwali = isDiwaliSeason(seasonalDate)
@@ -5505,12 +5527,17 @@ function PhotoRig({ item, phase, kind, index, pair, pairIdx, quality, seasonalDa
         ? '0 0 24px 4px rgba(150,185,255,0.18), '
         : ''
   const matShadow = `${ambient}0 4px 10px rgba(0,0,0,0.3), 0 16px 36px rgba(0,0,0,0.4)`
-  // Original camera clips are never autoplayed. A verified playback derivative
-  // is the only video source eligible for unattended slideshow playback.
+  // Original camera clips are never autoplayed. Live Photos always use their
+  // lightweight 30fps Main@3.1 derivative; long videos respect quality tier.
+  // Never overlap exiting or paired hardware decoders on Android WebViews.
   const seasonalNow = seasonalDate ?? getSeasonalDate()
   const harvestExpress = isThanksgivingWeek(seasonalNow)
   const autumnCard = isAutumnScene(seasonalNow) && !harvestExpress
-  const autoplayable = quality !== 'low' && !!item.playbackUrl
+  const autoplayable = isMediaAutoplayable(item, quality)
+  const shouldPlayVideo = autoplayable && isPresent && videoActive
+  useEffect(() => {
+    if (!shouldPlayVideo) setVideoReady(false)
+  }, [shouldPlayVideo])
   const tilt = harvestExpress
     ? (pair ? (pairIdx === 0 ? -1.1 : 1.1) : -0.7)
     : ((seed % 44) / 10 - 2.2) * (pairIdx === 1 ? -1 : 1) * (diwali ? 0.35 : autumnCard ? 0.45 : 1)
@@ -5532,18 +5559,23 @@ function PhotoRig({ item, phase, kind, index, pair, pairIdx, quality, seasonalDa
         )
       ) : item.type === 'image' ? (
         <img src={item.displayUrl || item.url} decoding="async" onError={() => setMediaFailed(true)} className="w-full h-full object-contain pointer-events-none" />
-      ) : item.type === 'live_photo' && item.videoUrl ? (
-        autoplayable ? (
-          <CleanVideo key={item.videoUrl} src={item.playbackUrl!} onError={() => setMediaFailed(true)} autoPlay muted playsInline loop className="w-full h-full object-contain pointer-events-none" />
-        ) : (
+      ) : (item.type === 'live_photo' && item.videoUrl) || item.type === 'video' ? (
+        <>
           <VideoStill item={item} />
-        )
-      ) : item.type === 'video' ? (
-        autoplayable ? (
-          <CleanVideo key={item.url} src={item.playbackUrl!} onError={() => setMediaFailed(true)} autoPlay muted playsInline loop className="w-full h-full object-contain pointer-events-none" />
-        ) : (
-          <VideoStill item={item} />
-        )
+          {shouldPlayVideo && (
+            <CleanVideo
+              key={item.type === 'live_photo' ? item.videoUrl : item.url}
+              src={item.playbackUrl!}
+              onReady={() => setVideoReady(true)}
+              onError={() => setMediaFailed(true)}
+              autoPlay
+              muted
+              playsInline
+              loop
+              className={`absolute inset-0 w-full h-full object-contain pointer-events-none transition-opacity duration-200 ${videoReady ? 'opacity-100' : 'opacity-0'}`}
+            />
+          )}
+        </>
       ) : null}
       {(item.type === 'video' || item.type === 'live_photo') && (
         <div className="absolute bottom-2 right-2 z-10 w-8 h-8 rounded-full bg-black/45 border border-white/40 flex items-center justify-center pointer-events-none">
@@ -6191,6 +6223,35 @@ export default function Slideshow({
   const items = activeSlide?.items ?? []
   const pair = items.length > 1
 
+  // Keep at most 1 active hardware <video> decoder at a time on the slide, and
+  // wait briefly after slide mount so entrance frames never contend with MediaCodec.
+  const playableIndices = useMemo(
+    () => getPlayableSlideIndices(items, quality),
+    [items, quality]
+  )
+  const playableKey = playableIndices.join(',')
+  const [activeVideoSlot, setActiveVideoSlot] = useState<number | null>(null)
+  useEffect(() => {
+    if (!showPhotos || playableIndices.length === 0) {
+      setActiveVideoSlot(null)
+      return
+    }
+    setActiveVideoSlot(null)
+    const startTimer = setTimeout(() => {
+      setActiveVideoSlot(playableIndices[0])
+    }, 250)
+    let handoffTimer: ReturnType<typeof setTimeout> | undefined
+    if (playableIndices.length > 1) {
+      handoffTimer = setTimeout(() => {
+        setActiveVideoSlot(playableIndices[1])
+      }, thanksgivingExpress ? 6000 : 4500)
+    }
+    return () => {
+      clearTimeout(startTimer)
+      if (handoffTimer) clearTimeout(handoffTimer)
+    }
+  }, [currentIdx, showPhotos, playableKey, thanksgivingExpress])
+
   // Secondary timezone formatting for the clock overlay
   const secondaryTz = config?.secondary_tz || 'Asia/Kolkata'
   const secondaryEmoji = config?.secondary_tz_emoji || '🇮🇳'
@@ -6436,6 +6497,7 @@ export default function Slideshow({
               pair={pair}
               pairIdx={idx}
               quality={quality}
+              videoActive={activeVideoSlot === idx}
               seasonalDate={seasonalDate}
               onOpenVideo={setSelectedVideo}
             />

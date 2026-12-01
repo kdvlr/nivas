@@ -36,6 +36,7 @@ const formatDate = (dateStr?: string | null) => {
 // Sub-component for individual media grid tiles to isolate state and performance
 const MediaTile = ({ item, onClick }: { item: MediaItem; onClick: () => void }) => {
   const [isPlaying, setIsPlaying] = useState(false)
+  const [videoReady, setVideoReady] = useState(false)
   const [imgError, setImgError] = useState(false)
   const videoRef = useRef<HTMLVideoElement>(null)
   const fallbackVideoRef = useRef<HTMLVideoElement>(null)
@@ -78,21 +79,32 @@ const MediaTile = ({ item, onClick }: { item: MediaItem; onClick: () => void }) 
 
   // Start playback when mounted and release hardware MediaCodec decoder immediately on stop/unmount
   useEffect(() => {
-    if (!isPlaying) return
+    if (!isPlaying) {
+      setVideoReady(false)
+      return
+    }
     const v = videoRef.current
-    if (!v) return
+    const clipSrc = item.playbackUrl || item.videoUrl
+    if (!v || !clipSrc) return
+    if (v.getAttribute('src') !== clipSrc) {
+      v.setAttribute('src', clipSrc)
+    }
     if (activeGalleryLiveVideo && activeGalleryLiveVideo !== v) {
       activeGalleryLiveVideo.pause()
     }
     activeGalleryLiveVideo = v
-    v.play().catch((err) => console.log('Live Photo autoplay blocked:', err))
+    v.play().catch((err) => {
+      if (err?.name !== 'AbortError') {
+        console.log('Live Photo autoplay blocked:', err)
+      }
+    })
     return () => {
       if (activeGalleryLiveVideo === v) activeGalleryLiveVideo = null
       v.pause()
       v.removeAttribute('src')
       v.load()
     }
-  }, [isPlaying])
+  }, [isPlaying, item.playbackUrl, item.videoUrl])
 
   return (
     <motion.div
@@ -148,26 +160,30 @@ const MediaTile = ({ item, onClick }: { item: MediaItem; onClick: () => void }) 
           className="w-full h-full relative"
           onClick={onClick}
         >
-          {/* Static JPEG component (fallback / behind video) */}
+          {/* Static JPEG component (visible until web-friendly video renders first frame) */}
           <img
             src={item.thumbnailUrl || item.url}
             alt={item.name}
             loading="lazy"
             className={`w-full h-full object-cover transition-opacity duration-300 ${
-              isPlaying ? 'opacity-0' : 'opacity-100'
+              isPlaying && videoReady ? 'opacity-0' : 'opacity-100'
             }`}
           />
 
-          {/* Inline auto-playing video layer (mounted only while visible to protect hardware decoders) */}
-          {isPlaying && item.videoUrl && (
+          {/* Inline auto-playing video layer (uses H.264 playback derivative for cross-browser decode) */}
+          {isPlaying && (item.playbackUrl || item.videoUrl) && (
             <video
               ref={videoRef}
-              src={item.videoUrl}
+              src={item.playbackUrl || item.videoUrl}
               preload="auto"
               muted
               playsInline
               loop
-              className="absolute inset-0 w-full h-full object-cover transition-opacity duration-300 opacity-100"
+              onPlaying={() => setVideoReady(true)}
+              onPause={() => setVideoReady(false)}
+              className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-300 ${
+                videoReady ? 'opacity-100' : 'opacity-0 pointer-events-none'
+              }`}
             />
           )}
 
