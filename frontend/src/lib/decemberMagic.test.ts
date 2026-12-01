@@ -74,11 +74,19 @@ describe('December & Christmas slideshow helpers', () => {
     )
   })
 
-  it('alternates frame elves between top-sitting and bottom-leaning poses and finishes duck sequence within slide duration', () => {
-    assert.equal(pickFrameElfPlacement(0), 'top')
-    assert.equal(pickFrameElfPlacement(1), 'bottom')
-    assert.equal(pickFrameElfPlacement(42, 'bottom'), 'bottom')
-    assert.equal(pickFrameElfPlacement(43, 'top'), 'top')
+  it('spawns frame elves more rarely (~40%) across all four sides and finishes duck sequence within slide duration', () => {
+    const counts: Record<string, number> = { none: 0, top: 0, bottom: 0, left: 0, right: 0 }
+    for (let s = 0; s < 100; s++) {
+      counts[pickFrameElfPlacement(s)] += 1
+    }
+    assert.equal(counts.none, 60)
+    assert.equal(counts.top, 10)
+    assert.equal(counts.bottom, 10)
+    assert.equal(counts.left, 10)
+    assert.equal(counts.right, 10)
+    assert.equal(pickFrameElfPlacement(1, 'left'), 'left')
+    assert.equal(pickFrameElfPlacement(1, 'right'), 'right')
+    assert.equal(pickFrameElfPlacement(7, 'none'), 'none')
     assert.equal(BOTTOM_ELF_SCHEDULE_MS[0][1], 'peek')
     assert.equal(BOTTOM_ELF_SCHEDULE_MS.at(-1)?.[1], 'gone')
     assert.ok((BOTTOM_ELF_SCHEDULE_MS.at(-1)?.[0] ?? 0) < 9000)

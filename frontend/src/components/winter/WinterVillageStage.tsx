@@ -125,6 +125,62 @@ const WINTER_STAGE_CSS = `
   0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
   50% { transform: translate3d(0, -4px, 0) scale(1.05); }
 }
+@keyframes wvReindeerRoam {
+  0%   { transform: translate3d(220px, 0, 0) scaleX(1); }
+  46%  { transform: translate3d(1290px, 0, 0) scaleX(1); }
+  49%  { transform: translate3d(1290px, 0, 0) scaleX(-1); }
+  96%  { transform: translate3d(220px, 0, 0) scaleX(-1); }
+  100% { transform: translate3d(220px, 0, 0) scaleX(1); }
+}
+@keyframes wvReindeerMeadow {
+  0%   { transform: translate3d(70px, 0, 0) scaleX(1); }
+  38%  { transform: translate3d(520px, 0, 0) scaleX(1); }
+  48%  { transform: translate3d(520px, 0, 0) scaleX(1); }
+  51%  { transform: translate3d(520px, 0, 0) scaleX(-1); }
+  88%  { transform: translate3d(70px, 0, 0) scaleX(-1); }
+  97%  { transform: translate3d(70px, 0, 0) scaleX(-1); }
+  100% { transform: translate3d(70px, 0, 0) scaleX(1); }
+}
+@keyframes wvReindeerLegA {
+  0%, 100% { transform: rotate(-16deg); }
+  50% { transform: rotate(16deg); }
+}
+@keyframes wvReindeerLegB {
+  0%, 100% { transform: rotate(16deg); }
+  50% { transform: rotate(-16deg); }
+}
+@keyframes wvReindeerHead {
+  0%, 100% { transform: rotate(-2deg) translateY(0px); }
+  50% { transform: rotate(4deg) translateY(1.5px); }
+}
+@keyframes wvRudolphGlow {
+  0%, 100% { opacity: 0.55; transform: scale(0.92); }
+  50% { opacity: 1; transform: scale(1.18); }
+}
+@keyframes wvElfLadderArm {
+  0%, 100% { transform: rotate(12deg); }
+  40%, 60% { transform: rotate(-24deg); }
+}
+@keyframes wvElfLadderSway {
+  0%, 100% { transform: rotate(-2deg); }
+  50% { transform: rotate(3deg); }
+}
+@keyframes wvElfTipToe {
+  0%, 20%, 100% { transform: translate3d(0, 0, 0); }
+  50%, 70% { transform: translate3d(0, -11px, 0); }
+}
+@keyframes wvElfCarryWalk {
+  0%   { transform: translate3d(1405px, 0, 0) scaleX(1); }
+  42%  { transform: translate3d(1505px, 0, 0) scaleX(1); }
+  48%  { transform: translate3d(1505px, 0, 0) scaleX(1); }
+  52%  { transform: translate3d(1505px, 0, 0) scaleX(-1); }
+  94%  { transform: translate3d(1405px, 0, 0) scaleX(-1); }
+  100% { transform: translate3d(1405px, 0, 0) scaleX(1); }
+}
+@keyframes wvElfWalkBob {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -3px, 0); }
+}
 .wv-aurora { will-change: transform, opacity; animation: wvAuroraDrift 14s ease-in-out infinite; }
 .wv-aurora-2 { will-change: transform, opacity; animation: wvAuroraDrift 19s ease-in-out -7s infinite; }
 .wv-smoke-1 { will-change: transform, opacity; animation: wvChimneyPuff 4.6s ease-out infinite; }
@@ -132,6 +188,17 @@ const WINTER_STAGE_CSS = `
 .wv-star-glow { transform-box: fill-box; transform-origin: center; animation: wvStarPulse 2.6s ease-in-out infinite; }
 .wv-eiffel-glint { transform-box: fill-box; transform-origin: center; will-change: transform, opacity; animation: wvEiffelSparkle var(--sp-dur, 0.7s) ease-in-out var(--sp-del, 0s) infinite; }
 .wv-gift-btn { animation: wvGiftPulse 2.4s ease-in-out infinite; }
+.wv-reindeer-roam { will-change: transform; animation: wvReindeerRoam 34s linear infinite; }
+.wv-reindeer-meadow { will-change: transform; animation: wvReindeerMeadow 26s linear -6s infinite; }
+.wv-reindeer-leg-a { transform-box: fill-box; transform-origin: top center; animation: wvReindeerLegA 0.9s ease-in-out infinite; }
+.wv-reindeer-leg-b { transform-box: fill-box; transform-origin: top center; animation: wvReindeerLegB 0.9s ease-in-out infinite; }
+.wv-reindeer-head { transform-box: fill-box; transform-origin: bottom left; animation: wvReindeerHead 1.8s ease-in-out infinite; }
+.wv-rudolph-glow { transform-box: fill-box; transform-origin: center; animation: wvRudolphGlow 1.6s ease-in-out infinite; }
+.wv-elf-ladder-arm { transform-box: fill-box; transform-origin: left center; animation: wvElfLadderArm 3.2s ease-in-out infinite; }
+.wv-elf-ladder-sway { transform-box: fill-box; transform-origin: bottom center; animation: wvElfLadderSway 3.2s ease-in-out infinite; }
+.wv-elf-tiptoe { will-change: transform; animation: wvElfTipToe 2.8s ease-in-out infinite; }
+.wv-elf-carry-walk { will-change: transform; animation: wvElfCarryWalk 11s ease-in-out infinite; }
+.wv-elf-walk-bob { animation: wvElfWalkBob 0.55s ease-in-out infinite; }
 `
 
 const SKY_PALETTES: Record<SkyPhase, [string, string, string, string]> = {
@@ -346,6 +413,71 @@ function WinterVillageStageInner({
         />
 
         {/* ================================================================= */}
+        {/* WALKING REINDEER IN THE SNOWY MEADOW (Mid-Ground + Rudolph Front) */}
+        {/* ================================================================= */}
+        <g>
+          {/* Mid-ground reindeer strolling gently past the cottages */}
+          <g transform="translate(0, 916)">
+            <g className="wv-reindeer-meadow">
+              <g transform="scale(0.76)">
+                <ellipse cx="0" cy="36" rx="28" ry="5" fill="#0f172a" opacity="0.22" />
+                {/* Back legs */}
+                <path className="wv-reindeer-leg-b" d="M -14 14 L -17 34" stroke="#5c3a21" strokeWidth="4.2" strokeLinecap="round" />
+                <path className="wv-reindeer-leg-a" d="M 10 14 L 13 34" stroke="#5c3a21" strokeWidth="4.2" strokeLinecap="round" />
+                {/* Body & snowy tail */}
+                <ellipse cx="-2" cy="8" rx="22" ry="11.5" fill="#7c4d2b" />
+                <path d="M -23 5 Q -29 2 -26 9 Z" fill="#f8fafc" />
+                {/* Front legs */}
+                <path className="wv-reindeer-leg-a" d="M -10 14 L -12 34" stroke="#7c4d2b" strokeWidth="4.4" strokeLinecap="round" />
+                <path className="wv-reindeer-leg-b" d="M 14 14 L 16 34" stroke="#7c4d2b" strokeWidth="4.4" strokeLinecap="round" />
+                {/* Neck, Head & Antlers */}
+                <g className="wv-reindeer-head">
+                  <path d="M 13 5 Q 20 -6 24 -12" stroke="#7c4d2b" strokeWidth="9" strokeLinecap="round" fill="none" />
+                  <ellipse cx="27" cy="-14" rx="9" ry="6.2" fill="#8b5a34" />
+                  <ellipse cx="35" cy="-12.5" rx="4.2" ry="3.4" fill="#d6b48a" />
+                  <circle cx="38" cy="-13" r="2.2" fill="#1c1917" />
+                  <circle cx="29" cy="-15.5" r="1.4" fill="#1c1917" />
+                  {/* Branching Antlers */}
+                  <path d="M 24 -19 L 21 -31 M 22 -26 L 16 -29 M 22 -24 L 27 -28 M 28 -19 L 31 -32 M 30 -26 L 35 -29" stroke="#d6b48a" strokeWidth="2.1" strokeLinecap="round" fill="none" />
+                </g>
+              </g>
+            </g>
+          </g>
+
+          {/* Rudolph strolling across the foreground snow drift with glowing red nose */}
+          <g transform="translate(0, 962)">
+            <g className="wv-reindeer-roam">
+              <ellipse cx="0" cy="36" rx="30" ry="5.5" fill="#0f172a" opacity="0.24" />
+              {/* Back legs */}
+              <path className="wv-reindeer-leg-b" d="M -15 14 L -18 35" stroke="#5c3a21" strokeWidth="4.4" strokeLinecap="round" />
+              <path className="wv-reindeer-leg-a" d="M 11 14 L 14 35" stroke="#5c3a21" strokeWidth="4.4" strokeLinecap="round" />
+              {/* Body & festive red bell collar */}
+              <ellipse cx="-2" cy="8" rx="23" ry="12" fill="#85522c" />
+              <path d="M -24 5 Q -31 1 -28 9 Z" fill="#f8fafc" />
+              {/* Front legs */}
+              <path className="wv-reindeer-leg-a" d="M -10 14 L -13 35" stroke="#85522c" strokeWidth="4.6" strokeLinecap="round" />
+              <path className="wv-reindeer-leg-b" d="M 15 14 L 17 35" stroke="#85522c" strokeWidth="4.6" strokeLinecap="round" />
+              {/* Festive collar with gold jingle bell */}
+              <path d="M 11 -1 Q 18 4 21 10" stroke="#dc2626" strokeWidth="4" strokeLinecap="round" fill="none" />
+              <circle cx="21" cy="11" r="2.6" fill="#facc15" />
+              {/* Neck, Head, Antlers & Glowing Red Nose */}
+              <g className="wv-reindeer-head">
+                <path d="M 13 4 Q 21 -7 25 -13" stroke="#85522c" strokeWidth="9.5" strokeLinecap="round" fill="none" />
+                <ellipse cx="28" cy="-15" rx="9.5" ry="6.5" fill="#9a6338" />
+                <ellipse cx="36" cy="-13.5" rx="4.5" ry="3.5" fill="#e2c299" />
+                <circle cx="30" cy="-16.5" r="1.5" fill="#1c1917" />
+                {/* Glowing Red Nose */}
+                <circle className="wv-rudolph-glow" cx="40.5" cy="-14" r="7.5" fill="#ef4444" opacity="0.55" />
+                <circle cx="40.5" cy="-14" r="2.9" fill="#ef4444" />
+                <circle cx="39.8" cy="-14.8" r="0.9" fill="#fecaca" />
+                {/* Antlers */}
+                <path d="M 24 -20 L 20 -34 M 22 -28 L 15 -31 M 22 -25 L 27 -30 M 29 -20 L 33 -35 M 31 -28 L 37 -32" stroke="#e2c299" strokeWidth="2.2" strokeLinecap="round" fill="none" />
+              </g>
+            </g>
+          </g>
+        </g>
+
+        {/* ================================================================= */}
         {/* HERO 24-DAY GROWING VILLAGE CHRISTMAS TREE (x = 1650, base = 960) */}
         {/* ================================================================= */}
         <g>
@@ -424,6 +556,117 @@ function WinterVillageStageInner({
               <rect x="0" y="0" width="32" height="28" rx="3" fill="#dc2626" />
               <rect x="13" y="0" width="6" height="28" fill="#facc15" />
               <rect x="0" y="11" width="32" height="6" fill="#facc15" />
+            </g>
+          )}
+
+          {/* ================================================================= */}
+          {/* ELVES DECORATING THE CHRISTMAS TREE (Dec 1–24 before Santa arrives) */}
+          {/* ================================================================= */}
+          {!isXmasDay && (
+            <g>
+              {/* 1. Wooden Ladder & Elf hanging a shiny bauble on upper-left boughs (visible on 16:9 and 4:3) */}
+              <g transform="translate(1540, 774)">
+                {/* Leaning wooden ladder propped against the left evergreen boughs */}
+                <line x1="36" y1="0" x2="10" y2="174" stroke="#92400e" strokeWidth="4.5" strokeLinecap="round" />
+                <line x1="60" y1="0" x2="34" y2="174" stroke="#78350f" strokeWidth="4.5" strokeLinecap="round" />
+                {[22, 48, 74, 100, 126, 152].map((ry, idx) => (
+                  <line
+                    key={ry}
+                    x1={36 - idx * 4.2}
+                    y1={ry}
+                    x2={60 - idx * 4.2}
+                    y2={ry}
+                    stroke="#b45309"
+                    strokeWidth="3.5"
+                    strokeLinecap="round"
+                  />
+                ))}
+                {/* Elf perched high on the ladder reaching right toward the tree */}
+                <g transform="translate(42, 44)">
+                  <g className="wv-elf-ladder-sway">
+                    {/* Boots on rung */}
+                    <path d="M -6 26 L -6 38 M 6 26 L 6 38" stroke="#dc2626" strokeWidth="4.5" strokeLinecap="round" />
+                    <ellipse cx="-4" cy="39" rx="5" ry="2.6" fill="#15803d" />
+                    <ellipse cx="8" cy="39" rx="5" ry="2.6" fill="#15803d" />
+                    {/* Red tunic & gold belt */}
+                    <path d="M -11 8 L 13 8 L 11 27 L -9 27 Z" fill="#dc2626" />
+                    <rect x="-10" y="20" width="22" height="4" fill="#18181b" />
+                    <rect x="-2" y="19" width="6" height="6" rx="1" fill="#facc15" />
+                    {/* Reaching right arm holding bright gold ornament onto the upper tree branch */}
+                    <g className="wv-elf-ladder-arm">
+                      <path d="M 10 12 Q 24 6 36 2" stroke="#dc2626" strokeWidth="4.5" strokeLinecap="round" fill="none" />
+                      <circle cx="37" cy="2" r="2.8" fill="#fde68a" />
+                      <line x1="38" y1="4" x2="38" y2="11" stroke="#fef08a" strokeWidth="1" />
+                      <circle cx="38" cy="15" r="5.5" fill="#facc15" stroke="#ca8a04" strokeWidth="0.9" />
+                      <circle cx="36" cy="13" r="1.6" fill="#ffffff" opacity="0.8" />
+                    </g>
+                    {/* Left hand gripping ladder rail */}
+                    <path d="M -10 12 Q -17 16 -15 22" stroke="#dc2626" strokeWidth="4.2" strokeLinecap="round" fill="none" />
+                    <circle cx="-15" cy="22" r="2.6" fill="#fde68a" />
+                    {/* Head & Hat */}
+                    <circle cx="1" cy="-2" r="9.5" fill="#fde68a" />
+                    <circle cx="4.5" cy="-3" r="1.2" fill="#1c1917" />
+                    <path d="M -9 -8 Q 1 -12 11 -8" stroke="#16a34a" strokeWidth="4.5" strokeLinecap="round" />
+                    <path d="M -18 -17 C -8 -24, 6 -22, 10 -10 L -14 -10 C -19 -11, -21 -15, -18 -17 Z" fill="#dc2626" />
+                    <circle cx="-19" cy="-16" r="3" fill="#facc15" />
+                  </g>
+                </g>
+              </g>
+
+              {/* 2. Ornament Crate & Tiptoe Elf decorating the lower-left boughs */}
+              <g transform="translate(1524, 916)">
+                {/* Wooden crate overflowing with colorful baubles */}
+                <g transform="translate(-38, 28)">
+                  <rect x="0" y="8" width="28" height="18" rx="2" fill="#92400e" stroke="#78350f" strokeWidth="1.2" />
+                  <line x1="0" y1="16" x2="28" y2="16" stroke="#78350f" strokeWidth="1.2" />
+                  <circle cx="8" cy="6" r="4.5" fill="#ef4444" />
+                  <circle cx="16" cy="5" r="4.5" fill="#38bdf8" />
+                  <circle cx="22" cy="7" r="4.2" fill="#facc15" />
+                </g>
+                {/* Tiptoeing Elf reaching up to hang a red ornament */}
+                <g className="wv-elf-tiptoe">
+                  <path d="M -5 28 L -5 44 M 7 28 L 7 44" stroke="#dc2626" strokeWidth="4.5" strokeLinecap="round" />
+                  <ellipse cx="-2" cy="45" rx="5.5" ry="2.6" fill="#15803d" />
+                  <ellipse cx="10" cy="45" rx="5.5" ry="2.6" fill="#15803d" />
+                  {/* Green tunic */}
+                  <path d="M -11 8 L 13 8 L 11 29 L -9 29 Z" fill="#16a34a" />
+                  <rect x="-10" y="21" width="22" height="4" fill="#18181b" />
+                  <rect x="-2" y="20" width="6" height="6" rx="1" fill="#facc15" />
+                  {/* Arms lifted high holding shiny red bauble onto branch */}
+                  <path d="M 10 11 Q 22 -2 30 -12" stroke="#16a34a" strokeWidth="4.5" strokeLinecap="round" fill="none" />
+                  <circle cx="31" cy="-13" r="2.8" fill="#fde68a" />
+                  <circle cx="35" cy="-17" r="5.5" fill="#ef4444" stroke="#991b1b" strokeWidth="0.8" />
+                  <circle cx="33.5" cy="-19" r="1.6" fill="#ffffff" opacity="0.8" />
+                  {/* Head & Green Hat */}
+                  <circle cx="2" cy="-2" r="9.5" fill="#fde68a" />
+                  <circle cx="6" cy="-4" r="1.2" fill="#1c1917" />
+                  <path d="M -8 -8 Q 2 -12 12 -8" stroke="#dc2626" strokeWidth="4.5" strokeLinecap="round" />
+                  <path d="M -6 -10 C -14 -20, -2 -25, 10 -19 Z" fill="#16a34a" />
+                  <circle cx="-11" cy="-17" r="3" fill="#facc15" />
+                </g>
+              </g>
+
+              {/* 3. Helper Elf bustling from lamppost toward the tree carrying an ornament box */}
+              <g transform="translate(0, 922)">
+                <g className="wv-elf-carry-walk">
+                  <g className="wv-elf-walk-bob">
+                    <path className="wv-reindeer-leg-a" d="M -4 26 L -6 40" stroke="#dc2626" strokeWidth="4" strokeLinecap="round" />
+                    <path className="wv-reindeer-leg-b" d="M 6 26 L 8 40" stroke="#dc2626" strokeWidth="4" strokeLinecap="round" />
+                    <path d="M -9 8 L 11 8 L 9 27 L -7 27 Z" fill="#dc2626" />
+                    <rect x="-8" y="20" width="18" height="3.5" fill="#18181b" />
+                    {/* Holding wrapped decoration box in front */}
+                    <path d="M 8 14 L 18 16" stroke="#dc2626" strokeWidth="4" strokeLinecap="round" />
+                    <rect x="14" y="8" width="14" height="13" rx="2" fill="#38bdf8" stroke="#0369a1" strokeWidth="0.8" />
+                    <rect x="19.5" y="8" width="3" height="13" fill="#facc15" />
+                    <rect x="14" y="13" width="14" height="3" fill="#facc15" />
+                    <circle cx="2" cy="-1" r="8.5" fill="#fde68a" />
+                    <circle cx="5.5" cy="-2" r="1.1" fill="#1c1917" />
+                    <path d="M -7 -7 Q 2 -10 11 -7" stroke="#16a34a" strokeWidth="4" strokeLinecap="round" />
+                    <path d="M -5 -9 C -12 -18, 0 -22, 10 -16 Z" fill="#dc2626" />
+                    <circle cx="-9" cy="-15" r="2.6" fill="#facc15" />
+                  </g>
+                </g>
+              </g>
             </g>
           )}
 

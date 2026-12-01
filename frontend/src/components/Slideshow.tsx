@@ -1741,19 +1741,21 @@ function SittingElf({
 }
 
 /**
- * Polaroid-bottom Scout Elf: peeks up from behind the white border above the caption,
- * leans comfortably with both hands resting on the border, then acts startled at being
- * spotted and ducks straight down behind the border to vanish from the frame.
+ * Polaroid-edge Scout Elf: peeks in from behind the bottom, left, or right Polaroid
+ * border with hands resting on the white edge and lower body hidden, glances around,
+ * then acts startled at being spotted and ducks back behind the border to vanish.
  */
-function BottomLeaningElf({
+function EdgePeekingElf({
   seed = 0,
   flip = false,
-  sideClass = 'right-6',
+  edge = 'bottom',
+  posClass = 'right-6',
   startleParam,
 }: {
   seed?: number
   flip?: boolean
-  sideClass?: string
+  edge?: 'bottom' | 'left' | 'right'
+  posClass?: string
   startleParam?: string | null
 }) {
   const [phase, setPhase] = useState<BottomElfPhase>('peek')
@@ -1792,6 +1794,9 @@ function BottomLeaningElf({
   const isSurprised = phase === 'surprised'
   const isDuck = phase === 'duck'
   const isLean = phase === 'lean'
+  const isLeft = edge === 'left'
+  const isRight = edge === 'right'
+  const isSide = isLeft || isRight
 
   const handleStartle = (e: React.MouseEvent) => {
     e.stopPropagation()
@@ -1803,35 +1808,60 @@ function BottomLeaningElf({
     timersRef.current.push(setTimeout(() => setPhase('gone'), 1450))
   }
 
+  const pocketBoxClass = isLeft
+    ? `absolute left-0 ${posClass} w-[86px] h-[92px]`
+    : isRight
+      ? `absolute right-0 ${posClass} w-[86px] h-[92px]`
+      : `absolute bottom-0 ${posClass} w-[92px] h-[86px]`
+
+  const handsBoxClass = isLeft
+    ? `absolute -left-[8px] ${posClass} w-[20px] h-[92px]`
+    : isRight
+      ? `absolute -right-[8px] ${posClass} w-[20px] h-[92px]`
+      : `absolute -bottom-[8px] ${posClass} w-[92px] h-[20px]`
+
+  const bodyInitial = isLeft ? { x: -82 } : isRight ? { x: 82 } : { y: 82 }
+  const bodyAnimate = isLeft
+    ? { x: isDuck ? -90 : isSurprised ? 5 : 0, scaleX: isDuck ? 0.86 : isSurprised ? 1.05 : 1, scaleY: isSurprised ? 0.96 : 1 }
+    : isRight
+      ? { x: isDuck ? 90 : isSurprised ? -5 : 0, scaleX: isDuck ? 0.86 : isSurprised ? 1.05 : 1, scaleY: isSurprised ? 0.96 : 1 }
+      : { y: isDuck ? 90 : isSurprised ? -5 : 0, scaleY: isDuck ? 0.86 : isSurprised ? 1.05 : 1, scaleX: isSurprised ? 0.96 : 1 }
+
+  const handsInitial = isLeft ? { x: -10, opacity: 0 } : isRight ? { x: 10, opacity: 0 } : { y: 10, opacity: 0 }
+  const handsAnimate = isLeft
+    ? { x: isDuck ? -12 : isSurprised ? 4 : 0, opacity: isDuck ? 0 : 1, scaleX: isDuck ? 0.5 : isSurprised ? 1.06 : 1 }
+    : isRight
+      ? { x: isDuck ? 12 : isSurprised ? -4 : 0, opacity: isDuck ? 0 : 1, scaleX: isDuck ? 0.5 : isSurprised ? 1.06 : 1 }
+      : { y: isDuck ? 12 : isSurprised ? -4 : 0, opacity: isDuck ? 0 : 1, scaleY: isDuck ? 0.5 : isSurprised ? 1.06 : 1 }
+
+  const svgRotation = isLeft ? 'rotate(90deg)' : isRight ? 'rotate(-90deg)' : undefined
+  const svgTransform = [svgRotation, flip && !isSide ? 'scaleX(-1)' : undefined].filter(Boolean).join(' ') || undefined
+
   return (
     <>
-      {/* Clipped upper body/head pocket flush with the bottom edge of the photo above the text */}
+      {/* Clipped upper body/head pocket flush with the chosen Polaroid border edge */}
       <div
         onClick={handleStartle}
-        className={`absolute bottom-0 ${sideClass} w-[92px] h-[86px] overflow-hidden z-10 select-none ${
+        className={`${pocketBoxClass} overflow-hidden z-10 select-none ${
           isDuck ? 'pointer-events-none' : 'pointer-events-auto cursor-pointer'
         }`}
       >
         <motion.div
-          initial={{ y: 82 }}
-          animate={{
-            y: isDuck ? 90 : isSurprised ? -5 : 0,
-            scaleY: isDuck ? 0.86 : isSurprised ? 1.05 : 1,
-            scaleX: isSurprised ? 0.96 : 1,
-          }}
+          initial={bodyInitial}
+          animate={bodyAnimate}
           transition={{
             duration: isDuck ? 0.42 : isSurprised ? 0.18 : 0.85,
-            ease: isDuck ? [0.55, 0.05, 0.85, 0.25] : isSurprised ? [0.22, 1, 0.36, 1] : [0.22, 1, 0.36, 1],
+            ease: isDuck ? [0.55, 0.05, 0.85, 0.25] : [0.22, 1, 0.36, 1],
           }}
-          style={{ transformOrigin: 'center bottom' }}
-          className="w-full h-full"
+          style={{ transformOrigin: isLeft ? 'left center' : isRight ? 'right center' : 'center bottom' }}
+          className="w-full h-full flex items-center justify-center"
         >
           <svg
             width="92"
             height="86"
             viewBox="0 0 92 86"
-            className="pointer-events-none select-none filter drop-shadow-[0_3px_8px_rgba(0,0,0,0.38)]"
-            style={{ transform: flip ? 'scaleX(-1)' : undefined }}
+            className="shrink-0 pointer-events-none select-none filter drop-shadow-[0_3px_8px_rgba(0,0,0,0.38)]"
+            style={{ transform: svgTransform }}
             aria-hidden="true"
           >
             <style>{`
@@ -1870,14 +1900,14 @@ function BottomLeaningElf({
                 animation: isLean ? 'bottomElfPeekGlance 3.0s ease-in-out infinite' : undefined,
               }}
             >
-              {/* Tunic shoulders & chest rising from behind the bottom Polaroid border (bottom half hidden) */}
+              {/* Tunic shoulders & chest rising from behind the Polaroid border (lower half hidden) */}
               <path d="M 22 86 C 23 68, 29 62, 46 62 C 63 62, 69 68, 70 86 Z" fill={tunicColor} />
               {/* Scalloped festive collar with golden bells */}
               <path d="M 29 62 L 35 70 L 46 64 L 57 70 L 63 62 Z" fill={collarColor} />
               <circle cx="35" cy="70" r="1.4" fill="#facc15" />
               <circle cx="57" cy="70" r="1.4" fill="#facc15" />
 
-              {/* Forearms tucked downward toward the resting hands on the border */}
+              {/* Forearms tucked toward the resting hands on the border */}
               <path d="M 27 67 Q 22 76 26 86" stroke={tunicColor} strokeWidth="6" strokeLinecap="round" fill="none" />
               <path d="M 65 67 Q 70 76 66 86" stroke={tunicColor} strokeWidth="6" strokeLinecap="round" fill="none" />
 
@@ -1885,7 +1915,7 @@ function BottomLeaningElf({
               <path d="M 32 48 C 20 45, 16 37, 30 41 Z" fill="#fde68a" />
               <path d="M 60 48 C 72 45, 76 37, 62 41 Z" fill="#fde68a" />
 
-              {/* Head & Face (leaning chin forward just over the border) */}
+              {/* Head & Face */}
               <ellipse cx="46" cy="49" rx="14.5" ry="15" fill="#fde68a" />
               {/* Rosy cheeks */}
               <circle cx="36.5" cy="53" r={isSurprised ? 3.8 : 3.2} fill="#f43f5e" opacity={isSurprised ? 0.65 : 0.45} />
@@ -1894,20 +1924,16 @@ function BottomLeaningElf({
               {/* Eyes & Mouth switch sharply on surprise */}
               {isSurprised ? (
                 <g>
-                  {/* Startled raised brows */}
                   <path d="M 36 39 Q 39.5 36.5 43 39" stroke="#78350f" strokeWidth="1.5" strokeLinecap="round" fill="none" />
                   <path d="M 49 39 Q 52.5 36.5 56 39" stroke="#78350f" strokeWidth="1.5" strokeLinecap="round" fill="none" />
-                  {/* Big wide startled eyes */}
                   <circle cx="39.5" cy="45.5" r="3.6" fill="#ffffff" stroke="#1c1917" strokeWidth="1.1" />
                   <circle cx="52.5" cy="45.5" r="3.6" fill="#ffffff" stroke="#1c1917" strokeWidth="1.1" />
                   <circle cx="39.5" cy="45.8" r="1.4" fill="#1c1917" />
                   <circle cx="52.5" cy="45.8" r="1.4" fill="#1c1917" />
-                  {/* Surprised "O" gasp */}
                   <ellipse cx="46" cy="56.5" rx="3" ry="3.8" fill="#991b1b" stroke="#7f1d1d" strokeWidth="0.9" />
                 </g>
               ) : (
                 <g>
-                  {/* Curious glancing eyes */}
                   <g style={{ animation: isLean ? 'bottomElfEyes 3.0s ease-in-out infinite' : undefined }}>
                     <circle cx="39.5" cy="46.5" r="2.6" fill="#ffffff" />
                     <circle cx="52.5" cy="46.5" r="2.6" fill="#ffffff" />
@@ -1916,7 +1942,6 @@ function BottomLeaningElf({
                     <circle cx="40.6" cy="46.1" r="0.55" fill="#ffffff" />
                     <circle cx="53.6" cy="46.1" r="0.55" fill="#ffffff" />
                   </g>
-                  {/* Little smile */}
                   <path d="M 41.5 55.5 Q 46 59 50.5 55.5" stroke="#b91c1c" strokeWidth="1.6" strokeLinecap="round" fill="none" />
                 </g>
               )}
@@ -1934,37 +1959,30 @@ function BottomLeaningElf({
         </motion.div>
       </div>
 
-      {/* Synchronized hands resting directly on the bottom Polaroid border above the text */}
+      {/* Synchronized hands resting directly on the Polaroid border */}
       <motion.div
-        initial={{ y: 10, opacity: 0 }}
-        animate={{
-          y: isDuck ? 12 : isSurprised ? -4 : 0,
-          opacity: isDuck ? 0 : 1,
-          scaleY: isDuck ? 0.5 : isSurprised ? 1.06 : 1,
-        }}
+        initial={handsInitial}
+        animate={handsAnimate}
         transition={{
           duration: isDuck ? 0.28 : isSurprised ? 0.16 : 0.6,
           delay: phase === 'peek' ? 0.18 : 0,
           ease: [0.22, 1, 0.36, 1],
         }}
-        style={{ transformOrigin: 'center top' }}
-        className={`absolute -bottom-[8px] ${sideClass} w-[92px] h-[20px] pointer-events-none z-20 select-none`}
+        style={{ transformOrigin: isLeft ? 'right center' : isRight ? 'left center' : 'center top' }}
+        className={`${handsBoxClass} flex items-center justify-center pointer-events-none z-20 select-none`}
       >
         <svg
           width="92"
           height="20"
           viewBox="0 0 92 20"
-          className="filter drop-shadow-[0_2px_2px_rgba(0,0,0,0.22)]"
-          style={{ transform: flip ? 'scaleX(-1)' : undefined }}
+          className="shrink-0 filter drop-shadow-[0_2px_2px_rgba(0,0,0,0.22)]"
+          style={{ transform: svgTransform }}
           aria-hidden="true"
         >
-          {/* Scalloped sleeve cuffs meeting the border */}
           <path d="M 21 0 L 31 0 L 30 5 L 22 5 Z" fill={collarColor} />
           <path d="M 61 0 L 71 0 L 70 5 L 62 5 Z" fill={collarColor} />
-          {/* Left hand & thumb resting flat on the Polaroid border */}
           <ellipse cx="26" cy="9" rx="6.2" ry="5" fill="#fde68a" stroke="#d97706" strokeWidth="0.6" />
           <ellipse cx="32.2" cy="8.5" rx="2.4" ry="2" fill="#fde68a" stroke="#d97706" strokeWidth="0.5" />
-          {/* Right hand & thumb resting flat on the Polaroid border */}
           <ellipse cx="66" cy="9" rx="6.2" ry="5" fill="#fde68a" stroke="#d97706" strokeWidth="0.6" />
           <ellipse cx="59.8" cy="8.5" rx="2.4" ry="2" fill="#fde68a" stroke="#d97706" strokeWidth="0.5" />
         </svg>
@@ -5861,18 +5879,38 @@ function PhotoRig({ item, phase, kind, index, pair, pairIdx, quality, videoActiv
 
   const hasFrameElf = isElfSeason(seasonalNow) && !isNewYearSeason(seasonalNow)
   const seedOffset = seed + pairIdx * 3 + index
-  const elfPlacement = hasFrameElf ? pickFrameElfPlacement(seedOffset, getQueryParam('elfpos')) : null
-  const elfPosition = pair ? (pairIdx === 0 ? 'left' : 'right') : 'right'
-  const elfFlip = pair ? pairIdx === 0 : false
+  const elfPlacement = hasFrameElf ? pickFrameElfPlacement(seedOffset, getQueryParam('elfpos')) : 'none'
+  const elfSlot = Math.abs(Math.trunc(seedOffset / 3)) % 3
+  const topElfPosClass = elfSlot === 0 ? 'left-6' : elfSlot === 1 ? 'left-1/2 -translate-x-1/2' : 'right-6'
+  const elfFlip = elfSlot === 0
   const bowPosition = pair ? (pairIdx === 0 ? 'right' : 'left') : 'right'
   const tgPhotoYear = (autumnCard || harvestExpress) ? thanksgivingPhotoYear(item.date_taken, seasonalNow) : null
   const xmasPhotoYear = isChristmasSeason(seasonalNow) ? christmasPhotoYear(item.date_taken, seasonalNow) : null
-  const bottomElfSide =
-    xmasPhotoYear !== null || (pair && pairIdx === 1) || (!pair && Math.abs(seedOffset >> 1) % 2 === 0)
-      ? item.type === 'video' || item.type === 'live_photo'
-        ? 'right-12'
-        : 'right-6'
-      : 'left-6'
+  const isVideoOrLive = item.type === 'video' || item.type === 'live_photo'
+  const bottomElfPosClass =
+    xmasPhotoYear !== null
+      ? elfSlot === 1
+        ? 'left-1/2 -translate-x-1/2'
+        : isVideoOrLive
+          ? 'right-12'
+          : 'right-6'
+      : elfSlot === 0
+        ? 'left-6'
+        : elfSlot === 1
+          ? 'left-1/2 -translate-x-1/2'
+          : isVideoOrLive
+            ? 'right-12'
+            : 'right-6'
+  const sideElfPosClass =
+    elfPlacement === 'left' && xmasPhotoYear !== null
+      ? elfSlot % 2 === 0
+        ? 'top-[16%]'
+        : 'top-[38%]'
+      : elfSlot === 0
+        ? 'top-[16%]'
+        : elfSlot === 1
+          ? 'top-[40%]'
+          : 'top-[62%]'
 
   const card = (
     <div
@@ -5907,7 +5945,7 @@ function PhotoRig({ item, phase, kind, index, pair, pairIdx, quality, videoActiv
     >
       {elfPlacement === 'top' && (
         <div
-          className={`absolute -top-[50px] ${elfPosition === 'left' ? 'left-6' : 'right-6'} pointer-events-none z-20 select-none`}
+          className={`absolute -top-[50px] ${topElfPosClass} pointer-events-none z-20 select-none`}
         >
           <SittingElf seed={seedOffset} flip={elfFlip} />
         </div>
@@ -5923,11 +5961,12 @@ function PhotoRig({ item, phase, kind, index, pair, pairIdx, quality, videoActiv
       {xmasPhotoYear !== null && <ChristmasRibbon year={xmasPhotoYear} />}
       <div className="relative">
         {media}
-        {elfPlacement === 'bottom' && (
-          <BottomLeaningElf
+        {(elfPlacement === 'bottom' || elfPlacement === 'left' || elfPlacement === 'right') && (
+          <EdgePeekingElf
             seed={seedOffset}
             flip={elfFlip}
-            sideClass={bottomElfSide}
+            edge={elfPlacement}
+            posClass={elfPlacement === 'bottom' ? bottomElfPosClass : sideElfPosClass}
             startleParam={getQueryParam('elfphase')}
           />
         )}

@@ -115,7 +115,7 @@ export function computeDailyChoresComplete(
   return { total, done, allDone: total > 0 && done >= total }
 }
 
-export type FrameElfPlacement = 'top' | 'bottom'
+export type FrameElfPlacement = 'none' | 'top' | 'bottom' | 'left' | 'right'
 export type BottomElfPhase = 'peek' | 'lean' | 'surprised' | 'duck' | 'gone'
 
 export const BOTTOM_ELF_SCHEDULE_MS: Array<[number, BottomElfPhase]> = [
@@ -126,9 +126,20 @@ export const BOTTOM_ELF_SCHEDULE_MS: Array<[number, BottomElfPhase]> = [
   [5850, 'gone'],
 ]
 
-/** Picks whether a December photo frame hosts an elf sitting on top or peeking/leaning at the bottom border. */
+/**
+ * Picks whether a December photo frame hosts an elf and which side of the Polaroid
+ * frame he appears on. Appears on ~40% of frames so sightings feel rarer and special,
+ * spread evenly across top, bottom, left, and right edges.
+ */
 export function pickFrameElfPlacement(seed: number, forcedPlacement?: string | null): FrameElfPlacement {
   const override = forcedPlacement?.toLowerCase()
-  if (override === 'top' || override === 'bottom') return override
-  return Math.abs(Math.trunc(seed)) % 2 === 0 ? 'top' : 'bottom'
+  if (override === 'none' || override === 'top' || override === 'bottom' || override === 'left' || override === 'right') {
+    return override
+  }
+  const bucket = Math.abs(Math.trunc(seed)) % 10
+  if (bucket === 6) return 'top'
+  if (bucket === 7) return 'bottom'
+  if (bucket === 8) return 'left'
+  if (bucket === 9) return 'right'
+  return 'none'
 }
