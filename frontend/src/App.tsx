@@ -591,11 +591,11 @@ function AppContent() {
     }
   }, [currentTrack, lyricsFullscreen])
 
-  // Jump straight into the slideshow if sky override, ?slideshow=1, ?peacock, or ?bday=1 / ?zombie / ?cake is present
+  // Jump straight into the slideshow if sky override, ?slideshow=1, ?scene, ?peacock, or ?bday=1 / ?zombie / ?cake is present
   useEffect(() => {
     if (
-      (route === 'photos' || getQueryParam('slideshow') === '1' || getQueryParam('peacock') || getQueryParam('zombie') || getQueryParam('cake')) &&
-      (hasSkyOverride() || getQueryParam('slideshow') === '1' || getQueryParam('peacock') || getQueryParam('bday') === '1' || getQueryParam('birthday') === '1' || getQueryParam('zombie') || getQueryParam('cake')) &&
+      (route === 'photos' || getQueryParam('slideshow') === '1' || getQueryParam('scene') !== null || getQueryParam('peacock') || getQueryParam('zombie') || getQueryParam('cake')) &&
+      (hasSkyOverride() || getQueryParam('slideshow') === '1' || getQueryParam('scene') !== null || getQueryParam('peacock') || getQueryParam('bday') === '1' || getQueryParam('birthday') === '1' || getQueryParam('zombie') || getQueryParam('cake')) &&
       !isTimerActive
     ) {
       setSlideshowActive(true)

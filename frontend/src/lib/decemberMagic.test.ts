@@ -9,6 +9,7 @@ import {
   getSantaRouteStop,
   isChristmasDayActive,
   isChristmasEveEvening,
+  pickBottomElfLeftPercent,
   pickFrameElfPlacement,
 } from './decemberMagic.ts'
 
@@ -74,19 +75,27 @@ describe('December & Christmas slideshow helpers', () => {
     )
   })
 
-  it('spawns frame elves more rarely (~40%) across all four sides and finishes duck sequence within slide duration', () => {
+  it('spawns frame elves (~40%) strictly on the bottom border across the full width and finishes duck sequence within slide duration', () => {
     const counts: Record<string, number> = { none: 0, top: 0, bottom: 0, left: 0, right: 0 }
     for (let s = 0; s < 100; s++) {
       counts[pickFrameElfPlacement(s)] += 1
     }
     assert.equal(counts.none, 60)
-    assert.equal(counts.top, 10)
-    assert.equal(counts.bottom, 10)
-    assert.equal(counts.left, 10)
-    assert.equal(counts.right, 10)
+    assert.equal(counts.bottom, 40)
+    assert.equal(counts.top, 0)
+    assert.equal(counts.left, 0)
+    assert.equal(counts.right, 0)
     assert.equal(pickFrameElfPlacement(1, 'left'), 'left')
     assert.equal(pickFrameElfPlacement(1, 'right'), 'right')
     assert.equal(pickFrameElfPlacement(7, 'none'), 'none')
+
+    const positions = Array.from({ length: 40 }, (_, i) => pickBottomElfLeftPercent(i))
+    assert.ok(Math.min(...positions) >= 14 && Math.min(...positions) < 25)
+    assert.ok(Math.max(...positions) <= 86 && Math.max(...positions) > 75)
+    assert.ok(new Set(positions).size > 20)
+    assert.ok(pickBottomElfLeftPercent(0, { hasChristmasRibbon: true }) >= 34)
+    assert.ok(pickBottomElfLeftPercent(99, { hasVideoBadge: true }) <= 78)
+
     assert.equal(BOTTOM_ELF_SCHEDULE_MS[0][1], 'peek')
     assert.equal(BOTTOM_ELF_SCHEDULE_MS.at(-1)?.[1], 'gone')
     assert.ok((BOTTOM_ELF_SCHEDULE_MS.at(-1)?.[0] ?? 0) < 9000)

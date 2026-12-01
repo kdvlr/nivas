@@ -127,9 +127,9 @@ export const BOTTOM_ELF_SCHEDULE_MS: Array<[number, BottomElfPhase]> = [
 ]
 
 /**
- * Picks whether a December photo frame hosts an elf and which side of the Polaroid
- * frame he appears on. Appears on ~40% of frames so sightings feel rarer and special,
- * spread evenly across top, bottom, left, and right edges.
+ * Picks whether a December photo frame hosts a peeking elf. Appears on ~40% of
+ * frames so sightings feel special, always peeking up from the bottom border
+ * (unless explicitly overridden via ?elfpos=...).
  */
 export function pickFrameElfPlacement(seed: number, forcedPlacement?: string | null): FrameElfPlacement {
   const override = forcedPlacement?.toLowerCase()
@@ -137,9 +137,22 @@ export function pickFrameElfPlacement(seed: number, forcedPlacement?: string | n
     return override
   }
   const bucket = Math.abs(Math.trunc(seed)) % 10
-  if (bucket === 6) return 'top'
-  if (bucket === 7) return 'bottom'
-  if (bucket === 8) return 'left'
-  if (bucket === 9) return 'right'
-  return 'none'
+  return bucket >= 6 ? 'bottom' : 'none'
+}
+
+/**
+ * Picks a horizontal center percentage along the Polaroid's bottom border so the
+ * peeking elf can pop up from anywhere along the bottom edge while staying clear
+ * of the corners, the bottom-left Christmas ribbon, and the bottom-right play icon.
+ */
+export function pickBottomElfLeftPercent(
+  seed: number,
+  options: { hasChristmasRibbon?: boolean; hasVideoBadge?: boolean } = {},
+): number {
+  const minPct = options.hasChristmasRibbon ? 34 : 14
+  const maxPct = options.hasVideoBadge ? 78 : 86
+  // Deterministic golden-ratio scatter across [minPct, maxPct]
+  const h = Math.abs(Math.imul(Math.trunc(seed) + 17, 2654435761)) >>> 0
+  const frac = (h % 1000) / 999
+  return Math.round((minPct + frac * (maxPct - minPct)) * 10) / 10
 }

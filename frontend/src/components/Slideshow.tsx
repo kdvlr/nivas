@@ -8,7 +8,7 @@ import { AutumnLeafTopper, DiyaTopper, ThanksgivingTopper } from './SeasonalPhot
 import { WoodlandBackdrop } from './fall/WoodlandBackdrop'
 import { WoodlandStage, GratitudeNote } from './fall/WoodlandStage'
 import { HarvestExpressStage } from './thanksgiving/HarvestExpressStage'
-import { WinterVillageStage } from './winter/WinterVillageStage'
+import { PolarExpressStage } from './winter/PolarExpressStage'
 import {
   ChristmasRibbon,
   GingerbreadTopper,
@@ -22,6 +22,7 @@ import {
   christmasPhotoYear,
   computeDailyChoresComplete,
   isChristmasEveEvening,
+  pickBottomElfLeftPercent,
   pickFrameElfPlacement,
 } from '../lib/decemberMagic'
 import type { ChoreScheduleItem } from '../lib/chores'
@@ -1750,12 +1751,14 @@ function EdgePeekingElf({
   flip = false,
   edge = 'bottom',
   posClass = 'right-6',
+  leftPercent,
   startleParam,
 }: {
   seed?: number
   flip?: boolean
   edge?: 'bottom' | 'left' | 'right'
   posClass?: string
+  leftPercent?: number
   startleParam?: string | null
 }) {
   const [phase, setPhase] = useState<BottomElfPhase>('peek')
@@ -1808,17 +1811,23 @@ function EdgePeekingElf({
     timersRef.current.push(setTimeout(() => setPhase('gone'), 1450))
   }
 
+  const useCustomBottomLeft = !isSide && typeof leftPercent === 'number'
+  const bottomAnchorClass = useCustomBottomLeft ? '' : posClass
+  const bottomAnchorStyle: React.CSSProperties | undefined = useCustomBottomLeft
+    ? { left: `${leftPercent}%`, marginLeft: '-46px' }
+    : undefined
+
   const pocketBoxClass = isLeft
     ? `absolute left-0 ${posClass} w-[86px] h-[92px]`
     : isRight
       ? `absolute right-0 ${posClass} w-[86px] h-[92px]`
-      : `absolute bottom-0 ${posClass} w-[92px] h-[86px]`
+      : `absolute bottom-0 ${bottomAnchorClass} w-[92px] h-[86px]`
 
   const handsBoxClass = isLeft
     ? `absolute -left-[8px] ${posClass} w-[20px] h-[92px]`
     : isRight
       ? `absolute -right-[8px] ${posClass} w-[20px] h-[92px]`
-      : `absolute -bottom-[8px] ${posClass} w-[92px] h-[20px]`
+      : `absolute -bottom-[8px] ${bottomAnchorClass} w-[92px] h-[20px]`
 
   const bodyInitial = isLeft ? { x: -82 } : isRight ? { x: 82 } : { y: 82 }
   const bodyAnimate = isLeft
@@ -1842,6 +1851,7 @@ function EdgePeekingElf({
       {/* Clipped upper body/head pocket flush with the chosen Polaroid border edge */}
       <div
         onClick={handleStartle}
+        style={bottomAnchorStyle}
         className={`${pocketBoxClass} overflow-hidden z-10 select-none ${
           isDuck ? 'pointer-events-none' : 'pointer-events-auto cursor-pointer'
         }`}
@@ -1968,7 +1978,10 @@ function EdgePeekingElf({
           delay: phase === 'peek' ? 0.18 : 0,
           ease: [0.22, 1, 0.36, 1],
         }}
-        style={{ transformOrigin: isLeft ? 'right center' : isRight ? 'left center' : 'center top' }}
+        style={{
+          transformOrigin: isLeft ? 'right center' : isRight ? 'left center' : 'center top',
+          ...bottomAnchorStyle,
+        }}
         className={`${handsBoxClass} flex items-center justify-center pointer-events-none z-20 select-none`}
       >
         <svg
@@ -5750,10 +5763,11 @@ interface RigProps {
   quality: Quality
   videoActive?: boolean
   seasonalDate?: Date
+  compactStage?: boolean
   onOpenVideo: (url: string) => void
 }
 
-function PhotoRig({ item, phase, kind, index, pair, pairIdx, quality, videoActive = true, seasonalDate, onOpenVideo }: RigProps) {
+function PhotoRig({ item, phase, kind, index, pair, pairIdx, quality, videoActive = true, seasonalDate, compactStage = false, onOpenVideo }: RigProps) {
   const [mediaFailed, setMediaFailed] = useState(false)
   const [videoReady, setVideoReady] = useState(false)
   const isPresent = useIsPresent()
@@ -5785,7 +5799,7 @@ function PhotoRig({ item, phase, kind, index, pair, pairIdx, quality, videoActiv
   // lightweight 30fps Main@3.1 derivative; long videos respect quality tier.
   // Never overlap exiting or paired hardware decoders on Android WebViews.
   const seasonalNow = seasonalDate ?? getSeasonalDate()
-  const harvestExpress = isThanksgivingWeek(seasonalNow)
+  const harvestExpress = isThanksgivingWeek(seasonalNow) || compactStage
   const autumnCard = isAutumnScene(seasonalNow) && !harvestExpress
   const autoplayable = isMediaAutoplayable(item, quality)
   const shouldPlayVideo = autoplayable && isPresent && videoActive
@@ -5887,20 +5901,11 @@ function PhotoRig({ item, phase, kind, index, pair, pairIdx, quality, videoActiv
   const tgPhotoYear = (autumnCard || harvestExpress) ? thanksgivingPhotoYear(item.date_taken, seasonalNow) : null
   const xmasPhotoYear = isChristmasSeason(seasonalNow) ? christmasPhotoYear(item.date_taken, seasonalNow) : null
   const isVideoOrLive = item.type === 'video' || item.type === 'live_photo'
-  const bottomElfPosClass =
-    xmasPhotoYear !== null
-      ? elfSlot === 1
-        ? 'left-1/2 -translate-x-1/2'
-        : isVideoOrLive
-          ? 'right-12'
-          : 'right-6'
-      : elfSlot === 0
-        ? 'left-6'
-        : elfSlot === 1
-          ? 'left-1/2 -translate-x-1/2'
-          : isVideoOrLive
-            ? 'right-12'
-            : 'right-6'
+  const bottomElfLeftPercent = pickBottomElfLeftPercent(seedOffset, {
+    hasChristmasRibbon: xmasPhotoYear !== null,
+    hasVideoBadge: isVideoOrLive,
+  })
+  const bottomElfPosClass = 'left-1/2 -translate-x-1/2'
   const sideElfPosClass =
     elfPlacement === 'left' && xmasPhotoYear !== null
       ? elfSlot % 2 === 0
@@ -5967,6 +5972,7 @@ function PhotoRig({ item, phase, kind, index, pair, pairIdx, quality, videoActiv
             flip={elfFlip}
             edge={elfPlacement}
             posClass={elfPlacement === 'bottom' ? bottomElfPosClass : sideElfPosClass}
+            leftPercent={elfPlacement === 'bottom' ? bottomElfLeftPercent : undefined}
             startleParam={getQueryParam('elfphase')}
           />
         )}
@@ -6735,11 +6741,12 @@ export default function Slideshow({
         />
       )}
 
-      {/* December Storybook Winter Village & 24-Day Growing Tree (with Eiffel Tower chore shimmer!) */}
+      {/* December Polar Express 6-Scene Multi-Camera Railway Stage (Dec 1–25) */}
       {winterVillage && (
-        <WinterVillageStage
+        <PolarExpressStage
           phase={phase}
           paused={!!skyState.paused}
+          slideTick={currentIdx}
           seasonalDate={seasonalDate}
           choresAllDone={dailyChoresStatus.allDone}
           choresDoneCount={dailyChoresStatus.done}
@@ -6767,7 +6774,7 @@ export default function Slideshow({
       )}
 
       {/* Background delights & distant bats (flying behind photos) */}
-      <canvas ref={bgFxRef} className={`absolute inset-0 w-full h-full pointer-events-none ${thanksgivingExpress ? 'hidden' : ''}`} />
+      <canvas ref={bgFxRef} className={`absolute inset-0 w-full h-full pointer-events-none ${thanksgivingExpress || winterVillage ? 'hidden' : ''}`} />
 
       {/* Photos. Plain sync presence: every layer here is already absolutely
           positioned, so popLayout's layout projection was measuring for
@@ -6775,7 +6782,11 @@ export default function Slideshow({
       <AnimatePresence>
         {showPhotos && activeSlide && <motion.div
           key={activeSlide.id}
-          className={`absolute inset-0 flex items-center justify-center ${thanksgivingExpress ? 'gap-8 px-10 pt-[4vh] pb-[24vh]' : 'gap-12 p-10'}`}
+          className={`absolute inset-0 flex items-center justify-center ${
+            thanksgivingExpress || winterVillage
+              ? 'gap-8 px-10 pt-[4vh] pb-[24vh]'
+              : 'gap-12 p-10'
+          }`}
           animate={{ zIndex: 10 }}
           exit={{ zIndex: 5 }}
         >
@@ -6791,6 +6802,7 @@ export default function Slideshow({
               quality={quality}
               videoActive={activeVideoSlot === idx}
               seasonalDate={seasonalDate}
+              compactStage={winterVillage}
               onOpenVideo={setSelectedVideo}
             />
           ))}

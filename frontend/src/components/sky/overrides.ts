@@ -19,4 +19,5 @@ export const getKindOverride = () => KINDS.find((k) => k === getQueryParam('skyf
 export const hasSkyOverride = () =>
   getPhaseOverride() !== null ||
   getKindOverride() !== null ||
-  getHolidayOverride() !== null
+  getHolidayOverride() !== null ||
+  getQueryParam('scene') !== null
