@@ -75,14 +75,14 @@ describe('December & Christmas slideshow helpers', () => {
     )
   })
 
-  it('spawns frame elves (~40%) strictly on the bottom border across the full width and finishes duck sequence within slide duration', () => {
+  it('spawns sitting elves on top (~20%) and peeking elves strictly on the bottom border (~20%) across the full width', () => {
     const counts: Record<string, number> = { none: 0, top: 0, bottom: 0, left: 0, right: 0 }
     for (let s = 0; s < 100; s++) {
       counts[pickFrameElfPlacement(s)] += 1
     }
     assert.equal(counts.none, 60)
-    assert.equal(counts.bottom, 40)
-    assert.equal(counts.top, 0)
+    assert.equal(counts.top, 20)
+    assert.equal(counts.bottom, 20)
     assert.equal(counts.left, 0)
     assert.equal(counts.right, 0)
     assert.equal(pickFrameElfPlacement(1, 'left'), 'left')

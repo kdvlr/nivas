@@ -127,9 +127,10 @@ export const BOTTOM_ELF_SCHEDULE_MS: Array<[number, BottomElfPhase]> = [
 ]
 
 /**
- * Picks whether a December photo frame hosts a peeking elf. Appears on ~40% of
- * frames so sightings feel special, always peeking up from the bottom border
- * (unless explicitly overridden via ?elfpos=...).
+ * Picks whether a December photo frame hosts an elf. Appears on ~40% of frames:
+ * ~20% SittingElf perched on top of the Polaroid (`'top'`) and ~20% EdgePeekingElf
+ * peeking up from anywhere along the bottom border (`'bottom'`), never on the left
+ * or right edges (unless explicitly overridden via ?elfpos=...).
  */
 export function pickFrameElfPlacement(seed: number, forcedPlacement?: string | null): FrameElfPlacement {
   const override = forcedPlacement?.toLowerCase()
@@ -137,7 +138,9 @@ export function pickFrameElfPlacement(seed: number, forcedPlacement?: string | n
     return override
   }
   const bucket = Math.abs(Math.trunc(seed)) % 10
-  return bucket >= 6 ? 'bottom' : 'none'
+  if (bucket === 6 || bucket === 7) return 'top'
+  if (bucket === 8 || bucket === 9) return 'bottom'
+  return 'none'
 }
 
 /**
