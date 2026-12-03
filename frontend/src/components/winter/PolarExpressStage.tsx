@@ -46,8 +46,6 @@ function PolarExpressStageInner({
   slideTick,
   seasonalDate,
   choresAllDone,
-  choresDoneCount,
-  choresTotalCount,
 }: PolarExpressStageProps) {
   const stageRef = useRef<HTMLDivElement>(null)
   const hostRef = useRef<HTMLDivElement>(null)
@@ -281,15 +279,6 @@ function PolarExpressStageInner({
           <span className="hidden lg:inline text-amber-200/90 normal-case tracking-normal font-medium shrink-0">
             {daysUntil === 1 ? 'Christmas Eve!' : `${daysUntil}d to Xmas`} · {ornamentCount}/24
           </span>
-        )}
-
-        {shimmering && (
-          <>
-            <span className="hidden xl:inline text-white/40">·</span>
-            <span className="hidden xl:inline text-amber-200 normal-case tracking-normal shrink-0">
-              ✨ {choresTotalCount > 0 ? `Chores ${choresDoneCount}/${choresTotalCount}` : 'Sparkling!'}
-            </span>
-          </>
         )}
       </div>
 
