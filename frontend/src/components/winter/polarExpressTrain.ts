@@ -47,10 +47,12 @@ export function buildTrack(
   }
   // Far rail sits slightly "up" the ground plane, partly hidden behind the train
   root.appendChild(elSVG('rect', { x: x0, y: -8, width: x1 - x0, height: 2.4, fill: '#94a3b8', opacity: 0.75 }))
-  const ties = elSVG('g', { fill: '#3a2416' })
+  const ties = elSVG('g')
+  let tiesD = ''
   for (let x = x0 - spacing * 2; x <= x1 + spacing * 2; x += spacing) {
-    ties.appendChild(elSVG('polygon', { points: `${x},-6 ${x + 15},-6 ${x + 19},6 ${x + 3},6` }))
+    tiesD += `M${f1(x)},-6 L${f1(x + 15)},-6 L${f1(x + 19)},6 L${f1(x + 3)},6 Z `
   }
+  ties.appendChild(elSVG('path', { d: tiesD, fill: '#3a2416' }))
   root.appendChild(ties)
   // Near rail: polished head with dark web shadow; wheels rest on its top edge (y = 0)
   root.appendChild(elSVG('rect', { x: x0, y: 0, width: x1 - x0, height: 3, fill: '#dbe4ee' }))

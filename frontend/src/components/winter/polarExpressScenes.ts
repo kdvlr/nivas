@@ -248,39 +248,33 @@ export function buildSnowSpruce(
     }),
   )
   const tiers = 5
+  let darkD = ''
+  let litD = ''
+  let snowD = ''
   for (let t = 0; t < tiers; t++) {
     const frac = t / tiers
     const top = -height + frac * height * 0.64
     const bot = top + height * (0.28 + frac * 0.07)
     const hw = height * (0.14 + frac * 0.19)
-    // Shaded right half & full bough silhouette
-    g.appendChild(
-      elSVG('path', {
-        d: `M0,${f1(top)} Q${f1(-hw * 0.48)},${f1((top + bot) * 0.52)} ${f1(-hw)},${f1(bot)} Q0,${f1(bot + 6)} ${f1(hw)},${f1(bot)} Q${f1(hw * 0.48)},${f1((top + bot) * 0.52)} 0,${f1(top)} Z`,
-        fill: foliageDark,
-      }),
-    )
-    // Moonlit/sunlit left bough half for 3D cylindrical tree volume
-    g.appendChild(
-      elSVG('path', {
-        d: `M0,${f1(top)} Q${f1(-hw * 0.48)},${f1((top + bot) * 0.52)} ${f1(-hw)},${f1(bot)} Q${f1(-hw * 0.35)},${f1(bot + 4)} 0,${f1(bot + 3)} Z`,
-        fill: foliageLit,
-        opacity: 0.72,
-      }),
-    )
-    // Thick draped snow pillows on bough tips
+    darkD += `M0,${f1(top)} Q${f1(-hw * 0.48)},${f1((top + bot) * 0.52)} ${f1(-hw)},${f1(bot)} Q0,${f1(bot + 6)} ${f1(hw)},${f1(bot)} Q${f1(hw * 0.48)},${f1((top + bot) * 0.52)} 0,${f1(top)} Z `
+    litD += `M0,${f1(top)} Q${f1(-hw * 0.48)},${f1((top + bot) * 0.52)} ${f1(-hw)},${f1(bot)} Q${f1(-hw * 0.35)},${f1(bot + 4)} 0,${f1(bot + 3)} Z `
     if (snowOpacity > 0.05) {
-      g.appendChild(
-        elSVG('path', {
-          d: `M${f1(-hw * 0.88)},${f1(bot - 1.5)} Q${f1(-hw * 0.35)},${f1(bot + 4.5)} 0,${f1(bot + 1)} Q${f1(hw * 0.35)},${f1(bot + 4)} ${f1(hw * 0.85)},${f1(bot - 1.5)}`,
-          stroke: snowFill,
-          'stroke-width': f1(Math.max(2.2, height * 0.036)),
-          'stroke-linecap': 'round',
-          fill: 'none',
-          opacity: snowOpacity,
-        }),
-      )
+      snowD += `M${f1(-hw * 0.88)},${f1(bot - 1.5)} Q${f1(-hw * 0.35)},${f1(bot + 4.5)} 0,${f1(bot + 1)} Q${f1(hw * 0.35)},${f1(bot + 4)} ${f1(hw * 0.85)},${f1(bot - 1.5)} `
     }
+  }
+  g.appendChild(elSVG('path', { d: darkD, fill: foliageDark }))
+  g.appendChild(elSVG('path', { d: litD, fill: foliageLit, opacity: 0.72 }))
+  if (snowD) {
+    g.appendChild(
+      elSVG('path', {
+        d: snowD,
+        stroke: snowFill,
+        'stroke-width': f1(Math.max(2.2, height * 0.036)),
+        'stroke-linecap': 'round',
+        fill: 'none',
+        opacity: snowOpacity,
+      }),
+    )
   }
   parent.appendChild(g)
 }
@@ -400,13 +394,19 @@ export const POLAR_EXPRESS_CSS = `
   overflow: hidden;
   contain: strict;
 }
-.polar-express-stage svg.polar-scene-svg {
+.polar-express-stage svg.polar-sky-svg,
+.polar-express-stage svg.polar-scene-svg,
+.polar-express-stage canvas.polar-fx-canvas {
   position: absolute;
   left: 0;
   top: 0;
   width: 1920px;
   height: 1080px;
   display: block;
+}
+.polar-express-stage svg.polar-sky-svg,
+.polar-express-stage canvas.polar-fx-canvas {
+  will-change: transform;
 }
 .polar-express-stage.theme-day {
   --pe-sky-1: #1c3f6e;
@@ -471,19 +471,15 @@ export const POLAR_EXPRESS_CSS = `
   50% { transform: rotate(16deg); }
 }
 @keyframes peAuroraWave {
-  0%, 100% { transform: translate3d(-44px, 4px, 0) scaleY(0.95); }
-  50% { transform: translate3d(44px, -12px, 0) scaleY(1.09); }
+  0%, 100% { transform: translate3d(-44px, 4px, 0); opacity: 0.84; }
+  50% { transform: translate3d(44px, -10px, 0); opacity: 1; }
 }
 @keyframes peAuroraWaveB {
-  0%, 100% { transform: translate3d(38px, -6px, 0) scaleY(1.06); }
-  50% { transform: translate3d(-42px, 10px, 0) scaleY(0.93); }
-}
-@keyframes peAuroraRayPulse {
-  0%, 100% { opacity: 0.24; transform: scaleY(0.92); }
-  50% { opacity: 0.88; transform: scaleY(1.08); }
+  0%, 100% { transform: translate3d(38px, -6px, 0); opacity: 0.78; }
+  50% { transform: translate3d(-42px, 8px, 0); opacity: 0.96; }
 }
 @keyframes peAuroraGlowBreathe {
-  0%, 100% { opacity: 0.52; }
+  0%, 100% { opacity: 0.56; }
   50% { opacity: 0.88; }
 }
 @keyframes peChimneySmoke {
@@ -491,16 +487,16 @@ export const POLAR_EXPRESS_CSS = `
   100% { transform: translate3d(26px, -68px, 0) scale(1.85); opacity: 0; }
 }
 @keyframes peCampfireFlicker {
-  0%, 100% { transform: scale(1, 1); opacity: 0.92; }
-  50% { transform: scale(0.84, 1.26); opacity: 1; }
+  0%, 100% { opacity: 0.82; }
+  50% { opacity: 1; }
 }
 @keyframes peWaterGlitter {
-  0%, 100% { opacity: 0.48; transform: translateX(-10px); }
-  50% { opacity: 0.95; transform: translateX(10px); }
+  0%, 100% { opacity: 0.48; }
+  50% { opacity: 0.92; }
 }
 @keyframes peEiffelGlint {
-  0%, 72%, 100% { opacity: 0.06; transform: scale(0.32); }
-  84% { opacity: 1; transform: scale(1.35); }
+  0%, 70%, 100% { opacity: 0.08; }
+  84% { opacity: 1; }
 }
 @keyframes peSleighSky {
   0% { transform: translate3d(-260px, 20px, 0) rotate(-3deg); }
@@ -512,20 +508,19 @@ export const POLAR_EXPRESS_CSS = `
   50% { transform: translateX(32px); opacity: 0.74; }
 }
 .pe-bell-swing { transform-box: fill-box; transform-origin: 50% 0%; animation: peBellSwing 0.9s ease-in-out infinite; }
-.pe-aurora-a { animation: peAuroraWave 18s ease-in-out infinite; }
-.pe-aurora-b { animation: peAuroraWaveB 24s ease-in-out -7s infinite; }
+.pe-aurora-a { animation: peAuroraWave 18s ease-in-out infinite; will-change: transform, opacity; }
+.pe-aurora-b { animation: peAuroraWaveB 24s ease-in-out -7s infinite; will-change: transform, opacity; }
 .pe-aurora-glow { animation: peAuroraGlowBreathe 14s ease-in-out infinite; }
-.pe-aurora-ray { transform-box: fill-box; transform-origin: 50% 100%; animation: peAuroraRayPulse var(--ray-dur, 7s) ease-in-out var(--ray-del, 0s) infinite; }
 .pe-house-smoke-1 { animation: peChimneySmoke 4.4s ease-out infinite; }
 .pe-house-smoke-2 { animation: peChimneySmoke 4.4s ease-out 2.2s infinite; }
-.pe-hobo-fire { transform-box: fill-box; transform-origin: 50% 100%; animation: peCampfireFlicker 0.45s ease-in-out infinite; }
+.pe-hobo-fire { animation: peCampfireFlicker 0.55s ease-in-out infinite; }
 .pe-glitter { animation: peWaterGlitter 3.2s ease-in-out infinite; }
-.pe-eiffel-spark { transform-box: fill-box; transform-origin: center; animation: peEiffelGlint var(--sp-dur, 0.72s) ease-in-out var(--sp-del, 0s) infinite; }
+.pe-eiffel-spark { animation: peEiffelGlint var(--sp-dur, 0.72s) ease-in-out var(--sp-del, 0s) infinite; }
 .pe-sleigh-flight { animation: peSleighSky 28s linear infinite; }
 .pe-mist-drift { animation: peMistDrift 14s ease-in-out infinite; }
 `
 
-export const POLAR_BASE_SVG = `<svg class="polar-scene-svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+export const POLAR_BASE_SVG = `<svg class="polar-sky-svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
   <defs>
     <linearGradient id="peSkyGrad" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" style="stop-color: var(--pe-sky-1)" />
@@ -533,76 +528,73 @@ export const POLAR_BASE_SVG = `<svg class="polar-scene-svg" viewBox="0 0 1920 10
       <stop offset="76%" style="stop-color: var(--pe-sky-3)" />
       <stop offset="100%" style="stop-color: var(--pe-sky-4)" />
     </linearGradient>
-    <linearGradient id="peValleyMist" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#dbeafe" stop-opacity="0" />
-      <stop offset="55%" stop-color="#bfdbfe" stop-opacity="0.22" />
-      <stop offset="100%" stop-color="#93c5fd" stop-opacity="0.46" />
-    </linearGradient>
-    <!-- Multi-layered GPU-friendly Aurora Borealis Gradients (zero SVG blur filters) -->
+    <!-- Multi-layered GPU-friendly Aurora Borealis Gradients (zero blur filters, zero masks, zero blend modes) -->
     <radialGradient id="peAuroraGlowGreen" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#34d399" stop-opacity="0.32" />
-      <stop offset="46%" stop-color="#06b6d4" stop-opacity="0.14" />
+      <stop offset="0%" stop-color="#34d399" stop-opacity="0.30" />
+      <stop offset="46%" stop-color="#06b6d4" stop-opacity="0.12" />
       <stop offset="100%" stop-color="#020611" stop-opacity="0" />
     </radialGradient>
     <radialGradient id="peAuroraGlowViolet" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#c084fc" stop-opacity="0.28" />
-      <stop offset="50%" stop-color="#6366f1" stop-opacity="0.11" />
+      <stop offset="0%" stop-color="#c084fc" stop-opacity="0.26" />
+      <stop offset="50%" stop-color="#6366f1" stop-opacity="0.10" />
       <stop offset="100%" stop-color="#020611" stop-opacity="0" />
     </radialGradient>
     <linearGradient id="peAuroraCurtainA" x1="0" y1="1" x2="0" y2="0">
       <stop offset="0%" stop-color="#4ade80" stop-opacity="0" />
-      <stop offset="12%" stop-color="#34d399" stop-opacity="0.72" />
-      <stop offset="28%" stop-color="#2dd4bf" stop-opacity="0.46" />
-      <stop offset="48%" stop-color="#38bdf8" stop-opacity="0.20" />
-      <stop offset="68%" stop-color="#a78bfa" stop-opacity="0.06" />
+      <stop offset="12%" stop-color="#34d399" stop-opacity="0.62" />
+      <stop offset="28%" stop-color="#2dd4bf" stop-opacity="0.38" />
+      <stop offset="48%" stop-color="#38bdf8" stop-opacity="0.16" />
+      <stop offset="68%" stop-color="#a78bfa" stop-opacity="0.05" />
       <stop offset="84%" stop-color="#c084fc" stop-opacity="0" />
       <stop offset="100%" stop-color="#c084fc" stop-opacity="0" />
     </linearGradient>
     <linearGradient id="peAuroraCurtainB" x1="0" y1="1" x2="0" y2="0">
       <stop offset="0%" stop-color="#2dd4bf" stop-opacity="0" />
-      <stop offset="14%" stop-color="#22d3ee" stop-opacity="0.52" />
-      <stop offset="36%" stop-color="#818cf8" stop-opacity="0.32" />
-      <stop offset="58%" stop-color="#e879f9" stop-opacity="0.14" />
+      <stop offset="14%" stop-color="#22d3ee" stop-opacity="0.44" />
+      <stop offset="36%" stop-color="#818cf8" stop-opacity="0.26" />
+      <stop offset="58%" stop-color="#e879f9" stop-opacity="0.12" />
       <stop offset="78%" stop-color="#f472b6" stop-opacity="0" />
       <stop offset="100%" stop-color="#f472b6" stop-opacity="0" />
     </linearGradient>
     <linearGradient id="peAuroraRayA" x1="0" y1="1" x2="0" y2="0">
       <stop offset="0%" stop-color="#86efac" stop-opacity="0" />
-      <stop offset="10%" stop-color="#6ee7b7" stop-opacity="0.65" />
-      <stop offset="32%" stop-color="#2dd4bf" stop-opacity="0.34" />
-      <stop offset="62%" stop-color="#818cf8" stop-opacity="0.11" />
+      <stop offset="10%" stop-color="#6ee7b7" stop-opacity="0.52" />
+      <stop offset="32%" stop-color="#2dd4bf" stop-opacity="0.28" />
+      <stop offset="62%" stop-color="#818cf8" stop-opacity="0.09" />
       <stop offset="86%" stop-color="#c084fc" stop-opacity="0" />
       <stop offset="100%" stop-color="#c084fc" stop-opacity="0" />
     </linearGradient>
     <linearGradient id="peAuroraRayB" x1="0" y1="1" x2="0" y2="0">
       <stop offset="0%" stop-color="#67e8f9" stop-opacity="0" />
-      <stop offset="12%" stop-color="#38bdf8" stop-opacity="0.48" />
-      <stop offset="40%" stop-color="#a78bfa" stop-opacity="0.24" />
-      <stop offset="72%" stop-color="#e879f9" stop-opacity="0.08" />
+      <stop offset="12%" stop-color="#38bdf8" stop-opacity="0.40" />
+      <stop offset="40%" stop-color="#a78bfa" stop-opacity="0.20" />
+      <stop offset="72%" stop-color="#e879f9" stop-opacity="0.07" />
       <stop offset="92%" stop-color="#f472b6" stop-opacity="0" />
       <stop offset="100%" stop-color="#f472b6" stop-opacity="0" />
     </linearGradient>
     <linearGradient id="peAuroraRim" x1="0" y1="0" x2="1" y2="0">
       <stop offset="0%" stop-color="#34d399" stop-opacity="0" />
-      <stop offset="16%" stop-color="#86efac" stop-opacity="0.88" />
-      <stop offset="50%" stop-color="#5eead4" stop-opacity="0.96" />
-      <stop offset="84%" stop-color="#67e8f9" stop-opacity="0.72" />
+      <stop offset="14%" stop-color="#86efac" stop-opacity="0.82" />
+      <stop offset="50%" stop-color="#5eead4" stop-opacity="0.90" />
+      <stop offset="86%" stop-color="#67e8f9" stop-opacity="0.66" />
       <stop offset="100%" stop-color="#c084fc" stop-opacity="0" />
     </linearGradient>
-    <linearGradient id="peAuroraMaskH" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="#ffffff" stop-opacity="0" />
-      <stop offset="12%" stop-color="#ffffff" stop-opacity="1" />
-      <stop offset="88%" stop-color="#ffffff" stop-opacity="1" />
-      <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
-    </linearGradient>
-    <mask id="peAuroraEdgeFade">
-      <rect x="0" y="0" width="1920" height="560" fill="url(#peAuroraMaskH)" />
-    </mask>
     <radialGradient id="peMoonHalo" cx="50%" cy="50%" r="50%">
       <stop offset="0%" stop-color="#fefce8" stop-opacity="0.96" />
       <stop offset="28%" stop-color="#fde68a" stop-opacity="0.38" />
       <stop offset="100%" stop-color="#fde68a" stop-opacity="0" />
     </radialGradient>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#peSkyGrad)" />
+  <g id="peSkyDecor"></g>
+</svg>
+<svg class="polar-scene-svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="peValleyMist" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#dbeafe" stop-opacity="0" />
+      <stop offset="55%" stop-color="#bfdbfe" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#93c5fd" stop-opacity="0.46" />
+    </linearGradient>
     <radialGradient id="peWarmHalo" cx="50%" cy="50%" r="50%">
       <stop offset="0%" stop-color="#fef08a" stop-opacity="0.95" />
       <stop offset="42%" stop-color="#f59e0b" stop-opacity="0.44" />
@@ -698,13 +690,7 @@ export const POLAR_BASE_SVG = `<svg class="polar-scene-svg" viewBox="0 0 1920 10
     </linearGradient>
   </defs>
 
-  <!-- Shared Atmospheric Sky, Starfield, Aurora & Full Winter Moon -->
-  <rect width="1920" height="1080" fill="url(#peSkyGrad)" />
-  <g id="peSkyDecor"></g>
-
-  <!-- Active Cinematic Camera Scene Host (6 distinct Polar Express camera angles) -->
+  <!-- Active Cinematic Camera Scene Host (only 1 active scene attached at a time) -->
   <g id="peSceneRoot"></g>
-
-  <!-- Dynamic World-Space Sculpted Steam Clouds, Cylinder Blasts, Ice Spray & Sparks -->
-  <g id="peFxOverlay"></g>
-</svg>`
+</svg>
+<canvas class="polar-fx-canvas" width="960" height="540"></canvas>`

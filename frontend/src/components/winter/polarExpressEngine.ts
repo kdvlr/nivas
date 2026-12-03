@@ -1,7 +1,6 @@
 import {
   POLAR_SCENES,
   buildAlpineRange,
-  buildSculptedSteamCloud,
   buildSnowSpruce,
   buildWalkingPassenger,
   elSVG,
@@ -156,39 +155,41 @@ function driveDisembarker(
   stepPassengerStride(b.p, tSec * 7.4, true)
 }
 
-export function mountPolarExpress(svg: SVGSVGElement, options: PolarExpressEngineOptions): PolarExpressController {
+export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngineOptions): PolarExpressController {
   let activeIdx = ((options.initialScene ?? 0) % POLAR_SCENES.length + POLAR_SCENES.length) % POLAR_SCENES.length
   let isPaused = Boolean(options.initialPaused)
   let dynState: PolarExpressDynamicState = { ...options.state }
   let destroyed = false
   let rafId = 0
 
-  const skyDecor = svg.querySelector('#peSkyDecor') as SVGGElement
-  const sceneRoot = svg.querySelector('#peSceneRoot') as SVGGElement
-  const fxOverlay = svg.querySelector('#peFxOverlay') as SVGGElement
+  const skyDecor = host.querySelector('#peSkyDecor') as SVGGElement
+  const sceneRoot = host.querySelector('#peSceneRoot') as SVGGElement
+  const fxCanvas = host.querySelector('canvas.polar-fx-canvas') as HTMLCanvasElement | null
+  const fxCtx = fxCanvas ? fxCanvas.getContext('2d') : null
 
   // =========================================================================
-  // 1. SHARED SKY: stars, aurora, moon, Christmas Eve sleigh
+  // 1. SHARED SKY: stars, aurora, moon, Christmas Eve sleigh (isolated SVG layer)
   // =========================================================================
   let sleighGroup: SVGGElement | null = null
   {
     const r = mulberry(1225)
     const starsG = elSVG('g', { style: 'opacity: var(--pe-stars-op)' })
+    let whiteStarsD = ''
+    let goldStarsD = ''
     for (let i = 0; i < 95; i++) {
-      starsG.appendChild(
-        elSVG('circle', {
-          cx: f1(18 + r() * 1884),
-          cy: f1(16 + r() * 510),
-          r: f1(0.65 + r() * 1.5),
-          fill: i % 5 === 0 ? '#fef08a' : '#f8fafc',
-          opacity: f1(0.32 + r() * 0.68),
-        }),
-      )
+      const cx = 18 + r() * 1884
+      const cy = 16 + r() * 510
+      const rad = 0.7 + r() * 1.4
+      const circleD = `M${f1(cx - rad)},${f1(cy)} a${f1(rad)},${f1(rad)} 0 1,0 ${f1(rad * 2)},0 a${f1(rad)},${f1(rad)} 0 1,0 ${f1(-rad * 2)},0 `
+      if (i % 5 === 0) goldStarsD += circleD
+      else whiteStarsD += circleD
     }
+    starsG.appendChild(elSVG('path', { d: whiteStarsD, fill: '#f8fafc', opacity: 0.72 }))
+    starsG.appendChild(elSVG('path', { d: goldStarsD, fill: '#fef08a', opacity: 0.85 }))
     skyDecor.appendChild(starsG)
 
-    // Multi-layered GPU-friendly Aurora Borealis (vertical curtain gradients + fluted rays, zero blur filters)
-    const auroraG = elSVG('g', { style: 'opacity: var(--pe-aurora-op); mix-blend-mode: screen;' })
+    // Multi-layered GPU-friendly Aurora Borealis (zero blur filters, zero masks, zero blend modes, zero per-ray animations)
+    const auroraG = elSVG('g', { style: 'opacity: var(--pe-aurora-op)' })
 
     // 1. Soft atmospheric sky glow
     const auroraGlow = elSVG('g', { class: 'pe-aurora-glow' })
@@ -210,7 +211,6 @@ export function mountPolarExpress(svg: SVGSVGElement, options: PolarExpressEngin
       heightAt: (x: number) => number
       tiltX: number
     }) => {
-      const wrap = elSVG('g', { mask: 'url(#peAuroraEdgeFade)' })
       const cg = elSVG('g', { class: opts.cls })
       const topPts: Array<[number, number]> = []
       const botPts: Array<[number, number]> = []
@@ -220,7 +220,6 @@ export function mountPolarExpress(svg: SVGSVGElement, options: PolarExpressEngin
         const by = opts.baseY(x)
         const h = opts.heightAt(x)
         botPts.push([x, by])
-        // Extend upper contour well above the visible fade so objectBoundingBox fades to 0 before the top edge
         topPts.push([x + opts.tiltX, Math.min(-40, by - h * 1.45)])
       }
       let ribbonD = `M${f1(botPts[0][0])},${f1(botPts[0][1])}`
@@ -229,36 +228,32 @@ export function mountPolarExpress(svg: SVGSVGElement, options: PolarExpressEngin
       ribbonD += ' Z'
       cg.appendChild(elSVG('path', { d: ribbonD, fill: opts.fill }))
 
-      // Soft feathered vertical magnetic-field rays (wide halo + slim luminous core, zero blur filters)
+      // Soft feathered vertical magnetic-field rays collapsed into 2 static paths (outer feather + bright core)
       const rr = mulberry(opts.seed)
+      let outerRaysD = ''
+      let innerRaysD = ''
       for (let i = 0; i < opts.rayCount; i++) {
         const u = (i + 0.5) / opts.rayCount
+        const edgeFade = Math.sin(u * Math.PI)
+        if (edgeFade < 0.18) continue
         const rx = opts.xStart + 90 + (opts.xEnd - opts.xStart - 180) * u + (rr() - 0.5) * 38
         const by = opts.baseY(rx)
-        const rh = opts.heightAt(rx) * (0.85 + rr() * 0.65)
-        const rw = 20 + rr() * 34
-        const rayG = elSVG('g', { class: 'pe-aurora-ray' })
-        rayG.style.setProperty('--ray-dur', `${(5.6 + (i % 5) * 1.2).toFixed(2)}s`)
-        rayG.style.setProperty('--ray-del', `${(-((i * 0.71) % 6.8)).toFixed(2)}s`)
-        // Soft wide outer feather
-        const outerD = `M${f1(rx - rw * 0.85)},${f1(by + 6)} L${f1(rx + rw * 0.85)},${f1(by + 6)} L${f1(rx + opts.tiltX + rw * 0.42)},${f1(by - rh)} L${f1(rx + opts.tiltX - rw * 0.42)},${f1(by - rh)} Z`
-        rayG.appendChild(elSVG('path', { d: outerD, fill: opts.rayFill, opacity: 0.34 }))
-        // Bright tapered inner beam
-        const innerD = `M${f1(rx - rw * 0.32)},${f1(by + 4)} L${f1(rx + rw * 0.32)},${f1(by + 4)} L${f1(rx + opts.tiltX + rw * 0.14)},${f1(by - rh * 0.92)} L${f1(rx + opts.tiltX - rw * 0.14)},${f1(by - rh * 0.92)} Z`
-        rayG.appendChild(elSVG('path', { d: innerD, fill: opts.rayFill, opacity: 0.72 }))
-        cg.appendChild(rayG)
+        const rh = opts.heightAt(rx) * (0.75 + rr() * 0.65) * (0.65 + 0.35 * edgeFade)
+        const rw = (18 + rr() * 30) * (0.7 + 0.3 * edgeFade)
+        outerRaysD += `M${f1(rx - rw * 0.85)},${f1(by + 6)} L${f1(rx + rw * 0.85)},${f1(by + 6)} L${f1(rx + opts.tiltX + rw * 0.42)},${f1(by - rh)} L${f1(rx + opts.tiltX - rw * 0.42)},${f1(by - rh)} Z `
+        innerRaysD += `M${f1(rx - rw * 0.32)},${f1(by + 4)} L${f1(rx + rw * 0.32)},${f1(by + 4)} L${f1(rx + opts.tiltX + rw * 0.14)},${f1(by - rh * 0.92)} L${f1(rx + opts.tiltX - rw * 0.14)},${f1(by - rh * 0.92)} Z `
       }
+      cg.appendChild(elSVG('path', { d: outerRaysD, fill: opts.rayFill, opacity: 0.34 }))
+      cg.appendChild(elSVG('path', { d: innerRaysD, fill: opts.rayFill, opacity: 0.66 }))
 
       if (opts.rim) {
         let rimD = `M${f1(botPts[0][0])},${f1(botPts[0][1] - 4)}`
         for (let i = 1; i < botPts.length; i++) rimD += ` L${f1(botPts[i][0])},${f1(botPts[i][1] - 4)}`
-        // Soft 3-layer velvety glow along the lower oxygen-emission rim (zero SVG blur)
-        cg.appendChild(elSVG('path', { d: rimD, stroke: 'url(#peAuroraRim)', 'stroke-width': 26, 'stroke-linecap': 'round', fill: 'none', opacity: 0.14 }))
-        cg.appendChild(elSVG('path', { d: rimD, stroke: 'url(#peAuroraRim)', 'stroke-width': 11, 'stroke-linecap': 'round', fill: 'none', opacity: 0.28 }))
-        cg.appendChild(elSVG('path', { d: rimD, stroke: 'url(#peAuroraRim)', 'stroke-width': 2.6, 'stroke-linecap': 'round', fill: 'none', opacity: 0.56 }))
+        cg.appendChild(elSVG('path', { d: rimD, stroke: 'url(#peAuroraRim)', 'stroke-width': 24, 'stroke-linecap': 'round', fill: 'none', opacity: 0.14 }))
+        cg.appendChild(elSVG('path', { d: rimD, stroke: 'url(#peAuroraRim)', 'stroke-width': 10, 'stroke-linecap': 'round', fill: 'none', opacity: 0.26 }))
+        cg.appendChild(elSVG('path', { d: rimD, stroke: 'url(#peAuroraRim)', 'stroke-width': 2.5, 'stroke-linecap': 'round', fill: 'none', opacity: 0.54 }))
       }
-      wrap.appendChild(cg)
-      return wrap
+      return cg
     }
 
     // 2. Primary sweeping emerald -> teal -> violet curtain
@@ -271,7 +266,7 @@ export function mountPolarExpress(svg: SVGSVGElement, options: PolarExpressEngin
         xStart: -100,
         xEnd: 2020,
         steps: 36,
-        rayCount: 24,
+        rayCount: 22,
         seed: 701,
         baseY: (x) => 330 - Math.sin(x * 0.0031 + 0.4) * 74 - Math.cos(x * 0.0072) * 28,
         heightAt: (x) => 195 + Math.sin(x * 0.0044 + 1.1) * 58,
@@ -321,11 +316,11 @@ export function mountPolarExpress(svg: SVGSVGElement, options: PolarExpressEngin
   }
 
   // =========================================================================
-  // 2. STEAM + SPARK POOLS (pre-allocated, no per-frame allocation)
+  // 2. STEAM + SPARK POOLS (2D Canvas overlay — zero SVG DOM mutations!)
   // =========================================================================
   interface CloudPuff {
     active: boolean
-    el: SVGGElement
+    gold: boolean
     x: number
     y: number
     vx: number
@@ -339,7 +334,6 @@ export function mountPolarExpress(svg: SVGSVGElement, options: PolarExpressEngin
   }
   interface SparkDot {
     active: boolean
-    el: SVGCircleElement
     x: number
     y: number
     vx: number
@@ -349,54 +343,57 @@ export function mountPolarExpress(svg: SVGSVGElement, options: PolarExpressEngin
     ice: boolean
   }
 
-  const makePuff = (gold: boolean): CloudPuff => {
-    const el = buildSculptedSteamCloud(gold)
-    el.style.display = 'none'
-    fxOverlay.appendChild(el)
-    return { active: false, el, x: 0, y: 0, vx: 0, vy: 0, s0: 0.4, s1: 1.8, rot: 0, vrot: 0, age: 0, life: 1.8 }
-  }
-  const whitePool: CloudPuff[] = Array.from({ length: 26 }, () => makePuff(false))
+  const makePuff = (gold: boolean): CloudPuff => ({
+    active: false,
+    gold,
+    x: 0,
+    y: 0,
+    vx: 0,
+    vy: 0,
+    s0: 0.4,
+    s1: 1.8,
+    rot: 0,
+    vrot: 0,
+    age: 0,
+    life: 1.8,
+  })
+  const whitePool: CloudPuff[] = Array.from({ length: 24 }, () => makePuff(false))
   const goldPool: CloudPuff[] = Array.from({ length: 10 }, () => makePuff(true))
   const allPuffs = [...whitePool, ...goldPool]
-  const sparkPool: SparkDot[] = Array.from({ length: 30 }, () => {
-    const el = elSVG('circle', { r: 2.2, fill: '#fb923c', style: 'display: none' })
-    fxOverlay.appendChild(el)
-    return { active: false, el, x: 0, y: 0, vx: 0, vy: 0, age: 0, life: 0.7, ice: false }
-  })
+  const sparkPool: SparkDot[] = Array.from({ length: 28 }, () => ({
+    active: false,
+    x: 0,
+    y: 0,
+    vx: 0,
+    vy: 0,
+    age: 0,
+    life: 0.7,
+    ice: false,
+  }))
 
   const spawnSteam = (x: number, y: number, vx: number, vy: number, s0 = 0.42, s1 = 1.9, life = 1.9, gold = false) => {
     const slot = (gold ? goldPool : whitePool).find((p) => !p.active)
     if (!slot) return
-    Object.assign(slot, { active: true, x, y, vx, vy, s0, s1, life, age: 0, rot: (Math.random() - 0.5) * 40, vrot: (Math.random() - 0.5) * 26 })
-    slot.el.style.display = ''
+    Object.assign(slot, { active: true, x, y, vx, vy, s0, s1, life, age: 0, rot: (Math.random() - 0.5) * 0.7, vrot: (Math.random() - 0.5) * 0.45 })
   }
   const spawnSpark = (x: number, y: number, vx: number, vy: number, ice = false) => {
     const slot = sparkPool.find((s) => !s.active)
     if (!slot) return
     Object.assign(slot, { active: true, x, y, vx, vy, age: 0, life: ice ? 0.9 : 0.6, ice })
-    slot.el.setAttribute('fill', ice ? '#e0f2fe' : '#fb923c')
-    slot.el.setAttribute('r', ice ? '2.6' : '2.1')
-    slot.el.style.display = ''
   }
   const clearParticles = () => {
-    for (const p of allPuffs) {
-      p.active = false
-      p.el.style.display = 'none'
-    }
-    for (const s of sparkPool) {
-      s.active = false
-      s.el.style.display = 'none'
-    }
+    for (const p of allPuffs) p.active = false
+    for (const s of sparkPool) s.active = false
+    if (fxCtx && fxCanvas) fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height)
   }
   const gold = () => dynState.choresAllDone && Math.random() < 0.5
 
   /** Drives wheels, rods and the gentle coach ride for one consist. */
   const stepKinematics = (c: ConsistHandles, distPx: number, moving: boolean) => {
+    if (!moving && distPx > 0) return
     const driveRad = distPx / 22
     const driveDeg = ((driveRad * 180) / Math.PI) % 360
-    const smallDeg = (((distPx / 11) * 180) / Math.PI) % 360
     for (const dw of c.driveWheels) dw.setAttribute('transform', `rotate(${f1(driveDeg)})`)
-    for (const sw of c.smallWheels) sw.setAttribute('transform', `rotate(${f1(smallDeg)})`)
     const cx = Math.cos(driveRad) * 9.5
     const cy = Math.sin(driveRad) * 9.5
     c.sideRod.setAttribute('transform', `translate(${f1(cx)}, ${f1(cy)})`)
@@ -493,11 +490,12 @@ export function mountPolarExpress(svg: SVGSVGElement, options: PolarExpressEngin
     celebrationLayers.push(cg)
     return cg
   }
-  const addSparkle = (parent: SVGElement, x: number, y: number, idx: number, r = 9.5, fill?: string) => {
-    const ir = r * 0.22
+  const addSparkle = (parent: SVGElement, x: number, y: number, idx: number, r = 10.5, fill?: string) => {
+    const rad = r * 1.12
+    const ir = rad * 0.22
     const sp = elSVG('path', {
       class: 'pe-eiffel-spark',
-      d: `M${f1(x)},${f1(y - r)} L${f1(x + ir)},${f1(y - ir)} L${f1(x + r)},${f1(y)} L${f1(x + ir)},${f1(y + ir)} L${f1(x)},${f1(y + r)} L${f1(x - ir)},${f1(y + ir)} L${f1(x - r)},${f1(y)} L${f1(x - ir)},${f1(y - ir)} Z`,
+      d: `M${f1(x)},${f1(y - rad)} L${f1(x + ir)},${f1(y - ir)} L${f1(x + rad)},${f1(y)} L${f1(x + ir)},${f1(y + ir)} L${f1(x)},${f1(y + rad)} L${f1(x - ir)},${f1(y + ir)} L${f1(x - rad)},${f1(y)} L${f1(x - ir)},${f1(y - ir)} Z`,
       fill: fill ?? (idx % 3 === 0 ? '#fef08a' : '#ffffff'),
     })
     sp.style.setProperty('--sp-dur', `${(0.58 + (idx % 5) * 0.09).toFixed(2)}s`)
@@ -661,17 +659,19 @@ export function mountPolarExpress(svg: SVGSVGElement, options: PolarExpressEngin
     })
     g.appendChild(kidsLayer)
 
-    // Front picket fence at the very bottom of the frame
+    // Front picket fence at the very bottom of the frame (collapsed into 2 paths)
     const fenceG = elSVG('g')
+    let railsD = ''
+    let picketsD = ''
     for (const [x0, x1] of [[18, 360], [1560, 1900]]) {
-      fenceG.appendChild(elSVG('line', { x1: x0, y1: 1030, x2: x1, y2: 1030, stroke: '#cbd5e1', 'stroke-width': 3 }))
-      fenceG.appendChild(elSVG('line', { x1: x0, y1: 1048, x2: x1, y2: 1048, stroke: '#cbd5e1', 'stroke-width': 3 }))
+      railsD += `M${x0},1030 H${x1} M${x0},1048 H${x1} `
       for (let px = x0; px <= x1; px += 22) {
-        fenceG.appendChild(elSVG('polygon', { points: `${px},1062 ${px},1020 ${px + 4},1014 ${px + 8},1020 ${px + 8},1062`, fill: '#e2e8f0' }))
+        picketsD += `M${px},1062 L${px},1020 L${px + 4},1014 L${px + 8},1020 L${px + 8},1062 Z `
       }
     }
+    fenceG.appendChild(elSVG('path', { d: railsD, stroke: '#cbd5e1', 'stroke-width': 3, fill: 'none' }))
+    fenceG.appendChild(elSVG('path', { d: picketsD, fill: '#e2e8f0' }))
     g.appendChild(fenceG)
-    sceneRoot.appendChild(g)
 
     // Local train x (in rig units). The cowcatcher stops right of centre so all coaches show.
     const START = -CONSIST_FRONT_X - 80
@@ -819,7 +819,7 @@ export function mountPolarExpress(svg: SVGSVGElement, options: PolarExpressEngin
     const rig = makeRig({ originX: 0, originY: RAIL_Y, scale: S, trackX0: -40, trackX1: 1980 })
     g.appendChild(rig.rig)
     g.appendChild(elSVG('rect', { x: 0, y: RAIL_Y + 20, width: 1920, height: 120, style: 'fill: var(--pe-snow-shadow)' }))
-    sceneRoot.appendChild(g)
+    // Scene 02–06 remain detached until activateScene mounts the active one!
 
     const TRAIN_X = 1560 - CONSIST_FRONT_X
     placeTrain(rig, TRAIN_X)
@@ -883,17 +883,27 @@ export function mountPolarExpress(svg: SVGSVGElement, options: PolarExpressEngin
     const trestle = elSVG('g')
     const s3TrestleCeleb = makeCelebrationGroup()
     let s3Idx = 0
+    let trLeftD = ''
+    let trRightD = ''
+    let trBraceTopD = ''
+    let trBraceBotD = ''
+    let trSwagsD = ''
     for (let tx = -1300; tx <= 1430; tx += 130) {
-      trestle.appendChild(elSVG('line', { x1: tx, y1: 16, x2: tx - 26, y2: 200, stroke: '#334155', 'stroke-width': 6.5 }))
-      trestle.appendChild(elSVG('line', { x1: tx + 34, y1: 16, x2: tx + 52, y2: 200, stroke: '#1e293b', 'stroke-width': 5.5 }))
-      trestle.appendChild(elSVG('line', { x1: tx - 14, y1: 70, x2: tx + 42, y2: 70, stroke: '#475569', 'stroke-width': 3.5 }))
-      trestle.appendChild(elSVG('line', { x1: tx - 20, y1: 128, x2: tx + 47, y2: 128, stroke: '#334155', 'stroke-width': 3.5 }))
+      trLeftD += `M${tx},16 L${tx - 26},200 `
+      trRightD += `M${tx + 34},16 L${tx + 52},200 `
+      trBraceTopD += `M${tx - 14},70 L${tx + 42},70 `
+      trBraceBotD += `M${tx - 20},128 L${tx + 47},128 `
       // Festive glowing golden light swags & glints along the mountain trestle
-      s3TrestleCeleb.appendChild(elSVG('path', { d: `M${tx + 12},22 Q${tx + 72},44 ${tx + 132},22`, stroke: '#fde047', 'stroke-width': 1.5, 'stroke-dasharray': '3 7', fill: 'none', opacity: 0.9 }))
+      trSwagsD += `M${tx + 12},22 Q${tx + 72},44 ${tx + 132},22 `
       s3TrestleCeleb.appendChild(elSVG('circle', { cx: tx + 12, cy: 20, r: 2.6, fill: '#fef9c3' }))
       addSparkle(s3TrestleCeleb, tx + 12, 20, s3Idx++, 10, '#fef08a')
       addSparkle(s3TrestleCeleb, tx + 72, 33, s3Idx++, 8, '#ffffff')
     }
+    trestle.appendChild(elSVG('path', { d: trLeftD, stroke: '#334155', 'stroke-width': 6.5, fill: 'none' }))
+    trestle.appendChild(elSVG('path', { d: trRightD, stroke: '#1e293b', 'stroke-width': 5.5, fill: 'none' }))
+    trestle.appendChild(elSVG('path', { d: trBraceTopD, stroke: '#475569', 'stroke-width': 3.5, fill: 'none' }))
+    trestle.appendChild(elSVG('path', { d: trBraceBotD, stroke: '#334155', 'stroke-width': 3.5, fill: 'none' }))
+    s3TrestleCeleb.appendChild(elSVG('path', { d: trSwagsD, stroke: '#fde047', 'stroke-width': 1.5, 'stroke-dasharray': '3 7', fill: 'none', opacity: 0.9 }))
     trestle.appendChild(s3TrestleCeleb)
     ledge.appendChild(trestle)
     g.appendChild(ledge)
@@ -925,7 +935,7 @@ export function mountPolarExpress(svg: SVGSVGElement, options: PolarExpressEngin
       addSparkle(s3PeakCeleb, base + 1620, 346, s3Idx++, 12, '#fef08a')
     }
     peaks.appendChild(s3PeakCeleb)
-    sceneRoot.appendChild(g)
+    // Scene 02–06 remain detached until activateScene mounts the active one!
 
     const TRAIN_X = 560 / S - CONSIST_FRONT_X
     placeTrain(rig, TRAIN_X)
@@ -1020,10 +1030,12 @@ export function mountPolarExpress(svg: SVGSVGElement, options: PolarExpressEngin
     g.appendChild(s4AuroraCeleb)
 
     const glint = elSVG('g', { class: 'pe-glitter', opacity: 0.38 })
+    let glintD = ''
     for (let y = ICE_TOP + 10; y < 1070; y += 15) {
       const spread = 30 + ((y - ICE_TOP) / (1080 - ICE_TOP)) * 190
-      glint.appendChild(elSVG('line', { x1: f1(1560 - spread * 0.6), y1: y, x2: f1(1560 + spread * 0.6), y2: y, stroke: '#bae6fd', 'stroke-width': 1.6, 'stroke-linecap': 'round' }))
+      glintD += `M${f1(1560 - spread * 0.6)},${y} H${f1(1560 + spread * 0.6)} `
     }
+    glint.appendChild(elSVG('path', { d: glintD, stroke: '#bae6fd', 'stroke-width': 1.6, 'stroke-linecap': 'round', fill: 'none' }))
     g.appendChild(glint)
 
     // Mirror reflection: a live <use> of the real consist, flipped about the rail line
@@ -1065,7 +1077,7 @@ export function mountPolarExpress(svg: SVGSVGElement, options: PolarExpressEngin
     // Light snow dusting along the track on the ice
     g.appendChild(elSVG('rect', { x: 0, y: RAIL_Y - 9, width: 1920, height: 22, fill: '#e0f2fe', opacity: 0.18 }))
     g.appendChild(rig.rig)
-    sceneRoot.appendChild(g)
+    // Scene 02–06 remain detached until activateScene mounts the active one!
 
     const TRAIN_X = 1520 / S - CONSIST_FRONT_X
     const placeAll = () => {
@@ -1140,12 +1152,14 @@ export function mountPolarExpress(svg: SVGSVGElement, options: PolarExpressEngin
     }
     g.appendChild(elSVG('rect', { x: 0, y: 995, width: 1920, height: 85, fill: '#081529' }))
     const riverRefl = elSVG('g', { class: 'pe-glitter', opacity: 0.6 })
+    let riverReflD = ''
     for (let i = 0; i < 9; i++) {
       const rx = 108 + i * 212
       for (let ry = 1006; ry < 1072; ry += 11) {
-        riverRefl.appendChild(elSVG('line', { x1: rx - 44, y1: ry, x2: rx + 44, y2: ry, stroke: '#fde047', 'stroke-width': 2, 'stroke-linecap': 'round', opacity: 0.45 }))
+        riverReflD += `M${rx - 44},${ry} H${rx + 44} `
       }
     }
+    riverRefl.appendChild(elSVG('path', { d: riverReflD, stroke: '#fde047', 'stroke-width': 2, 'stroke-linecap': 'round', opacity: 0.45, fill: 'none' }))
     g.appendChild(riverRefl)
 
     const viaduct = elSVG('g')
@@ -1223,7 +1237,7 @@ export function mountPolarExpress(svg: SVGSVGElement, options: PolarExpressEngin
       addSparkle(s5Celeb, vx + 14, vy - 11, s5Idx++, 7.5, '#fef08a')
     }
     g.appendChild(s5Celeb)
-    sceneRoot.appendChild(g)
+    // Scene 02–06 remain detached until activateScene mounts the active one!
 
     const ENTER = -CONSIST_FRONT_X - 60
     const EXIT = 1960 / S - CONSIST_REAR_X + 60
@@ -1454,7 +1468,7 @@ export function mountPolarExpress(svg: SVGSVGElement, options: PolarExpressEngin
       }
     }
     rebuildTree(dynState)
-    sceneRoot.appendChild(g)
+    // Scene 02–06 remain detached until activateScene mounts the active one!
 
     const START = -CONSIST_FRONT_X - 80
     const STOP = 1360 / S - CONSIST_FRONT_X
@@ -1515,9 +1529,9 @@ export function mountPolarExpress(svg: SVGSVGElement, options: PolarExpressEngin
   let sceneElapsed = 0
   const activateScene = (nextIdx: number) => {
     const cleanIdx = ((nextIdx % scenes.length) + scenes.length) % scenes.length
-    scenes.forEach((s, idx) => {
-      s.group.style.display = idx === cleanIdx ? '' : 'none'
-    })
+    const nextGroup = scenes[cleanIdx].group
+    nextGroup.style.display = ''
+    sceneRoot.replaceChildren(nextGroup)
     activeIdx = cleanIdx
     sceneElapsed = 0
     clearParticles()
@@ -1527,12 +1541,16 @@ export function mountPolarExpress(svg: SVGSVGElement, options: PolarExpressEngin
   activateScene(activeIdx)
 
   const stepParticles = (dt: number) => {
+    if (!fxCtx || !fxCanvas) return
+    fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height)
+    fxCtx.save()
+    fxCtx.scale(0.5, 0.5)
+
     for (const p of allPuffs) {
       if (!p.active) continue
       p.age += dt
       if (p.age >= p.life) {
         p.active = false
-        p.el.style.display = 'none'
         continue
       }
       const prog = p.age / p.life
@@ -1541,24 +1559,45 @@ export function mountPolarExpress(svg: SVGSVGElement, options: PolarExpressEngin
       p.vx *= 0.985
       p.rot += p.vrot * dt
       const sc = p.s0 + (p.s1 - p.s0) * (1 - Math.pow(1 - prog, 2.2))
-      p.el.setAttribute('transform', `translate(${f1(p.x)}, ${f1(p.y)}) scale(${f1(sc)}) rotate(${f1(p.rot)})`)
-      p.el.setAttribute('opacity', f1((1 - prog) * 0.82))
+      const alpha = (1 - prog) * 0.78
+
+      fxCtx.save()
+      fxCtx.translate(p.x, p.y)
+      fxCtx.rotate(p.rot)
+      fxCtx.scale(sc, sc)
+      fxCtx.globalAlpha = alpha
+      // Volumetric 3-lobe sculpted steam cloud (shadow belly + bright lit crest)
+      fxCtx.fillStyle = p.gold ? '#f59e0b' : '#94a3b8'
+      fxCtx.beginPath()
+      fxCtx.arc(-5, 3, 12, 0, Math.PI * 2)
+      fxCtx.arc(7, 2, 11, 0, Math.PI * 2)
+      fxCtx.fill()
+      fxCtx.fillStyle = p.gold ? '#fef08a' : '#f1f5f9'
+      fxCtx.beginPath()
+      fxCtx.arc(-6, -3, 11, 0, Math.PI * 2)
+      fxCtx.arc(5, -4, 12, 0, Math.PI * 2)
+      fxCtx.arc(0, -8, 9, 0, Math.PI * 2)
+      fxCtx.fill()
+      fxCtx.restore()
     }
+
     for (const s of sparkPool) {
       if (!s.active) continue
       s.age += dt
       if (s.age >= s.life) {
         s.active = false
-        s.el.style.display = 'none'
         continue
       }
       s.x += s.vx * dt
       s.y += s.vy * dt
       s.vy += (s.ice ? 52 : 140) * dt
-      s.el.setAttribute('cx', f1(s.x))
-      s.el.setAttribute('cy', f1(s.y))
-      s.el.setAttribute('opacity', f1(1 - s.age / s.life))
+      fxCtx.globalAlpha = 1 - s.age / s.life
+      fxCtx.fillStyle = s.ice ? '#e0f2fe' : '#fb923c'
+      fxCtx.beginPath()
+      fxCtx.arc(s.x, s.y, s.ice ? 2.6 : 2.1, 0, Math.PI * 2)
+      fxCtx.fill()
     }
+    fxCtx.restore()
   }
 
   let lastNow = performance.now()

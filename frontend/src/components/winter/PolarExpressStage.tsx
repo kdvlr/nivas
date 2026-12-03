@@ -111,10 +111,8 @@ function PolarExpressStageInner({
     const host = hostRef.current
     if (!host) return
     host.innerHTML = POLAR_BASE_SVG
-    const svg = host.querySelector('svg.polar-scene-svg') as SVGSVGElement | null
-    if (!svg) return
 
-    const ctrl = mountPolarExpress(svg, {
+    const ctrl = mountPolarExpress(host, {
       initialScene: sceneIdx,
       initialPaused: paused,
       state: {
