@@ -104,12 +104,23 @@ export interface DailyChoreCompletion {
   allDone: boolean
 }
 
-/** True when all same-day positive chores (excluding penalties & future chores) are completed. */
+/** True when a chore is a same-day "Daily Chore Check" item. */
+export function isDailyChoreCheck(
+  chore: Pick<ChoreScheduleItem, 'title' | 'due_date' | 'coins'>,
+  todayStr: string,
+): boolean {
+  return (
+    isDailyProgressChore(chore, todayStr) &&
+    chore.title.trim().toLowerCase() === 'daily chore check'
+  )
+}
+
+/** True when all same-day "Daily Chore Check" items are completed. */
 export function computeDailyChoresComplete(
-  chores: Array<Pick<ChoreScheduleItem, 'due_date' | 'coins'> & { completed?: boolean }>,
+  chores: Array<Pick<ChoreScheduleItem, 'title' | 'due_date' | 'coins'> & { completed?: boolean }>,
   todayStr: string,
 ): DailyChoreCompletion {
-  const todays = chores.filter((c) => isDailyProgressChore(c, todayStr))
+  const todays = chores.filter((c) => isDailyChoreCheck(c, todayStr))
   const total = todays.length
   const done = todays.filter((c) => Boolean(c.completed)).length
   return { total, done, allDone: total > 0 && done >= total }
