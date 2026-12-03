@@ -6236,7 +6236,7 @@ export default function Slideshow({
   const { data: gratitudeData } = useData<{ notes: GratitudeNote[] }>('/api/setup/gratitude', ['gratitude'])
   const gratitudeNotes = useMemo(() => (autumnScene ? gratitudeData?.notes ?? [] : []), [autumnScene, gratitudeData])
   // Live daily chores status for the December Eiffel Tower Christmas Tree shimmer!
-  const { data: choresList } = useData<Array<ChoreScheduleItem & { completed?: boolean }>>('/api/chores', ['chores'], 5 * 60 * 1000)
+  const { data: choresList } = useData<Array<ChoreScheduleItem & { completed?: boolean; assigned_to?: string | null }>>('/api/chores', ['chores'], 5 * 60 * 1000)
   const todayLocalStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
   const dailyChoresStatus = useMemo(
     () => (winterVillage && choresList ? computeDailyChoresComplete(choresList, todayLocalStr) : { total: 0, done: 0, allDone: false }),

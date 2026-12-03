@@ -104,20 +104,23 @@ export interface DailyChoreCompletion {
   allDone: boolean
 }
 
-/** True when a chore is a same-day "Daily Chore Check" item. */
+const SHIMMER_CHORE_ASSIGNEES = new Set(['swara', 'dhruv'])
+
+/** True when a chore is a same-day "Daily Chore Check" item assigned to Swara or Dhruv. */
 export function isDailyChoreCheck(
-  chore: Pick<ChoreScheduleItem, 'title' | 'due_date' | 'coins'>,
+  chore: Pick<ChoreScheduleItem, 'title' | 'due_date' | 'coins'> & { assigned_to?: string | null },
   todayStr: string,
 ): boolean {
   return (
     isDailyProgressChore(chore, todayStr) &&
-    chore.title.trim().toLowerCase() === 'daily chore check'
+    chore.title.trim().toLowerCase() === 'daily chore check' &&
+    SHIMMER_CHORE_ASSIGNEES.has((chore.assigned_to ?? '').trim().toLowerCase())
   )
 }
 
-/** True when all same-day "Daily Chore Check" items are completed. */
+/** True when all same-day "Daily Chore Check" items for Swara and Dhruv are completed. */
 export function computeDailyChoresComplete(
-  chores: Array<Pick<ChoreScheduleItem, 'title' | 'due_date' | 'coins'> & { completed?: boolean }>,
+  chores: Array<Pick<ChoreScheduleItem, 'title' | 'due_date' | 'coins'> & { completed?: boolean; assigned_to?: string | null }>,
   todayStr: string,
 ): DailyChoreCompletion {
   const todays = chores.filter((c) => isDailyChoreCheck(c, todayStr))

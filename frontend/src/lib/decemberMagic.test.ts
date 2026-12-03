@@ -47,16 +47,17 @@ describe('December & Christmas slideshow helpers', () => {
     assert.equal(christmasPhotoYear('2026-12-20T10:00:00Z', now), null)
   })
 
-  it('triggers Eiffel Tower tree shimmer only when all same-day Daily Chore Check items are complete', () => {
+  it('triggers shimmer only when Swara and Dhruv same-day Daily Chore Check items are complete', () => {
     const today = '2026-12-10'
     assert.deepEqual(computeDailyChoresComplete([], today), { total: 0, done: 0, allDone: false })
     assert.deepEqual(
       computeDailyChoresComplete(
         [
-          { title: 'Daily Chore Check', due_date: today, coins: 1, completed: true },
-          { title: 'daily chore check', due_date: today, coins: 1, completed: false },
-          { title: 'Homework', due_date: today, coins: 5, completed: false },
-          { title: 'Room Not Clean', due_date: today, coins: -5, completed: false },
+          { title: 'Daily Chore Check', assigned_to: 'Swara', due_date: today, coins: 1, completed: true },
+          { title: 'daily chore check', assigned_to: 'Dhruv', due_date: today, coins: 1, completed: false },
+          { title: 'Daily Chore Check', assigned_to: 'Kiran', due_date: today, coins: 1, completed: true },
+          { title: 'Homework', assigned_to: 'Swara', due_date: today, coins: 5, completed: false },
+          { title: 'Room Not Clean', assigned_to: 'Dhruv', due_date: today, coins: -5, completed: false },
         ],
         today,
       ),
@@ -65,11 +66,12 @@ describe('December & Christmas slideshow helpers', () => {
     assert.deepEqual(
       computeDailyChoresComplete(
         [
-          { title: 'Daily Chore Check', due_date: today, coins: 1, completed: true },
-          { title: '  Daily Chore Check ', due_date: today, coins: 1, completed: true },
-          { title: 'Homework', due_date: today, coins: 5, completed: false },
-          { title: 'Room Not Clean', due_date: today, coins: -5, completed: false },
-          { title: 'Daily Chore Check', due_date: '2026-12-15', coins: 1, completed: false },
+          { title: 'Daily Chore Check', assigned_to: 'Swara', due_date: today, coins: 1, completed: true },
+          { title: '  Daily Chore Check ', assigned_to: ' dhruv ', due_date: today, coins: 1, completed: true },
+          { title: 'Daily Chore Check', assigned_to: 'Kiran', due_date: today, coins: 1, completed: false },
+          { title: 'Homework', assigned_to: 'Swara', due_date: today, coins: 5, completed: false },
+          { title: 'Room Not Clean', assigned_to: 'Dhruv', due_date: today, coins: -5, completed: false },
+          { title: 'Daily Chore Check', assigned_to: 'Swara', due_date: '2026-12-15', coins: 1, completed: false },
         ],
         today,
       ),
