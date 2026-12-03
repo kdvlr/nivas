@@ -689,7 +689,6 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
       seed: 301, litFill: '#4a6b8c', shadeFill: '#122238', snowFill: 'var(--pe-snow)', mistOpacity: 0.55,
     })
     const s3Trestle = elSVG('g')
-    s3Trestle.appendChild(elSVG('rect', { x: 0, y: 14, width: 130, height: 300, fill: '#152236' }))
     s3Trestle.appendChild(elSVG('line', { x1: 30, y1: 16, x2: 4, y2: 200, stroke: '#334155', 'stroke-width': 6.5 }))
     s3Trestle.appendChild(elSVG('line', { x1: 64, y1: 16, x2: 82, y2: 200, stroke: '#1e293b', 'stroke-width': 5.5 }))
     s3Trestle.appendChild(elSVG('line', { x1: 16, y1: 70, x2: 72, y2: 70, stroke: '#475569', 'stroke-width': 3.5 }))
@@ -1245,39 +1244,49 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
       // SCENE 03 — GLACIER GULCH CLIFF GRADE
       const S = 0.9, ANGLE = 8, ORIGIN_X = 960, ORIGIN_Y = 880
       const TRAIN_X = 560 / S - CONSIST_FRONT_X
-      s3Dist += 320 * dt
+      s3Dist += 235 * dt
       const peaksOff = -(s3Dist * 0.07)
       drawTiledX(c, assets.s3Peaks, peaksOff, 1920)
       drawSparkleList(c, s3Sparkles.filter((s) => s.layer === 'peaks'), tSec, { peaks: peaksOff })
 
-      // Tilted ledge + scrolling trestle + track
+      // Tilted ledge (single solid backdrop — zero tile seams!) + scrolling trestle + track
       c.save()
       c.translate(ORIGIN_X, ORIGIN_Y)
       c.rotate((ANGLE * Math.PI) / 180)
+      c.fillStyle = '#152236'
+      c.fillRect(-1500, 14, 3000, 340)
       const trestleShift = ((-s3Dist * S) % 130 + 130) % 130
       if (assets.s3Trestle) {
         for (let tx = -1430 + trestleShift; tx <= 1430; tx += 130) {
-          c.drawImage(assets.s3Trestle, tx, 0, 130, 320)
+          c.drawImage(assets.s3Trestle, Math.round(tx), 0, 130, 320)
         }
       }
       if (dynState.choresAllDone) {
-        c.strokeStyle = 'rgba(253,224,71,0.85)'
-        c.lineWidth = 1.5
-        c.setLineDash([3, 7])
+        // Solid thin golden catenary wire + discrete bulbs (zero dashed-line moire/blinking!)
+        c.strokeStyle = 'rgba(253,224,71,0.52)'
+        c.lineWidth = 1.4
         c.beginPath()
         for (let tx = -1300 + trestleShift; tx <= 1300; tx += 130) {
           c.moveTo(tx + 12, 22)
           c.quadraticCurveTo(tx + 72, 44, tx + 132, 22)
         }
         c.stroke()
-        c.setLineDash([])
+        c.fillStyle = '#fef08a'
+        for (let tx = -1300 + trestleShift; tx <= 1300; tx += 130) {
+          c.beginPath()
+          c.arc(tx + 12, 22, 2.4, 0, Math.PI * 2)
+          c.arc(tx + 42, 30, 2.0, 0, Math.PI * 2)
+          c.arc(tx + 72, 33, 2.4, 0, Math.PI * 2)
+          c.arc(tx + 102, 30, 2.0, 0, Math.PI * 2)
+          c.fill()
+        }
         for (const sp of s3Sparkles) {
           if (sp.layer === 'trestle') drawCanvasSparkle(c, sp.x + trestleShift, sp.y, sp.r, sp.fill, tSec, sp.dur, sp.del)
         }
       }
       c.scale(S, S)
       drawRails(c, -1300 / S, 1300 / S, true)
-      drawScrollingTies(c, -1300 / S, 1300 / S, -s3Dist, 34)
+      drawScrollingTies(c, -1300 / S, 1300 / S, -s3Dist, 38)
       drawNearRail(c, -1300 / S, 1300 / S)
       c.restore()
 

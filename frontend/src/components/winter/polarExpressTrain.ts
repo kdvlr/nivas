@@ -92,10 +92,12 @@ export function buildBerkshireConsist(parcelCount: number, omitMovingGear = fals
     const bg = elSVG('g', { transform: `translate(${cx}, -12)` })
     bg.appendChild(elSVG('rect', { x: -35, y: -7, width: 70, height: 7, rx: 2, fill: '#0b111d', stroke: '#475569', 'stroke-width': 1 }))
     bg.appendChild(elSVG('path', { d: 'M-24,-1 Q0,5 24,-1', stroke: '#64748b', 'stroke-width': 1.8, fill: 'none' }))
-    for (const wx of [-22, 0, 22]) {
-      const wrap = elSVG('g', { transform: `translate(${wx}, 0)` })
-      wrap.appendChild(makeSmallWheel(11))
-      bg.appendChild(wrap)
+    if (!omitMovingGear) {
+      for (const wx of [-22, 0, 22]) {
+        const wrap = elSVG('g', { transform: `translate(${wx}, 0)` })
+        wrap.appendChild(makeSmallWheel(11))
+        bg.appendChild(wrap)
+      }
     }
     return bg
   }
@@ -358,10 +360,12 @@ export function buildBerkshireConsist(parcelCount: number, omitMovingGear = fals
   loco.appendChild(elSVG('line', { x1: 275, y1: -4, x2: 266, y2: -28, stroke: '#94a3b8', 'stroke-width': 1.4 }))
   loco.appendChild(elSVG('line', { x1: 286, y1: -4, x2: 266, y2: -20, stroke: '#94a3b8', 'stroke-width': 1.4 }))
 
-  for (const tx of [18, 46]) {
-    const tw = elSVG('g', { transform: `translate(${tx}, -13)` })
-    tw.appendChild(makeSmallWheel(12))
-    loco.appendChild(tw)
+  if (!omitMovingGear) {
+    for (const tx of [18, 46]) {
+      const tw = elSVG('g', { transform: `translate(${tx}, -13)` })
+      tw.appendChild(makeSmallWheel(12))
+      loco.appendChild(tw)
+    }
   }
 
   const driverXs = [84, 130, 176, 222]
@@ -392,7 +396,7 @@ export function buildBerkshireConsist(parcelCount: number, omitMovingGear = fals
     })
   }
 
-  {
+  if (!omitMovingGear) {
     const pw = elSVG('g', { transform: 'translate(274, -11)' })
     pw.appendChild(makeSmallWheel(10.5))
     loco.appendChild(pw)

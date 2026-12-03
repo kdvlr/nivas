@@ -108,7 +108,8 @@ export function drawCanvasSparkle(
   }
   const rad = r * scale
   const ir = rad * 0.22
-  ctx.globalAlpha = alpha
+  const prevAlpha = ctx.globalAlpha
+  ctx.globalAlpha = prevAlpha * alpha
   ctx.fillStyle = fill
   ctx.beginPath()
   ctx.moveTo(x, y - rad)
@@ -121,16 +122,63 @@ export function drawCanvasSparkle(
   ctx.lineTo(x - ir, y - ir)
   ctx.closePath()
   ctx.fill()
+  ctx.globalAlpha = prevAlpha
 }
 
+const SMALL_WHEELS: Array<[number, number, number]> = (() => {
+  const list: Array<[number, number, number]> = []
+  const addBogie = (carX: number, bogieX: number) => {
+    for (const wx of [-22, 0, 22]) list.push([carX + bogieX + wx, -12, 11])
+  }
+  for (const carX of [-1330, -1052, -774]) {
+    addBogie(carX, 52)
+    addBogie(carX, 210)
+  }
+  addBogie(-496, 44)
+  addBogie(-496, 162)
+  addBogie(-274, 42)
+  addBogie(-274, 126)
+  // Locomotive trailing & pilot wheels (loco origin x = -98)
+  list.push([-98 + 18, -13, 12], [-98 + 46, -13, 12], [-98 + 274, -11, 10.5])
+  return list
+})()
+
 /**
- * Draws the animated Berkshire 1225 driving wheels (4x red-rimmed 69" drivers)
- * and Walschaerts valve-gear rods in consist-local coordinates (rail top y = 0).
+ * Draws all 33 spinning coach/tender/truck wheels plus the 4x red-rimmed 69"
+ * Berkshire driving wheels and Walschaerts valve-gear rods in consist-local space.
  */
 export function drawBerkshireValveGear(
   ctx: CanvasRenderingContext2D,
   distPx: number,
 ) {
+  // 1. All 33 spinning small wheels across observation, passenger, dining, parcel, tender & loco trucks
+  for (const [wx, wy, r] of SMALL_WHEELS) {
+    const rad = distPx / r
+    const c = Math.cos(rad) * (r - 2)
+    const s = Math.sin(rad) * (r - 2)
+    ctx.fillStyle = '#111827'
+    ctx.strokeStyle = '#cbd5e1'
+    ctx.lineWidth = 2.2
+    ctx.beginPath()
+    ctx.arc(wx, wy, r, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.stroke()
+
+    ctx.strokeStyle = '#94a3b8'
+    ctx.lineWidth = 1.5
+    ctx.beginPath()
+    ctx.moveTo(wx - c, wy - s)
+    ctx.lineTo(wx + c, wy + s)
+    ctx.moveTo(wx + s, wy - c)
+    ctx.lineTo(wx - s, wy + c)
+    ctx.stroke()
+
+    ctx.fillStyle = '#eab308'
+    ctx.beginPath()
+    ctx.arc(wx, wy, 3.2, 0, Math.PI * 2)
+    ctx.fill()
+  }
+
   const driveRad = distPx / 22
   const driverXs = [84, 130, 176, 222]
   const cy = -22
