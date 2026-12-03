@@ -200,6 +200,8 @@ function PolarExpressStageInner({
     <div
       ref={stageRef}
       className={`polar-express-stage ${phaseToThemeClass(phase)} ${paused ? 'is-paused' : ''}`}
+      data-polar-scene={`${activeScene.code} · ${activeScene.name}`}
+      data-polar-shimmer={shimmering ? '1' : '0'}
       style={{ zIndex: 1 }}
       aria-hidden={!isXmasDay}
     >

@@ -6490,6 +6490,90 @@ export default function Slideshow({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentIdx, slides.length, quality])
 
+  // Live FPS / frame-time beacon for Apolosign kiosk (or ?telemetry=1), zero React re-renders
+  const telemetryMetaRef = useRef({ quality, winterVillage, autumnScene, thanksgivingExpress, shimmer: dailyChoresStatus.allDone })
+  telemetryMetaRef.current = { quality, winterVillage, autumnScene, thanksgivingExpress, shimmer: dailyChoresStatus.allDone }
+
+  useEffect(() => {
+    if (hidden) return
+    const isFullyKiosk = typeof window !== 'undefined' && Boolean((window as any).fully)
+    const forceTelemetry = getQueryParam('telemetry') === '1'
+    if (!isFullyKiosk && !forceTelemetry) return
+
+    let rafId = 0
+    let last = performance.now()
+    const warmupUntil = last + 2000
+    let windowStart = warmupUntil
+    let deltas: number[] = []
+    const device = isFullyKiosk ? 'apolosign-kiosk' : 'browser'
+
+    const flush = (now: number) => {
+      if (deltas.length < 10) {
+        deltas = []
+        windowStart = now
+        return
+      }
+      const sorted = [...deltas].sort((a, b) => a - b)
+      const n = sorted.length
+      const p50 = sorted[Math.floor(n * 0.5)]
+      const p95 = sorted[Math.min(n - 1, Math.floor(n * 0.95))]
+      const maxMs = sorted[n - 1]
+      const meanMs = sorted.reduce((acc, v) => acc + v, 0) / n
+      const jankFrames = sorted.filter((d) => d > 33.3).length
+      const meta = telemetryMetaRef.current
+      const polarEl = document.querySelector<HTMLElement>('[data-polar-scene]')
+      const sceneLabel =
+        polarEl?.dataset.polarScene ??
+        (meta.thanksgivingExpress ? 'thanksgiving-express' : meta.autumnScene ? 'autumn' : meta.winterVillage ? 'winter' : 'slideshow')
+      const shimmerActive = polarEl ? polarEl.dataset.polarShimmer === '1' : meta.shimmer
+      const heapRaw = (performance as any)?.memory?.usedJSHeapSize
+      const payload = {
+        device,
+        user_agent: navigator.userAgent.slice(0, 280),
+        viewport: `${window.innerWidth}x${window.innerHeight}@${window.devicePixelRatio || 1}`,
+        fps: Math.round((1000 / Math.max(1, p50)) * 10) / 10,
+        avg_fps: Math.round((1000 / Math.max(1, meanMs)) * 10) / 10,
+        frame_ms_p50: Math.round(p50 * 10) / 10,
+        frame_ms_p95: Math.round(p95 * 10) / 10,
+        frame_ms_max: Math.round(maxMs * 10) / 10,
+        jank_frames: jankFrames,
+        sample_frames: n,
+        quality: meta.quality,
+        scene: sceneLabel,
+        shimmer: shimmerActive,
+        svg_nodes: document.querySelectorAll('svg *').length,
+        dom_nodes: document.getElementsByTagName('*').length,
+        heap_mb: typeof heapRaw === 'number' ? Math.round((heapRaw / 1048576) * 10) / 10 : null,
+        url: `${window.location.pathname}${window.location.search}${window.location.hash}`.slice(0, 280),
+      }
+      deltas = []
+      windowStart = now
+      fetch('/api/telemetry', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        keepalive: true,
+      }).catch(() => {})
+    }
+
+    const tick = (now: number) => {
+      const dt = now - last
+      last = now
+      if (now >= warmupUntil && dt > 0 && dt < 1000) {
+        deltas.push(dt)
+      }
+      if (now - windowStart >= 10000) {
+        flush(now)
+      }
+      rafId = requestAnimationFrame(tick)
+    }
+
+    rafId = requestAnimationFrame(tick)
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId)
+    }
+  }, [hidden])
+
   // Advance automatically, paused while a full video is being watched or when photos are hidden
   // (unless Harvest Express is active, where slide ticks advance the train to the next region).
   useEffect(() => {

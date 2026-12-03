@@ -21,7 +21,7 @@ from starlette.responses import StreamingResponse
 
 from . import scheduler
 from .db import init_db
-from .routers import calendar, chores, recipes, rewards, setup, shopping, tasks, weather, photos, ytmusic, kids_daily, timer
+from .routers import calendar, chores, recipes, rewards, setup, shopping, tasks, weather, photos, ytmusic, kids_daily, timer, telemetry
 from .services.player_engine import player_engine
 from .services.local_music import local_music_service
 from .ws import manager
@@ -55,7 +55,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="Family Dashboard", lifespan=lifespan)
 app.add_middleware(GZipMiddleware, minimum_size=1024)
 
-for r in (calendar, tasks, chores, shopping, recipes, rewards, setup, weather, photos, ytmusic, kids_daily, timer):
+for r in (calendar, tasks, chores, shopping, recipes, rewards, setup, weather, photos, ytmusic, kids_daily, timer, telemetry):
     app.include_router(r.router)
 
 
