@@ -381,6 +381,23 @@ export function mountPolarExpress(svg: SVGSVGElement, options: PolarExpressEngin
     rebuildDynamic?: (st: PolarExpressDynamicState) => void
   }
   const scenes: SceneInstance[] = []
+  const celebrationLayers: SVGGElement[] = []
+  const makeCelebrationGroup = (): SVGGElement => {
+    const cg = elSVG('g', { style: dynState.choresAllDone ? '' : 'display: none' })
+    celebrationLayers.push(cg)
+    return cg
+  }
+  const addSparkle = (parent: SVGElement, x: number, y: number, idx: number, r = 9.5, fill?: string) => {
+    const ir = r * 0.22
+    const sp = elSVG('path', {
+      class: 'pe-eiffel-spark',
+      d: `M${f1(x)},${f1(y - r)} L${f1(x + ir)},${f1(y - ir)} L${f1(x + r)},${f1(y)} L${f1(x + ir)},${f1(y + ir)} L${f1(x)},${f1(y + r)} L${f1(x - ir)},${f1(y + ir)} L${f1(x - r)},${f1(y)} L${f1(x - ir)},${f1(y - ir)} Z`,
+      fill: fill ?? (idx % 3 === 0 ? '#fef08a' : '#ffffff'),
+    })
+    sp.style.setProperty('--sp-dur', `${(0.58 + (idx % 5) * 0.09).toFixed(2)}s`)
+    sp.style.setProperty('--sp-del', `${((idx * 0.11) % 0.88).toFixed(2)}s`)
+    parent.appendChild(sp)
+  }
 
   // -------------------------------------------------------------------------
   // SCENE 01 — 11:55 PM HOMETOWN PICKUP: arrive, kids board, depart
@@ -445,11 +462,17 @@ export function mountPolarExpress(svg: SVGSVGElement, options: PolarExpressEngin
 
     // Snowy front yards behind the line
     g.appendChild(elSVG('path', { d: 'M0,868 Q620,852 1920,876 L1920,1080 L0,1080 Z', style: 'fill: var(--pe-snow-mid)' }))
-    build3DHouse(28, 900, 192, 168, '#334155', '#1e293b', true)
-    build3DHouse(278, 892, 158, 144, '#6b2722', '#421613', false)
-    build3DHouse(1510, 894, 168, 150, '#3b4252', '#1f2530', false)
-    build3DHouse(1722, 904, 178, 170, '#4f3829', '#2e1f16', true)
-    for (const sx of [258, 492, 1482, 1704]) {
+    const houseSpecs: Array<[number, number, number, number, string, string, boolean]> = [
+      [28, 900, 192, 168, '#334155', '#1e293b', true],
+      [278, 892, 158, 144, '#6b2722', '#421613', false],
+      [1510, 894, 168, 150, '#3b4252', '#1f2530', false],
+      [1722, 904, 178, 170, '#4f3829', '#2e1f16', true],
+    ]
+    houseSpecs.forEach(([hx, hy, w, h, fFill, sFill, hasTree]) => {
+      build3DHouse(hx, hy, w, h, fFill, sFill, hasTree)
+    })
+    const yardSpruces = [258, 492, 1482, 1704]
+    for (const sx of yardSpruces) {
       buildSnowSpruce(g, sx, 906, 134, '#0f2c22', '#1b4a38', 'var(--pe-snow)', 0.88)
     }
     for (const lx of [560, 1180]) {
@@ -460,6 +483,51 @@ export function mountPolarExpress(svg: SVGSVGElement, options: PolarExpressEngin
       lg.appendChild(elSVG('polygon', { points: '-8,0 8,0 11,-14 -11,-14', fill: '#fef3c7', stroke: '#0f172a', 'stroke-width': 1.4 }))
       g.appendChild(lg)
     }
+
+    // Scene 01 celebration lights: shimmering house rooflines, yard trees, and streetlamps
+    const s1Celeb = makeCelebrationGroup()
+    const bulbPalette = ['#fef08a', '#f87171', '#34d399', '#ffffff', '#fde047']
+    let s1Idx = 0
+    houseSpecs.forEach(([hx, hy, w, h]) => {
+      // Shimmering roofline bulbs + sparkles along front gable slopes
+      for (let step = 0; step <= 6; step++) {
+        const t = step / 6
+        const lx = hx - 12 + t * (w * 0.5 + 12)
+        const ly = hy - h + 6 - t * 70
+        const rx = hx + w * 0.5 + t * (w * 0.5 + 12)
+        const ry = hy - h - 64 + t * 70
+        s1Celeb.appendChild(elSVG('circle', { cx: f1(lx), cy: f1(ly), r: 2.3, fill: bulbPalette[s1Idx % bulbPalette.length], opacity: 0.92 }))
+        if (step % 2 === 0) addSparkle(s1Celeb, lx, ly, s1Idx, 8.5, bulbPalette[s1Idx % bulbPalette.length])
+        s1Idx++
+        if (step > 0) {
+          s1Celeb.appendChild(elSVG('circle', { cx: f1(rx), cy: f1(ry), r: 2.3, fill: bulbPalette[s1Idx % bulbPalette.length], opacity: 0.92 }))
+          if (step % 2 === 0) addSparkle(s1Celeb, rx, ry, s1Idx, 8.5, bulbPalette[s1Idx % bulbPalette.length])
+          s1Idx++
+        }
+      }
+      // Eaves string lights across house front
+      for (let ex = 8; ex <= w - 8; ex += 24) {
+        s1Celeb.appendChild(elSVG('circle', { cx: f1(hx + ex), cy: f1(hy - h + 8), r: 2, fill: '#fef08a', opacity: 0.88 }))
+        if (s1Idx % 2 === 0) addSparkle(s1Celeb, hx + ex, hy - h + 8, s1Idx, 7.2)
+        s1Idx++
+      }
+    })
+    // Yard spruces decked with twinkling lights + star topper
+    yardSpruces.forEach((sx, ti) => {
+      addSparkle(s1Celeb, sx, 906 - 138, s1Idx++, 11, '#fef08a')
+      for (let k = 0; k < 6; k++) {
+        const py = 906 - 115 + k * 17
+        const spread = 8 + k * 5.2
+        const px = sx + Math.sin(k * 2.1 + ti) * spread
+        addSparkle(s1Celeb, px, py, s1Idx++, 7.5, k % 2 === 0 ? '#fef08a' : '#ffffff')
+      }
+    })
+    // Gas streetlamp celebratory starbursts
+    for (const lx of [560, 1180]) {
+      addSparkle(s1Celeb, lx, 792, s1Idx++, 15, '#fef08a')
+      addSparkle(s1Celeb, lx + 6, 788, s1Idx++, 8, '#ffffff')
+    }
+    g.appendChild(s1Celeb)
 
     const rig = makeRig({ originX: 0, originY: RAIL_Y, scale: S, trackX0: -40, trackX1: 1960 / S + 40 })
     g.appendChild(rig.rig)
@@ -589,10 +657,21 @@ export function mountPolarExpress(svg: SVGSVGElement, options: PolarExpressEngin
     g.appendChild(farRange)
 
     const forest = elSVG('g')
+    const s2ForestCeleb = makeCelebrationGroup()
+    let s2Idx = 0
     for (const base of [0, 1920]) {
       const r = mulberry(222)
       for (let i = 0; i < 26; i++) {
-        buildSnowSpruce(forest, base + i * 74 + (r() - 0.5) * 26, 904 + (i % 2) * 8, 88 + r() * 64, '#0e281f', '#1a4736', 'var(--pe-snow)', 0.85)
+        const tx = base + i * 74 + (r() - 0.5) * 26
+        const ty = 904 + (i % 2) * 8
+        const th = 88 + r() * 64
+        buildSnowSpruce(forest, tx, ty, th, '#0e281f', '#1a4736', 'var(--pe-snow)', 0.85)
+        // Enchanted holiday tree glints scrolling seamlessly with the spruce forest
+        if (i % 2 === 0) {
+          addSparkle(s2ForestCeleb, tx, ty - th - 4, s2Idx++, 9.5, '#fef08a')
+          addSparkle(s2ForestCeleb, tx - th * 0.14, ty - th * 0.52, s2Idx++, 7, '#ffffff')
+          addSparkle(s2ForestCeleb, tx + th * 0.16, ty - th * 0.28, s2Idx++, 7.5, '#fde047')
+        }
       }
       const herd = elSVG('g', { fill: '#141e2e' })
       ;[260, 325, 392, 1380, 1445, 1510].forEach((cx, i) => {
@@ -603,10 +682,23 @@ export function mountPolarExpress(svg: SVGSVGElement, options: PolarExpressEngin
         d.appendChild(elSVG('ellipse', { cx: 22, cy: -33, rx: 6.5, ry: 3.8 }))
         d.appendChild(elSVG('path', { d: 'M19,-36 L14,-50 M14,-44 L8,-47 M21,-36 L26,-49', stroke: '#cbd5e1', 'stroke-width': 1.8, fill: 'none' }))
         herd.appendChild(d)
+        // Golden magic stardust above the caribou antlers
+        if (i % 2 === 0) {
+          addSparkle(s2ForestCeleb, base + cx + 20, 912 + (i % 2) * 6 - 58, s2Idx++, 10, '#fef08a')
+        }
       })
       forest.appendChild(herd)
     }
+    forest.appendChild(s2ForestCeleb)
     g.appendChild(forest)
+    // Gentle sky stardust ribbon celebrating across the northern pines
+    const s2SkyCeleb = makeCelebrationGroup()
+    for (let i = 0; i < 14; i++) {
+      const sx = 120 + i * 130 + ((i * 37) % 45)
+      const sy = 210 + Math.sin(i * 0.7) * 85
+      addSparkle(s2SkyCeleb, sx, sy, s2Idx++, i % 3 === 0 ? 11 : 7.5, i % 2 === 0 ? '#fef08a' : '#bae6fd')
+    }
+    g.appendChild(s2SkyCeleb)
     g.appendChild(elSVG('path', { d: 'M0,912 Q520,898 1080,910 T1920,906 L1920,1080 L0,1080 Z', style: 'fill: var(--pe-snow-mid)' }))
 
     // Lineside telegraph poles just beyond the far rail (behind the train)
@@ -683,12 +775,20 @@ export function mountPolarExpress(svg: SVGSVGElement, options: PolarExpressEngin
     const ledge = elSVG('g', { transform: `translate(960, 880) rotate(${ANGLE})` })
     ledge.appendChild(elSVG('rect', { x: -1200, y: 14, width: 2400, height: 300, fill: '#152236' }))
     const trestle = elSVG('g')
+    const s3TrestleCeleb = makeCelebrationGroup()
+    let s3Idx = 0
     for (let tx = -1300; tx <= 1430; tx += 130) {
       trestle.appendChild(elSVG('line', { x1: tx, y1: 16, x2: tx - 26, y2: 200, stroke: '#334155', 'stroke-width': 6.5 }))
       trestle.appendChild(elSVG('line', { x1: tx + 34, y1: 16, x2: tx + 52, y2: 200, stroke: '#1e293b', 'stroke-width': 5.5 }))
       trestle.appendChild(elSVG('line', { x1: tx - 14, y1: 70, x2: tx + 42, y2: 70, stroke: '#475569', 'stroke-width': 3.5 }))
       trestle.appendChild(elSVG('line', { x1: tx - 20, y1: 128, x2: tx + 47, y2: 128, stroke: '#334155', 'stroke-width': 3.5 }))
+      // Festive glowing golden light swags & glints along the mountain trestle
+      s3TrestleCeleb.appendChild(elSVG('path', { d: `M${tx + 12},22 Q${tx + 72},44 ${tx + 132},22`, stroke: '#fde047', 'stroke-width': 1.5, 'stroke-dasharray': '3 7', fill: 'none', opacity: 0.9 }))
+      s3TrestleCeleb.appendChild(elSVG('circle', { cx: tx + 12, cy: 20, r: 2.6, fill: '#fef9c3' }))
+      addSparkle(s3TrestleCeleb, tx + 12, 20, s3Idx++, 10, '#fef08a')
+      addSparkle(s3TrestleCeleb, tx + 72, 33, s3Idx++, 8, '#ffffff')
     }
+    trestle.appendChild(s3TrestleCeleb)
     ledge.appendChild(trestle)
     g.appendChild(ledge)
 
@@ -703,7 +803,22 @@ export function mountPolarExpress(svg: SVGSVGElement, options: PolarExpressEngin
     portal.appendChild(elSVG('path', { d: 'M30,174 L30,60 A48,50 0 0,1 120,60 L120,174 Z', fill: '#050811' }))
     portal.appendChild(elSVG('polygon', { points: '63,6 87,6 83,26 67,26', fill: '#64748b', stroke: '#cbd5e1', 'stroke-width': 1 }))
     portal.appendChild(elSVG('path', { d: 'M38,56 L42,76 L46,56 M70,52 L74,78 L78,52 M100,56 L104,72 L108,56', fill: '#bae6fd' }))
+    // Diamond-ice glints sparkling on Flat Top Tunnel icicles & keystone
+    const s3PortalCeleb = makeCelebrationGroup()
+    addSparkle(s3PortalCeleb, 42, 74, s3Idx++, 10.5, '#e0f2fe')
+    addSparkle(s3PortalCeleb, 74, 76, s3Idx++, 12, '#ffffff')
+    addSparkle(s3PortalCeleb, 104, 70, s3Idx++, 10, '#bae6fd')
+    addSparkle(s3PortalCeleb, 75, 15, s3Idx++, 11, '#fef08a')
+    portal.appendChild(s3PortalCeleb)
     g.appendChild(portal)
+    // Shimmering snow-ridge starlight along the alpine peaks
+    const s3PeakCeleb = makeCelebrationGroup()
+    for (const base of [0, 1920]) {
+      addSparkle(s3PeakCeleb, base + 240, 326, s3Idx++, 12, '#ffffff')
+      addSparkle(s3PeakCeleb, base + 940, 476, s3Idx++, 10, '#e0f2fe')
+      addSparkle(s3PeakCeleb, base + 1620, 346, s3Idx++, 12, '#fef08a')
+    }
+    peaks.appendChild(s3PeakCeleb)
     sceneRoot.appendChild(g)
 
     const TRAIN_X = 560 / S - CONSIST_FRONT_X
@@ -770,16 +885,33 @@ export function mountPolarExpress(svg: SVGSVGElement, options: PolarExpressEngin
 
     // Far ice texture: long low snow streaks that read as a flat plane at a grazing angle
     const farIce = elSVG('g')
+    const s4FarCeleb = makeCelebrationGroup()
+    let s4Idx = 0
     for (const base of [0, 1920]) {
       const r = mulberry(431)
       for (let i = 0; i < 18; i++) {
+        const x = base + r() * 1920
         const y = ICE_TOP + 14 + r() * (RAIL_Y - ICE_TOP - 50)
         const depth = (y - ICE_TOP) / (RAIL_Y - ICE_TOP)
         const w = 60 + depth * 180 + r() * 80
-        farIce.appendChild(elSVG('ellipse', { cx: f1(base + r() * 1920), cy: f1(y), rx: f1(w), ry: f1(1.5 + depth * 3), fill: '#e0f2fe', opacity: f1(0.12 + depth * 0.14) }))
+        farIce.appendChild(elSVG('ellipse', { cx: f1(x), cy: f1(y), rx: f1(w), ry: f1(1.5 + depth * 3), fill: '#e0f2fe', opacity: f1(0.12 + depth * 0.14) }))
+        if (i % 2 === 0) {
+          addSparkle(s4FarCeleb, x, y, s4Idx++, 7.5 + depth * 3.5, i % 4 === 0 ? '#fef08a' : '#e0f2fe')
+        }
       }
     }
+    farIce.appendChild(s4FarCeleb)
     g.appendChild(farIce)
+
+    // Celebratory Aurora Borealis stardust shimmering across the Arctic sky
+    const s4AuroraCeleb = makeCelebrationGroup()
+    const auroraCols = ['#6ee7b7', '#7dd3fc', '#ddd6fe', '#fef08a', '#ffffff']
+    for (let i = 0; i < 20; i++) {
+      const ax = 90 + i * 94 + ((i * 29) % 36)
+      const ay = 165 + Math.sin(i * 0.52) * 95 + (i % 3) * 28
+      addSparkle(s4AuroraCeleb, ax, ay, s4Idx++, i % 3 === 0 ? 12 : 8.5, auroraCols[i % auroraCols.length])
+    }
+    g.appendChild(s4AuroraCeleb)
 
     const glint = elSVG('g', { class: 'pe-glitter', opacity: 0.38 })
     for (let y = ICE_TOP + 10; y < 1070; y += 15) {
@@ -798,6 +930,7 @@ export function mountPolarExpress(svg: SVGSVGElement, options: PolarExpressEngin
 
     // Near-ice detail: subtle hairline cracks + snow drifts, flattened into the plane
     const nearIce = elSVG('g', { fill: 'none', 'stroke-linecap': 'round' })
+    const s4NearCeleb = makeCelebrationGroup()
     for (const base of [0, 1920]) {
       const r = mulberry(444)
       for (let i = 0; i < 7; i++) {
@@ -814,8 +947,12 @@ export function mountPolarExpress(svg: SVGSVGElement, options: PolarExpressEngin
         nearIce.appendChild(elSVG('path', { d, stroke: '#0c2340', 'stroke-width': 2.2, opacity: 0.3 }))
         nearIce.appendChild(elSVG('path', { d, stroke: '#e0f2fe', 'stroke-width': 1, opacity: 0.45 }))
         nearIce.appendChild(elSVG('ellipse', { cx: f1(x + 90), cy: f1(y + 24), rx: f1(70 + r() * 60), ry: 5, fill: '#f0f9ff', opacity: 0.22 }))
+        // Diamond-dust sparkles along foreground ice facets
+        addSparkle(s4NearCeleb, x + 60, y + 6, s4Idx++, 10.5, '#ffffff')
+        addSparkle(s4NearCeleb, x + 150, y + 22, s4Idx++, 8.5, '#bae6fd')
       }
     }
+    nearIce.appendChild(s4NearCeleb)
     g.appendChild(nearIce)
 
     const rig = makeRig({ originX: 0, originY: RAIL_Y, scale: S, trackX0: -40, trackX1: 1960 / S + 40, ballast: false, consistId: 'peIceConsist' })
@@ -947,6 +1084,39 @@ export function mountPolarExpress(svg: SVGSVGElement, options: PolarExpressEngin
     // Near stone parapet lip with snow, in front of the wheels' lower edge
     g.appendChild(elSVG('rect', { x: -40, y: DECK_Y + 6, width: 2000, height: 8, fill: '#526278' }))
     g.appendChild(elSVG('rect', { x: -40, y: DECK_Y + 4, width: 2000, height: 3, style: 'fill: var(--pe-snow)' }))
+
+    // Scene 05 celebration: Eiffel-Tower light show along all 9 viaduct catenary swags, 10 parapet lamps, valley cottages & river
+    const s5Celeb = makeCelebrationGroup()
+    let s5Idx = 0
+    for (let i = 0; i <= 9; i++) {
+      const px = i * 212 + 2
+      // Parapet lamp starbursts
+      addSparkle(s5Celeb, px, DECK_Y - 42, s5Idx++, 13.5, '#fef08a')
+      if (i < 9) {
+        const acx = 108 + i * 212
+        // 5 shimmering glints along each catenary light swag: Q(px+14, DECK_Y+16) -> (acx, DECK_Y+44) -> (px+198, DECK_Y+16)
+        const p0x = px + 14
+        const p0y = DECK_Y + 16
+        const p1x = acx
+        const p1y = DECK_Y + 44
+        const p2x = px + 198
+        const p2y = DECK_Y + 16
+        for (let k = 1; k <= 5; k++) {
+          const t = k / 6
+          const mt = 1 - t
+          const sx = mt * mt * p0x + 2 * mt * t * p1x + t * t * p2x
+          const sy = mt * mt * p0y + 2 * mt * t * p1y + t * t * p2y
+          addSparkle(s5Celeb, sx, sy, s5Idx++, k === 3 ? 10.5 : 8, k % 2 === 0 ? '#ffffff' : '#fef08a')
+        }
+        // Matching twinkling reflections in the canyon river below each arch
+        addSparkle(s5Celeb, acx - 18, 1020 + (i % 3) * 14, s5Idx++, 8.5, '#fef08a')
+        addSparkle(s5Celeb, acx + 22, 1044 + ((i + 1) % 2) * 14, s5Idx++, 7, '#ffffff')
+      }
+    }
+    for (const [vx, vy] of [[245, 955], [305, 962], [1560, 958], [1625, 952]]) {
+      addSparkle(s5Celeb, vx + 14, vy - 11, s5Idx++, 7.5, '#fef08a')
+    }
+    g.appendChild(s5Celeb)
     sceneRoot.appendChild(g)
 
     const ENTER = -CONSIST_FRONT_X - 60
@@ -1055,6 +1225,38 @@ export function mountPolarExpress(svg: SVGSVGElement, options: PolarExpressEngin
     // Far platform behind the train
     station.appendChild(elSVG('rect', { x: 0, y: 912, width: 1500, height: 30, fill: '#3b4658' }))
     station.appendChild(elSVG('rect', { x: 0, y: 910, width: 1500, height: 3, fill: '#cbd5e1', opacity: 0.6 }))
+
+    // Scene 06 station celebration: canopy cornice, lanterns, central gable, rose window & clocktower spire
+    const s6StationCeleb = makeCelebrationGroup()
+    let s6Idx = 0
+    // Canopy cornice shimmering string lights
+    for (let x = 48; x <= 1352; x += 68) {
+      s6StationCeleb.appendChild(elSVG('circle', { cx: x, cy: 794, r: 2.3, fill: '#fef08a', opacity: 0.92 }))
+      addSparkle(s6StationCeleb, x, 794, s6Idx++, 9, s6Idx % 3 === 0 ? '#ffffff' : '#fef08a')
+    }
+    // Hanging platform lanterns starbursts
+    for (let cx = 110; cx < 1300; cx += 200) {
+      addSparkle(s6StationCeleb, cx + 100, 826, s6Idx++, 12.5, '#fef08a')
+    }
+    // Central gable roofline & stained-glass rose window sparkles
+    for (let step = 0; step <= 4; step++) {
+      const t = step / 4
+      addSparkle(s6StationCeleb, 545 + t * 105, 698 - t * 100, s6Idx++, 8.5, '#fef08a')
+      if (step > 0) addSparkle(s6StationCeleb, 650 + t * 105, 598 + t * 100, s6Idx++, 8.5, '#ffffff')
+    }
+    addSparkle(s6StationCeleb, 650, 662, s6Idx++, 14, '#fef08a')
+    // Clocktower spire & illuminated clockface glints
+    addSparkle(s6StationCeleb, 1288, 406, s6Idx++, 15, '#fef08a')
+    for (let k = 1; k <= 4; k++) {
+      const t = k / 5
+      const sy = 414 + t * 128
+      const dx = t * 52
+      addSparkle(s6StationCeleb, 1288 - dx, sy, s6Idx++, 8.5, '#ffffff')
+      addSparkle(s6StationCeleb, 1288 + dx, sy, s6Idx++, 8.5, '#fef08a')
+    }
+    addSparkle(s6StationCeleb, 1288, 572, s6Idx++, 9, '#fef08a')
+    addSparkle(s6StationCeleb, 1288, 624, s6Idx++, 9, '#ffffff')
+    station.appendChild(s6StationCeleb)
     g.appendChild(station)
 
     // Snow plaza to the right
@@ -1126,18 +1328,12 @@ export function mountPolarExpress(svg: SVGSVGElement, options: PolarExpressEngin
       starG.appendChild(elSVG('polygon', { points: '0,-21 5,-6 21,-6 8,3 13,19 0,9 -13,19 -8,3 -21,-6 -5,-6', fill: '#fef08a', stroke: '#f59e0b', 'stroke-width': 1.5 }))
       treeHost.appendChild(starG)
       if (st.choresAllDone) {
-        for (let s = 0; s < 32; s++) {
-          const py = -275 + (s / 32) * 255
+        addSparkle(treeHost, 0, -306, 0, 18, '#fef08a')
+        for (let s = 0; s < 36; s++) {
+          const py = -278 + (s / 36) * 260
           const spread = ((py + 298) / 295) * 130
-          const sp = elSVG('path', {
-            class: 'pe-eiffel-spark',
-            d: 'M0,-10 L2,-2 L10,0 L2,2 L0,10 L-2,2 L-10,0 L-2,-2 Z',
-            fill: s % 3 === 0 ? '#fef08a' : '#ffffff',
-            transform: `translate(${f1(Math.sin(s * 2.399) * spread)}, ${f1(py)})`,
-          })
-          sp.style.setProperty('--sp-dur', `${(0.56 + (s % 5) * 0.07).toFixed(2)}s`)
-          sp.style.setProperty('--sp-del', `${((s * 0.08) % 0.72).toFixed(2)}s`)
-          treeHost.appendChild(sp)
+          const px = Math.sin(s * 2.399) * spread
+          addSparkle(treeHost, px, py, s + 1, s % 4 === 0 ? 11.5 : 9, s % 3 === 0 ? '#fef08a' : '#ffffff')
         }
       }
       if (st.isXmasDay || st.choresAllDone) {
@@ -1294,6 +1490,9 @@ export function mountPolarExpress(svg: SVGSVGElement, options: PolarExpressEngin
         nextState.isXmasDay !== dynState.isXmasDay
       dynState = { ...nextState }
       if (sleighGroup) sleighGroup.style.display = dynState.isEve ? '' : 'none'
+      for (const layer of celebrationLayers) {
+        layer.style.display = dynState.choresAllDone ? '' : 'none'
+      }
       if (changed) {
         scenes.forEach((s) => s.rebuildDynamic?.(dynState))
         scenes[activeIdx]?.update(0, simTime, sceneElapsed)
