@@ -471,8 +471,20 @@ export const POLAR_EXPRESS_CSS = `
   50% { transform: rotate(16deg); }
 }
 @keyframes peAuroraWave {
-  0%, 100% { transform: translate3d(-38px, 0, 0) scaleY(0.94); }
-  50% { transform: translate3d(38px, -14px, 0) scaleY(1.14); }
+  0%, 100% { transform: translate3d(-44px, 4px, 0) scaleY(0.95); }
+  50% { transform: translate3d(44px, -12px, 0) scaleY(1.09); }
+}
+@keyframes peAuroraWaveB {
+  0%, 100% { transform: translate3d(38px, -6px, 0) scaleY(1.06); }
+  50% { transform: translate3d(-42px, 10px, 0) scaleY(0.93); }
+}
+@keyframes peAuroraRayPulse {
+  0%, 100% { opacity: 0.24; transform: scaleY(0.92); }
+  50% { opacity: 0.88; transform: scaleY(1.08); }
+}
+@keyframes peAuroraGlowBreathe {
+  0%, 100% { opacity: 0.52; }
+  50% { opacity: 0.88; }
 }
 @keyframes peChimneySmoke {
   0% { transform: translate3d(0, 0, 0) scale(0.45); opacity: 0.72; }
@@ -500,8 +512,10 @@ export const POLAR_EXPRESS_CSS = `
   50% { transform: translateX(32px); opacity: 0.74; }
 }
 .pe-bell-swing { transform-box: fill-box; transform-origin: 50% 0%; animation: peBellSwing 0.9s ease-in-out infinite; }
-.pe-aurora-a { animation: peAuroraWave 16s ease-in-out infinite; }
-.pe-aurora-b { animation: peAuroraWave 22s ease-in-out -9s infinite; }
+.pe-aurora-a { animation: peAuroraWave 18s ease-in-out infinite; }
+.pe-aurora-b { animation: peAuroraWaveB 24s ease-in-out -7s infinite; }
+.pe-aurora-glow { animation: peAuroraGlowBreathe 14s ease-in-out infinite; }
+.pe-aurora-ray { transform-box: fill-box; transform-origin: 50% 100%; animation: peAuroraRayPulse var(--ray-dur, 7s) ease-in-out var(--ray-del, 0s) infinite; }
 .pe-house-smoke-1 { animation: peChimneySmoke 4.4s ease-out infinite; }
 .pe-house-smoke-2 { animation: peChimneySmoke 4.4s ease-out 2.2s infinite; }
 .pe-hobo-fire { transform-box: fill-box; transform-origin: 50% 100%; animation: peCampfireFlicker 0.45s ease-in-out infinite; }
@@ -524,13 +538,66 @@ export const POLAR_BASE_SVG = `<svg class="polar-scene-svg" viewBox="0 0 1920 10
       <stop offset="55%" stop-color="#bfdbfe" stop-opacity="0.22" />
       <stop offset="100%" stop-color="#93c5fd" stop-opacity="0.46" />
     </linearGradient>
-    <linearGradient id="peAuroraRibbon" x1="0" y1="0" x2="1" y2="0.35">
-      <stop offset="0%" stop-color="#10b981" stop-opacity="0" />
-      <stop offset="26%" stop-color="#34d399" stop-opacity="0.54" />
-      <stop offset="56%" stop-color="#38bdf8" stop-opacity="0.46" />
-      <stop offset="82%" stop-color="#a78bfa" stop-opacity="0.40" />
+    <!-- Multi-layered GPU-friendly Aurora Borealis Gradients (zero SVG blur filters) -->
+    <radialGradient id="peAuroraGlowGreen" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#34d399" stop-opacity="0.32" />
+      <stop offset="46%" stop-color="#06b6d4" stop-opacity="0.14" />
+      <stop offset="100%" stop-color="#020611" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="peAuroraGlowViolet" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#c084fc" stop-opacity="0.28" />
+      <stop offset="50%" stop-color="#6366f1" stop-opacity="0.11" />
+      <stop offset="100%" stop-color="#020611" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="peAuroraCurtainA" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0%" stop-color="#4ade80" stop-opacity="0" />
+      <stop offset="12%" stop-color="#34d399" stop-opacity="0.72" />
+      <stop offset="28%" stop-color="#2dd4bf" stop-opacity="0.46" />
+      <stop offset="48%" stop-color="#38bdf8" stop-opacity="0.20" />
+      <stop offset="68%" stop-color="#a78bfa" stop-opacity="0.06" />
+      <stop offset="84%" stop-color="#c084fc" stop-opacity="0" />
       <stop offset="100%" stop-color="#c084fc" stop-opacity="0" />
     </linearGradient>
+    <linearGradient id="peAuroraCurtainB" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0%" stop-color="#2dd4bf" stop-opacity="0" />
+      <stop offset="14%" stop-color="#22d3ee" stop-opacity="0.52" />
+      <stop offset="36%" stop-color="#818cf8" stop-opacity="0.32" />
+      <stop offset="58%" stop-color="#e879f9" stop-opacity="0.14" />
+      <stop offset="78%" stop-color="#f472b6" stop-opacity="0" />
+      <stop offset="100%" stop-color="#f472b6" stop-opacity="0" />
+    </linearGradient>
+    <linearGradient id="peAuroraRayA" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0%" stop-color="#86efac" stop-opacity="0" />
+      <stop offset="10%" stop-color="#6ee7b7" stop-opacity="0.65" />
+      <stop offset="32%" stop-color="#2dd4bf" stop-opacity="0.34" />
+      <stop offset="62%" stop-color="#818cf8" stop-opacity="0.11" />
+      <stop offset="86%" stop-color="#c084fc" stop-opacity="0" />
+      <stop offset="100%" stop-color="#c084fc" stop-opacity="0" />
+    </linearGradient>
+    <linearGradient id="peAuroraRayB" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0%" stop-color="#67e8f9" stop-opacity="0" />
+      <stop offset="12%" stop-color="#38bdf8" stop-opacity="0.48" />
+      <stop offset="40%" stop-color="#a78bfa" stop-opacity="0.24" />
+      <stop offset="72%" stop-color="#e879f9" stop-opacity="0.08" />
+      <stop offset="92%" stop-color="#f472b6" stop-opacity="0" />
+      <stop offset="100%" stop-color="#f472b6" stop-opacity="0" />
+    </linearGradient>
+    <linearGradient id="peAuroraRim" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#34d399" stop-opacity="0" />
+      <stop offset="16%" stop-color="#86efac" stop-opacity="0.88" />
+      <stop offset="50%" stop-color="#5eead4" stop-opacity="0.96" />
+      <stop offset="84%" stop-color="#67e8f9" stop-opacity="0.72" />
+      <stop offset="100%" stop-color="#c084fc" stop-opacity="0" />
+    </linearGradient>
+    <linearGradient id="peAuroraMaskH" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0" />
+      <stop offset="12%" stop-color="#ffffff" stop-opacity="1" />
+      <stop offset="88%" stop-color="#ffffff" stop-opacity="1" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+    </linearGradient>
+    <mask id="peAuroraEdgeFade">
+      <rect x="0" y="0" width="1920" height="560" fill="url(#peAuroraMaskH)" />
+    </mask>
     <radialGradient id="peMoonHalo" cx="50%" cy="50%" r="50%">
       <stop offset="0%" stop-color="#fefce8" stop-opacity="0.96" />
       <stop offset="28%" stop-color="#fde68a" stop-opacity="0.38" />

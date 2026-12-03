@@ -187,9 +187,115 @@ export function mountPolarExpress(svg: SVGSVGElement, options: PolarExpressEngin
     }
     skyDecor.appendChild(starsG)
 
-    const auroraG = elSVG('g', { style: 'opacity: var(--pe-aurora-op)' })
-    auroraG.appendChild(elSVG('path', { class: 'pe-aurora-a', d: 'M40,265 Q480,95 960,220 T1880,145 L1880,315 Q1380,385 910,285 T40,355 Z', fill: 'url(#peAuroraRibbon)' }))
-    auroraG.appendChild(elSVG('path', { class: 'pe-aurora-b', d: 'M210,195 Q710,75 1190,205 T1900,175 L1900,275 Q1380,315 890,235 T210,290 Z', fill: 'url(#peAuroraRibbon)', opacity: 0.72 }))
+    // Multi-layered GPU-friendly Aurora Borealis (vertical curtain gradients + fluted rays, zero blur filters)
+    const auroraG = elSVG('g', { style: 'opacity: var(--pe-aurora-op); mix-blend-mode: screen;' })
+
+    // 1. Soft atmospheric sky glow
+    const auroraGlow = elSVG('g', { class: 'pe-aurora-glow' })
+    auroraGlow.appendChild(elSVG('ellipse', { cx: 680, cy: 235, rx: 640, ry: 210, fill: 'url(#peAuroraGlowGreen)' }))
+    auroraGlow.appendChild(elSVG('ellipse', { cx: 1320, cy: 190, rx: 560, ry: 185, fill: 'url(#peAuroraGlowViolet)' }))
+    auroraG.appendChild(auroraGlow)
+
+    const buildAuroraCurtain = (opts: {
+      cls: string
+      fill: string
+      rayFill: string
+      rim: boolean
+      xStart: number
+      xEnd: number
+      steps: number
+      rayCount: number
+      seed: number
+      baseY: (x: number) => number
+      heightAt: (x: number) => number
+      tiltX: number
+    }) => {
+      const wrap = elSVG('g', { mask: 'url(#peAuroraEdgeFade)' })
+      const cg = elSVG('g', { class: opts.cls })
+      const topPts: Array<[number, number]> = []
+      const botPts: Array<[number, number]> = []
+      for (let i = 0; i <= opts.steps; i++) {
+        const t = i / opts.steps
+        const x = opts.xStart + (opts.xEnd - opts.xStart) * t
+        const by = opts.baseY(x)
+        const h = opts.heightAt(x)
+        botPts.push([x, by])
+        // Extend upper contour well above the visible fade so objectBoundingBox fades to 0 before the top edge
+        topPts.push([x + opts.tiltX, Math.min(-40, by - h * 1.45)])
+      }
+      let ribbonD = `M${f1(botPts[0][0])},${f1(botPts[0][1])}`
+      for (let i = 1; i < botPts.length; i++) ribbonD += ` L${f1(botPts[i][0])},${f1(botPts[i][1])}`
+      for (let i = topPts.length - 1; i >= 0; i--) ribbonD += ` L${f1(topPts[i][0])},${f1(topPts[i][1])}`
+      ribbonD += ' Z'
+      cg.appendChild(elSVG('path', { d: ribbonD, fill: opts.fill }))
+
+      // Soft feathered vertical magnetic-field rays (wide halo + slim luminous core, zero blur filters)
+      const rr = mulberry(opts.seed)
+      for (let i = 0; i < opts.rayCount; i++) {
+        const u = (i + 0.5) / opts.rayCount
+        const rx = opts.xStart + 90 + (opts.xEnd - opts.xStart - 180) * u + (rr() - 0.5) * 38
+        const by = opts.baseY(rx)
+        const rh = opts.heightAt(rx) * (0.85 + rr() * 0.65)
+        const rw = 20 + rr() * 34
+        const rayG = elSVG('g', { class: 'pe-aurora-ray' })
+        rayG.style.setProperty('--ray-dur', `${(5.6 + (i % 5) * 1.2).toFixed(2)}s`)
+        rayG.style.setProperty('--ray-del', `${(-((i * 0.71) % 6.8)).toFixed(2)}s`)
+        // Soft wide outer feather
+        const outerD = `M${f1(rx - rw * 0.85)},${f1(by + 6)} L${f1(rx + rw * 0.85)},${f1(by + 6)} L${f1(rx + opts.tiltX + rw * 0.42)},${f1(by - rh)} L${f1(rx + opts.tiltX - rw * 0.42)},${f1(by - rh)} Z`
+        rayG.appendChild(elSVG('path', { d: outerD, fill: opts.rayFill, opacity: 0.34 }))
+        // Bright tapered inner beam
+        const innerD = `M${f1(rx - rw * 0.32)},${f1(by + 4)} L${f1(rx + rw * 0.32)},${f1(by + 4)} L${f1(rx + opts.tiltX + rw * 0.14)},${f1(by - rh * 0.92)} L${f1(rx + opts.tiltX - rw * 0.14)},${f1(by - rh * 0.92)} Z`
+        rayG.appendChild(elSVG('path', { d: innerD, fill: opts.rayFill, opacity: 0.72 }))
+        cg.appendChild(rayG)
+      }
+
+      if (opts.rim) {
+        let rimD = `M${f1(botPts[0][0])},${f1(botPts[0][1] - 4)}`
+        for (let i = 1; i < botPts.length; i++) rimD += ` L${f1(botPts[i][0])},${f1(botPts[i][1] - 4)}`
+        // Soft 3-layer velvety glow along the lower oxygen-emission rim (zero SVG blur)
+        cg.appendChild(elSVG('path', { d: rimD, stroke: 'url(#peAuroraRim)', 'stroke-width': 26, 'stroke-linecap': 'round', fill: 'none', opacity: 0.14 }))
+        cg.appendChild(elSVG('path', { d: rimD, stroke: 'url(#peAuroraRim)', 'stroke-width': 11, 'stroke-linecap': 'round', fill: 'none', opacity: 0.28 }))
+        cg.appendChild(elSVG('path', { d: rimD, stroke: 'url(#peAuroraRim)', 'stroke-width': 2.6, 'stroke-linecap': 'round', fill: 'none', opacity: 0.56 }))
+      }
+      wrap.appendChild(cg)
+      return wrap
+    }
+
+    // 2. Primary sweeping emerald -> teal -> violet curtain
+    auroraG.appendChild(
+      buildAuroraCurtain({
+        cls: 'pe-aurora-a',
+        fill: 'url(#peAuroraCurtainA)',
+        rayFill: 'url(#peAuroraRayA)',
+        rim: true,
+        xStart: -100,
+        xEnd: 2020,
+        steps: 36,
+        rayCount: 24,
+        seed: 701,
+        baseY: (x) => 330 - Math.sin(x * 0.0031 + 0.4) * 74 - Math.cos(x * 0.0072) * 28,
+        heightAt: (x) => 195 + Math.sin(x * 0.0044 + 1.1) * 58,
+        tiltX: -22,
+      }),
+    )
+
+    // 3. Secondary higher counter-drifting cyan -> indigo -> magenta veil
+    auroraG.appendChild(
+      buildAuroraCurtain({
+        cls: 'pe-aurora-b',
+        fill: 'url(#peAuroraCurtainB)',
+        rayFill: 'url(#peAuroraRayB)',
+        rim: false,
+        xStart: -60,
+        xEnd: 1980,
+        steps: 32,
+        rayCount: 16,
+        seed: 709,
+        baseY: (x) => 258 + Math.sin(x * 0.0027 + 2.2) * 62 - Math.cos(x * 0.0061) * 22,
+        heightAt: (x) => 170 + Math.cos(x * 0.0039) * 48,
+        tiltX: 18,
+      }),
+    )
     skyDecor.appendChild(auroraG)
 
     const moonG = elSVG('g', { style: 'opacity: var(--pe-moon-op)' })
