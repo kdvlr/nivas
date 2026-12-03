@@ -67,7 +67,7 @@ export function buildTrack(
  * Advent parcel car, Coal Tender, and full Walschaerts valve-gear kinematics.
  * Rail top is y = 0; consist spans x = -1340 .. +210.
  */
-export function buildBerkshireConsist(parcelCount: number): ConsistHandles {
+export function buildBerkshireConsist(parcelCount: number, omitMovingGear = false): ConsistHandles {
   const root = elSVG('g')
   const driveWheels: SVGGElement[] = []
   const smallWheels: SVGGElement[] = []
@@ -365,30 +365,32 @@ export function buildBerkshireConsist(parcelCount: number): ConsistHandles {
   }
 
   const driverXs = [84, 130, 176, 222]
-  driverXs.forEach((dx) => {
-    const wrap = elSVG('g', { transform: `translate(${dx}, -22)` })
-    const dw = elSVG('g')
-    dw.appendChild(elSVG('circle', { r: 22, fill: '#7f1d1d', stroke: '#e2e8f0', 'stroke-width': 3 }))
-    dw.appendChild(elSVG('circle', { r: 18, fill: '#111827' }))
-    dw.appendChild(elSVG('path', { d: 'M-15,-9 A17,17 0 0,1 -15,9 Z', fill: '#991b1b' }))
-    const spokes = elSVG('g', { stroke: '#cbd5e1', 'stroke-width': 1.7 })
-    for (let a = 0; a < 180; a += 30) {
-      const rad = (a * Math.PI) / 180
-      spokes.appendChild(
-        elSVG('line', {
-          x1: f1(-Math.cos(rad) * 18),
-          y1: f1(-Math.sin(rad) * 18),
-          x2: f1(Math.cos(rad) * 18),
-          y2: f1(Math.sin(rad) * 18),
-        }),
-      )
-    }
-    dw.appendChild(spokes)
-    dw.appendChild(elSVG('circle', { r: 5.5, fill: 'url(#peBrassGrad)' }))
-    wrap.appendChild(dw)
-    loco.appendChild(wrap)
-    driveWheels.push(dw)
-  })
+  if (!omitMovingGear) {
+    driverXs.forEach((dx) => {
+      const wrap = elSVG('g', { transform: `translate(${dx}, -22)` })
+      const dw = elSVG('g')
+      dw.appendChild(elSVG('circle', { r: 22, fill: '#7f1d1d', stroke: '#e2e8f0', 'stroke-width': 3 }))
+      dw.appendChild(elSVG('circle', { r: 18, fill: '#111827' }))
+      dw.appendChild(elSVG('path', { d: 'M-15,-9 A17,17 0 0,1 -15,9 Z', fill: '#991b1b' }))
+      const spokes = elSVG('g', { stroke: '#cbd5e1', 'stroke-width': 1.7 })
+      for (let a = 0; a < 180; a += 30) {
+        const rad = (a * Math.PI) / 180
+        spokes.appendChild(
+          elSVG('line', {
+            x1: f1(-Math.cos(rad) * 18),
+            y1: f1(-Math.sin(rad) * 18),
+            x2: f1(Math.cos(rad) * 18),
+            y2: f1(Math.sin(rad) * 18),
+          }),
+        )
+      }
+      dw.appendChild(spokes)
+      dw.appendChild(elSVG('circle', { r: 5.5, fill: 'url(#peBrassGrad)' }))
+      wrap.appendChild(dw)
+      loco.appendChild(wrap)
+      driveWheels.push(dw)
+    })
+  }
 
   {
     const pw = elSVG('g', { transform: 'translate(274, -11)' })
@@ -411,7 +413,9 @@ export function buildBerkshireConsist(parcelCount: number): ConsistHandles {
     sideRod.appendChild(elSVG('circle', { cx: dx, cy: -22, r: 3.2, fill: '#eab308' }))
   }
 
-  loco.append(valveRod, pistonRod, crosshead, mainRod, sideRod)
+  if (!omitMovingGear) {
+    loco.append(valveRod, pistonRod, crosshead, mainRod, sideRod)
+  }
   root.appendChild(loco)
   cars.push({ el: loco, bx: -98, by: 0 })
 

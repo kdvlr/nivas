@@ -396,7 +396,8 @@ export const POLAR_EXPRESS_CSS = `
 }
 .polar-express-stage svg.polar-sky-svg,
 .polar-express-stage svg.polar-scene-svg,
-.polar-express-stage canvas.polar-fx-canvas {
+.polar-express-stage canvas.polar-fx-canvas,
+.polar-express-stage canvas.polar-main-canvas {
   position: absolute;
   left: 0;
   top: 0;
@@ -404,8 +405,7 @@ export const POLAR_EXPRESS_CSS = `
   height: 1080px;
   display: block;
 }
-.polar-express-stage svg.polar-sky-svg,
-.polar-express-stage canvas.polar-fx-canvas {
+.polar-express-stage canvas.polar-main-canvas {
   will-change: transform;
 }
 .polar-express-stage.theme-day {
@@ -520,177 +520,164 @@ export const POLAR_EXPRESS_CSS = `
 .pe-mist-drift { animation: peMistDrift 14s ease-in-out infinite; }
 `
 
-export const POLAR_BASE_SVG = `<svg class="polar-sky-svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
-  <defs>
-    <linearGradient id="peSkyGrad" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" style="stop-color: var(--pe-sky-1)" />
-      <stop offset="38%" style="stop-color: var(--pe-sky-2)" />
-      <stop offset="76%" style="stop-color: var(--pe-sky-3)" />
-      <stop offset="100%" style="stop-color: var(--pe-sky-4)" />
-    </linearGradient>
-    <!-- Multi-layered GPU-friendly Aurora Borealis Gradients (zero blur filters, zero masks, zero blend modes) -->
-    <radialGradient id="peAuroraGlowGreen" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#34d399" stop-opacity="0.30" />
-      <stop offset="46%" stop-color="#06b6d4" stop-opacity="0.12" />
-      <stop offset="100%" stop-color="#020611" stop-opacity="0" />
-    </radialGradient>
-    <radialGradient id="peAuroraGlowViolet" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#c084fc" stop-opacity="0.26" />
-      <stop offset="50%" stop-color="#6366f1" stop-opacity="0.10" />
-      <stop offset="100%" stop-color="#020611" stop-opacity="0" />
-    </radialGradient>
-    <linearGradient id="peAuroraCurtainA" x1="0" y1="1" x2="0" y2="0">
-      <stop offset="0%" stop-color="#4ade80" stop-opacity="0" />
-      <stop offset="12%" stop-color="#34d399" stop-opacity="0.62" />
-      <stop offset="28%" stop-color="#2dd4bf" stop-opacity="0.38" />
-      <stop offset="48%" stop-color="#38bdf8" stop-opacity="0.16" />
-      <stop offset="68%" stop-color="#a78bfa" stop-opacity="0.05" />
-      <stop offset="84%" stop-color="#c084fc" stop-opacity="0" />
-      <stop offset="100%" stop-color="#c084fc" stop-opacity="0" />
-    </linearGradient>
-    <linearGradient id="peAuroraCurtainB" x1="0" y1="1" x2="0" y2="0">
-      <stop offset="0%" stop-color="#2dd4bf" stop-opacity="0" />
-      <stop offset="14%" stop-color="#22d3ee" stop-opacity="0.44" />
-      <stop offset="36%" stop-color="#818cf8" stop-opacity="0.26" />
-      <stop offset="58%" stop-color="#e879f9" stop-opacity="0.12" />
-      <stop offset="78%" stop-color="#f472b6" stop-opacity="0" />
-      <stop offset="100%" stop-color="#f472b6" stop-opacity="0" />
-    </linearGradient>
-    <linearGradient id="peAuroraRayA" x1="0" y1="1" x2="0" y2="0">
-      <stop offset="0%" stop-color="#86efac" stop-opacity="0" />
-      <stop offset="10%" stop-color="#6ee7b7" stop-opacity="0.52" />
-      <stop offset="32%" stop-color="#2dd4bf" stop-opacity="0.28" />
-      <stop offset="62%" stop-color="#818cf8" stop-opacity="0.09" />
-      <stop offset="86%" stop-color="#c084fc" stop-opacity="0" />
-      <stop offset="100%" stop-color="#c084fc" stop-opacity="0" />
-    </linearGradient>
-    <linearGradient id="peAuroraRayB" x1="0" y1="1" x2="0" y2="0">
-      <stop offset="0%" stop-color="#67e8f9" stop-opacity="0" />
-      <stop offset="12%" stop-color="#38bdf8" stop-opacity="0.40" />
-      <stop offset="40%" stop-color="#a78bfa" stop-opacity="0.20" />
-      <stop offset="72%" stop-color="#e879f9" stop-opacity="0.07" />
-      <stop offset="92%" stop-color="#f472b6" stop-opacity="0" />
-      <stop offset="100%" stop-color="#f472b6" stop-opacity="0" />
-    </linearGradient>
-    <linearGradient id="peAuroraRim" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="#34d399" stop-opacity="0" />
-      <stop offset="14%" stop-color="#86efac" stop-opacity="0.82" />
-      <stop offset="50%" stop-color="#5eead4" stop-opacity="0.90" />
-      <stop offset="86%" stop-color="#67e8f9" stop-opacity="0.66" />
-      <stop offset="100%" stop-color="#c084fc" stop-opacity="0" />
-    </linearGradient>
-    <radialGradient id="peMoonHalo" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#fefce8" stop-opacity="0.96" />
-      <stop offset="28%" stop-color="#fde68a" stop-opacity="0.38" />
-      <stop offset="100%" stop-color="#fde68a" stop-opacity="0" />
-    </radialGradient>
-  </defs>
-  <rect width="1920" height="1080" fill="url(#peSkyGrad)" />
-  <g id="peSkyDecor"></g>
-</svg>
-<svg class="polar-scene-svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
-  <defs>
-    <linearGradient id="peValleyMist" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#dbeafe" stop-opacity="0" />
-      <stop offset="55%" stop-color="#bfdbfe" stop-opacity="0.22" />
-      <stop offset="100%" stop-color="#93c5fd" stop-opacity="0.46" />
-    </linearGradient>
-    <radialGradient id="peWarmHalo" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#fef08a" stop-opacity="0.95" />
-      <stop offset="42%" stop-color="#f59e0b" stop-opacity="0.44" />
-      <stop offset="100%" stop-color="#ea580c" stop-opacity="0" />
-    </radialGradient>
-    <linearGradient id="peLampCone" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#fef08a" stop-opacity="0.52" />
-      <stop offset="65%" stop-color="#f59e0b" stop-opacity="0.16" />
-      <stop offset="100%" stop-color="#f59e0b" stop-opacity="0" />
-    </linearGradient>
-    <linearGradient id="peHeadlightCone" x1="0" y1="0.5" x2="1" y2="0.5">
-      <stop offset="0%" stop-color="#fef9c3" stop-opacity="0.94" />
-      <stop offset="42%" stop-color="#fde047" stop-opacity="0.36" />
-      <stop offset="100%" stop-color="#fef08a" stop-opacity="0" />
-    </linearGradient>
-    <radialGradient id="peFrontHeadlight" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#ffffff" stop-opacity="1" />
-      <stop offset="30%" stop-color="#fef08a" stop-opacity="0.78" />
-      <stop offset="100%" stop-color="#f59e0b" stop-opacity="0" />
-    </radialGradient>
-    <linearGradient id="peWinInteriorGrad" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#fffbeb" />
-      <stop offset="42%" stop-color="#fde047" />
-      <stop offset="100%" stop-color="#d97706" />
-    </linearGradient>
-    <!-- 3D Cylindrical Pere Marquette 1225 Metallic Materials -->
-    <linearGradient id="peBoilerGrad" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#2c3748" />
-      <stop offset="16%" stop-color="#5a6b82" />
-      <stop offset="34%" stop-color="#202835" />
-      <stop offset="72%" stop-color="#0f141c" />
-      <stop offset="100%" stop-color="#06090e" />
-    </linearGradient>
-    <linearGradient id="peSmokeboxGrad" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#475569" />
-      <stop offset="22%" stop-color="#7588a0" />
-      <stop offset="56%" stop-color="#253040" />
-      <stop offset="100%" stop-color="#0d121a" />
-    </linearGradient>
-    <linearGradient id="peBrassGrad" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#fef9c3" />
-      <stop offset="28%" stop-color="#eab308" />
-      <stop offset="70%" stop-color="#a16207" />
-      <stop offset="100%" stop-color="#5c3606" />
-    </linearGradient>
-    <linearGradient id="peSteelRod" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#f8fafc" />
-      <stop offset="48%" stop-color="#94a3b8" />
-      <stop offset="100%" stop-color="#334155" />
-    </linearGradient>
-    <linearGradient id="pePullmanNavy" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#23436e" />
-      <stop offset="42%" stop-color="#142947" />
-      <stop offset="100%" stop-color="#081221" />
-    </linearGradient>
-    <linearGradient id="pePullmanCrimson" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#a61e1e" />
-      <stop offset="48%" stop-color="#7f1d1d" />
-      <stop offset="100%" stop-color="#450a0a" />
-    </linearGradient>
-    <linearGradient id="peRoofCrown" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#475569" />
-      <stop offset="45%" stop-color="#1e293b" />
-      <stop offset="100%" stop-color="#0f172a" />
-    </linearGradient>
-    <!-- Deep Translucent Glacial Ice Lake Gradients -->
-    <linearGradient id="peIceLakeGrad" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#0d233d" />
-      <stop offset="26%" stop-color="#1a436e" />
-      <stop offset="62%" stop-color="#235c8f" />
-      <stop offset="88%" stop-color="#14375c" />
-      <stop offset="100%" stop-color="#0a1d33" />
-    </linearGradient>
-    <linearGradient id="peIceSheen" x1="0" y1="0" x2="1" y2="0.4">
-      <stop offset="0%" stop-color="#bae6fd" stop-opacity="0" />
-      <stop offset="35%" stop-color="#e0f2fe" stop-opacity="0.16" />
-      <stop offset="65%" stop-color="#7dd3fc" stop-opacity="0.12" />
-      <stop offset="100%" stop-color="#bae6fd" stop-opacity="0" />
-    </linearGradient>
-    <linearGradient id="peViaductStone" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="#526278" />
-      <stop offset="52%" stop-color="#374559" />
-      <stop offset="100%" stop-color="#1e293b" />
-    </linearGradient>
-    <linearGradient id="peBrickGrad" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#87332b" />
-      <stop offset="55%" stop-color="#61211b" />
-      <stop offset="100%" stop-color="#3d130f" />
-    </linearGradient>
-    <linearGradient id="peBrickShade" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#4d1a15" />
-      <stop offset="100%" stop-color="#260c0a" />
-    </linearGradient>
-  </defs>
+export const POLAR_SHARED_DEFS = `<defs>
+  <linearGradient id="peSkyGrad" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" style="stop-color: var(--pe-sky-1)" />
+    <stop offset="38%" style="stop-color: var(--pe-sky-2)" />
+    <stop offset="76%" style="stop-color: var(--pe-sky-3)" />
+    <stop offset="100%" style="stop-color: var(--pe-sky-4)" />
+  </linearGradient>
+  <radialGradient id="peAuroraGlowGreen" cx="50%" cy="50%" r="50%">
+    <stop offset="0%" stop-color="#34d399" stop-opacity="0.30" />
+    <stop offset="46%" stop-color="#06b6d4" stop-opacity="0.12" />
+    <stop offset="100%" stop-color="#020611" stop-opacity="0" />
+  </radialGradient>
+  <radialGradient id="peAuroraGlowViolet" cx="50%" cy="50%" r="50%">
+    <stop offset="0%" stop-color="#c084fc" stop-opacity="0.26" />
+    <stop offset="50%" stop-color="#6366f1" stop-opacity="0.10" />
+    <stop offset="100%" stop-color="#020611" stop-opacity="0" />
+  </radialGradient>
+  <linearGradient id="peAuroraCurtainA" x1="0" y1="1" x2="0" y2="0">
+    <stop offset="0%" stop-color="#4ade80" stop-opacity="0" />
+    <stop offset="12%" stop-color="#34d399" stop-opacity="0.64" />
+    <stop offset="28%" stop-color="#2dd4bf" stop-opacity="0.40" />
+    <stop offset="48%" stop-color="#38bdf8" stop-opacity="0.17" />
+    <stop offset="68%" stop-color="#a78bfa" stop-opacity="0.06" />
+    <stop offset="84%" stop-color="#c084fc" stop-opacity="0" />
+    <stop offset="100%" stop-color="#c084fc" stop-opacity="0" />
+  </linearGradient>
+  <linearGradient id="peAuroraCurtainB" x1="0" y1="1" x2="0" y2="0">
+    <stop offset="0%" stop-color="#2dd4bf" stop-opacity="0" />
+    <stop offset="14%" stop-color="#22d3ee" stop-opacity="0.46" />
+    <stop offset="36%" stop-color="#818cf8" stop-opacity="0.28" />
+    <stop offset="58%" stop-color="#e879f9" stop-opacity="0.13" />
+    <stop offset="78%" stop-color="#f472b6" stop-opacity="0" />
+    <stop offset="100%" stop-color="#f472b6" stop-opacity="0" />
+  </linearGradient>
+  <linearGradient id="peAuroraRayA" x1="0" y1="1" x2="0" y2="0">
+    <stop offset="0%" stop-color="#86efac" stop-opacity="0" />
+    <stop offset="10%" stop-color="#6ee7b7" stop-opacity="0.54" />
+    <stop offset="32%" stop-color="#2dd4bf" stop-opacity="0.28" />
+    <stop offset="62%" stop-color="#818cf8" stop-opacity="0.10" />
+    <stop offset="86%" stop-color="#c084fc" stop-opacity="0" />
+    <stop offset="100%" stop-color="#c084fc" stop-opacity="0" />
+  </linearGradient>
+  <linearGradient id="peAuroraRayB" x1="0" y1="1" x2="0" y2="0">
+    <stop offset="0%" stop-color="#67e8f9" stop-opacity="0" />
+    <stop offset="12%" stop-color="#38bdf8" stop-opacity="0.42" />
+    <stop offset="40%" stop-color="#a78bfa" stop-opacity="0.21" />
+    <stop offset="72%" stop-color="#e879f9" stop-opacity="0.08" />
+    <stop offset="92%" stop-color="#f472b6" stop-opacity="0" />
+    <stop offset="100%" stop-color="#f472b6" stop-opacity="0" />
+  </linearGradient>
+  <linearGradient id="peAuroraRim" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0%" stop-color="#34d399" stop-opacity="0" />
+    <stop offset="14%" stop-color="#86efac" stop-opacity="0.82" />
+    <stop offset="50%" stop-color="#5eead4" stop-opacity="0.90" />
+    <stop offset="86%" stop-color="#67e8f9" stop-opacity="0.66" />
+    <stop offset="100%" stop-color="#c084fc" stop-opacity="0" />
+  </linearGradient>
+  <radialGradient id="peMoonHalo" cx="50%" cy="50%" r="50%">
+    <stop offset="0%" stop-color="#fefce8" stop-opacity="0.96" />
+    <stop offset="28%" stop-color="#fde68a" stop-opacity="0.38" />
+    <stop offset="100%" stop-color="#fde68a" stop-opacity="0" />
+  </radialGradient>
+  <linearGradient id="peValleyMist" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#dbeafe" stop-opacity="0" />
+    <stop offset="55%" stop-color="#bfdbfe" stop-opacity="0.22" />
+    <stop offset="100%" stop-color="#93c5fd" stop-opacity="0.46" />
+  </linearGradient>
+  <radialGradient id="peWarmHalo" cx="50%" cy="50%" r="50%">
+    <stop offset="0%" stop-color="#fef08a" stop-opacity="0.95" />
+    <stop offset="42%" stop-color="#f59e0b" stop-opacity="0.44" />
+    <stop offset="100%" stop-color="#ea580c" stop-opacity="0" />
+  </radialGradient>
+  <linearGradient id="peLampCone" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#fef08a" stop-opacity="0.52" />
+    <stop offset="65%" stop-color="#f59e0b" stop-opacity="0.16" />
+    <stop offset="100%" stop-color="#f59e0b" stop-opacity="0" />
+  </linearGradient>
+  <linearGradient id="peHeadlightCone" x1="0" y1="0.5" x2="1" y2="0.5">
+    <stop offset="0%" stop-color="#fef9c3" stop-opacity="0.94" />
+    <stop offset="42%" stop-color="#fde047" stop-opacity="0.36" />
+    <stop offset="100%" stop-color="#fef08a" stop-opacity="0" />
+  </linearGradient>
+  <radialGradient id="peFrontHeadlight" cx="50%" cy="50%" r="50%">
+    <stop offset="0%" stop-color="#ffffff" stop-opacity="1" />
+    <stop offset="30%" stop-color="#fef08a" stop-opacity="0.78" />
+    <stop offset="100%" stop-color="#f59e0b" stop-opacity="0" />
+  </radialGradient>
+  <linearGradient id="peWinInteriorGrad" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#fffbeb" />
+    <stop offset="42%" stop-color="#fde047" />
+    <stop offset="100%" stop-color="#d97706" />
+  </linearGradient>
+  <linearGradient id="peBoilerGrad" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#2c3748" />
+    <stop offset="16%" stop-color="#5a6b82" />
+    <stop offset="34%" stop-color="#202835" />
+    <stop offset="72%" stop-color="#0f141c" />
+    <stop offset="100%" stop-color="#06090e" />
+  </linearGradient>
+  <linearGradient id="peSmokeboxGrad" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#475569" />
+    <stop offset="22%" stop-color="#7588a0" />
+    <stop offset="56%" stop-color="#253040" />
+    <stop offset="100%" stop-color="#0d121a" />
+  </linearGradient>
+  <linearGradient id="peBrassGrad" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#fef9c3" />
+    <stop offset="28%" stop-color="#eab308" />
+    <stop offset="70%" stop-color="#a16207" />
+    <stop offset="100%" stop-color="#5c3606" />
+  </linearGradient>
+  <linearGradient id="peSteelRod" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#f8fafc" />
+    <stop offset="48%" stop-color="#94a3b8" />
+    <stop offset="100%" stop-color="#334155" />
+  </linearGradient>
+  <linearGradient id="pePullmanNavy" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#23436e" />
+    <stop offset="42%" stop-color="#142947" />
+    <stop offset="100%" stop-color="#081221" />
+  </linearGradient>
+  <linearGradient id="pePullmanCrimson" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#a61e1e" />
+    <stop offset="48%" stop-color="#7f1d1d" />
+    <stop offset="100%" stop-color="#450a0a" />
+  </linearGradient>
+  <linearGradient id="peRoofCrown" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#475569" />
+    <stop offset="45%" stop-color="#1e293b" />
+    <stop offset="100%" stop-color="#0f172a" />
+  </linearGradient>
+  <linearGradient id="peIceLakeGrad" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#0d233d" />
+    <stop offset="26%" stop-color="#1a436e" />
+    <stop offset="62%" stop-color="#235c8f" />
+    <stop offset="88%" stop-color="#14375c" />
+    <stop offset="100%" stop-color="#0a1d33" />
+  </linearGradient>
+  <linearGradient id="peIceSheen" x1="0" y1="0" x2="1" y2="0.4">
+    <stop offset="0%" stop-color="#bae6fd" stop-opacity="0" />
+    <stop offset="35%" stop-color="#e0f2fe" stop-opacity="0.16" />
+    <stop offset="65%" stop-color="#7dd3fc" stop-opacity="0.12" />
+    <stop offset="100%" stop-color="#bae6fd" stop-opacity="0" />
+  </linearGradient>
+  <linearGradient id="peViaductStone" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0%" stop-color="#526278" />
+    <stop offset="52%" stop-color="#374559" />
+    <stop offset="100%" stop-color="#1e293b" />
+  </linearGradient>
+  <linearGradient id="peBrickGrad" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#87332b" />
+    <stop offset="55%" stop-color="#61211b" />
+    <stop offset="100%" stop-color="#3d130f" />
+  </linearGradient>
+  <linearGradient id="peBrickShade" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#4d1a15" />
+    <stop offset="100%" stop-color="#260c0a" />
+  </linearGradient>
+</defs>`
 
-  <!-- Active Cinematic Camera Scene Host (only 1 active scene attached at a time) -->
-  <g id="peSceneRoot"></g>
-</svg>
-<canvas class="polar-fx-canvas" width="960" height="540"></canvas>`
+export const POLAR_BASE_SVG = `<canvas class="polar-main-canvas"></canvas>`

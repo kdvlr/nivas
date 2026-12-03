@@ -116,6 +116,7 @@ function PolarExpressStageInner({
       initialScene: sceneIdx,
       initialPaused: paused,
       state: {
+        phase,
         ornamentCount,
         choresAllDone: shimmering,
         isEve,
@@ -140,15 +141,16 @@ function PolarExpressStageInner({
     controllerRef.current?.setPaused(paused)
   }, [paused])
 
-  // Sync dynamic December state (Advent ornaments, Chores 100% Eiffel shimmer, Xmas Eve/Day)
+  // Sync dynamic December state (phase, Advent ornaments, Chores 100% Eiffel shimmer, Xmas Eve/Day)
   useEffect(() => {
     controllerRef.current?.updateState({
+      phase,
       ornamentCount,
       choresAllDone: shimmering,
       isEve,
       isXmasDay,
     })
-  }, [ornamentCount, shimmering, isEve, isXmasDay])
+  }, [phase, ornamentCount, shimmering, isEve, isXmasDay])
 
   // Smooth snow-mist transition to the next iconic Polar Express camera angle on every slide advance
   useEffect(() => {

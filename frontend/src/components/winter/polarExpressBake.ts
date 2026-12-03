@@ -1,0 +1,339 @@
+import type { SkyPhase } from '../sky/skyEngine'
+
+/**
+ * Resolved theme CSS custom properties for standalone SVG-to-Canvas rasterization.
+ * Matches the .theme-day / .theme-dusk / .theme-night palettes in polarExpressScenes.ts.
+ */
+export function getThemeCssVars(phase: SkyPhase): string {
+  if (phase === 'night') {
+    return `:root {
+      --pe-sky-1: #020611; --pe-sky-2: #081329; --pe-sky-3: #122647; --pe-sky-4: #1f3961;
+      --pe-win-glow: #fde047; --pe-win-op: 0.98; --pe-headlight-op: 0.96; --pe-lantern-op: 0.98;
+      --pe-stars-op: 0.95; --pe-aurora-op: 0.88; --pe-moon-op: 0.96;
+      --pe-mtn-lit: #365076; --pe-mtn-shade: #0e1c32; --pe-mtn-far: #192b47;
+      --pe-snow: #d8e6f6; --pe-snow-mid: #7d9bc0; --pe-snow-shadow: #294163;
+    }`
+  }
+  if (phase === 'dusk' || phase === 'dawn') {
+    return `:root {
+      --pe-sky-1: #0c142c; --pe-sky-2: #272f5f; --pe-sky-3: #7d476c; --pe-sky-4: #dc9270;
+      --pe-win-glow: #fde68a; --pe-win-op: 0.96; --pe-headlight-op: 0.88; --pe-lantern-op: 0.92;
+      --pe-stars-op: 0.54; --pe-aurora-op: 0.46; --pe-moon-op: 0.84;
+      --pe-mtn-lit: #7c7498; --pe-mtn-shade: #232d4c; --pe-mtn-far: #353f64;
+      --pe-snow: #e7eef8; --pe-snow-mid: #9db3cd; --pe-snow-shadow: #445b7c;
+    }`
+  }
+  return `:root {
+    --pe-sky-1: #1c3f6e; --pe-sky-2: #487bb0; --pe-sky-3: #95c2e6; --pe-sky-4: #e4f1fb;
+    --pe-win-glow: #fef3c7; --pe-win-op: 0.78; --pe-headlight-op: 0.30; --pe-lantern-op: 0.45;
+    --pe-stars-op: 0; --pe-aurora-op: 0; --pe-moon-op: 0.22;
+    --pe-mtn-lit: #9fb8d1; --pe-mtn-shade: #4c6988; --pe-mtn-far: #6d89a8;
+    --pe-snow: #f8fbff; --pe-snow-mid: #d4e4f4; --pe-snow-shadow: #92b0ce;
+  }`
+}
+
+const serializer = typeof XMLSerializer !== 'undefined' ? new XMLSerializer() : null
+
+/**
+ * Rasterizes an offscreen SVG element tree ONCE into an HTMLCanvasElement bitmap
+ * at the target pixel dimensions, so every animation frame is a single GPU drawImage().
+ */
+export async function rasterizeSvgToCanvas(opts: {
+  node: SVGElement
+  defsHtml: string
+  themeCss: string
+  viewBox: [number, number, number, number]
+  pixelWidth: number
+  pixelHeight: number
+}): Promise<HTMLCanvasElement> {
+  const [vx, vy, vw, vh] = opts.viewBox
+  const inner = serializer ? serializer.serializeToString(opts.node) : opts.node.outerHTML
+  const svgStr = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vx} ${vy} ${vw} ${vh}" width="${opts.pixelWidth}" height="${opts.pixelHeight}"><style>${opts.themeCss}</style>${opts.defsHtml}${inner}</svg>`
+  const blob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  try {
+    const img = new Image()
+    img.decoding = 'async'
+    await new Promise<void>((resolve, reject) => {
+      img.onload = () => resolve()
+      img.onerror = () => reject(new Error('SVG rasterize failed'))
+      img.src = url
+    })
+    const canvas = document.createElement('canvas')
+    canvas.width = opts.pixelWidth
+    canvas.height = opts.pixelHeight
+    const ctx = canvas.getContext('2d')
+    if (ctx) {
+      ctx.drawImage(img, 0, 0, opts.pixelWidth, opts.pixelHeight)
+    }
+    return canvas
+  } finally {
+    URL.revokeObjectURL(url)
+  }
+}
+
+export interface CanvasSparkle {
+  x: number
+  y: number
+  r: number
+  fill: string
+  dur: number
+  del: number
+  /** Optional scroll group tag so sparkles glide with parallax scenery. */
+  layer?: 'static' | 'forest' | 'trestle' | 'peaks' | 'farIce' | 'nearIce'
+  /** Optional wrap width in world units for scrolling layers. */
+  wrap?: number
+}
+
+/** Draws a crisp 4-point Eiffel-Tower strobe sparkle directly on 2D canvas. */
+export function drawCanvasSparkle(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  r: number,
+  fill: string,
+  tSec: number,
+  dur: number,
+  del: number,
+) {
+  const phase = (((tSec + del) % dur) + dur) % dur / dur
+  // Crisp Eiffel-Tower glint envelope: dim baseline, bright strobe peak at 0.78..0.92
+  let alpha = 0.08
+  let scale = 0.45
+  if (phase > 0.68 && phase < 0.98) {
+    const u = (phase - 0.68) / 0.3
+    const bell = Math.sin(u * Math.PI)
+    alpha = 0.08 + bell * 0.92
+    scale = 0.45 + bell * 0.8
+  }
+  const rad = r * scale
+  const ir = rad * 0.22
+  ctx.globalAlpha = alpha
+  ctx.fillStyle = fill
+  ctx.beginPath()
+  ctx.moveTo(x, y - rad)
+  ctx.lineTo(x + ir, y - ir)
+  ctx.lineTo(x + rad, y)
+  ctx.lineTo(x + ir, y + ir)
+  ctx.lineTo(x, y + rad)
+  ctx.lineTo(x - ir, y + ir)
+  ctx.lineTo(x - rad, y)
+  ctx.lineTo(x - ir, y - ir)
+  ctx.closePath()
+  ctx.fill()
+}
+
+/**
+ * Draws the animated Berkshire 1225 driving wheels (4x red-rimmed 69" drivers)
+ * and Walschaerts valve-gear rods in consist-local coordinates (rail top y = 0).
+ */
+export function drawBerkshireValveGear(
+  ctx: CanvasRenderingContext2D,
+  distPx: number,
+) {
+  const driveRad = distPx / 22
+  const driverXs = [84, 130, 176, 222]
+  const cy = -22
+
+  ctx.save()
+  ctx.translate(-98, 0)
+
+  // 4x 69" Berkshire driving wheels
+  for (const wx of driverXs) {
+    ctx.save()
+    ctx.translate(wx, cy)
+    ctx.rotate(driveRad)
+    ctx.fillStyle = '#7f1d1d'
+    ctx.strokeStyle = '#e2e8f0'
+    ctx.lineWidth = 3
+    ctx.beginPath()
+    ctx.arc(0, 0, 22, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.stroke()
+
+    ctx.fillStyle = '#111827'
+    ctx.beginPath()
+    ctx.arc(0, 0, 18, 0, Math.PI * 2)
+    ctx.fill()
+
+    // Counterweight crescent
+    ctx.fillStyle = '#991b1b'
+    ctx.beginPath()
+    ctx.arc(0, 0, 17, Math.PI * 0.78, Math.PI * 1.22)
+    ctx.closePath()
+    ctx.fill()
+
+    // Spokes
+    ctx.strokeStyle = '#cbd5e1'
+    ctx.lineWidth = 1.7
+    ctx.beginPath()
+    for (let s = 0; s < 6; s++) {
+      const a = (s * Math.PI) / 6
+      const ca = Math.cos(a) * 18
+      const sa = Math.sin(a) * 18
+      ctx.moveTo(-ca, -sa)
+      ctx.lineTo(ca, sa)
+    }
+    ctx.stroke()
+
+    // Brass hub
+    ctx.fillStyle = '#eab308'
+    ctx.beginPath()
+    ctx.arc(0, 0, 5.5, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.restore()
+  }
+
+  // Walschaerts side rod + main rod + crosshead + piston rod + valve rod
+  const rx = Math.cos(driveRad) * 9.5
+  const ry = Math.sin(driveRad) * 9.5
+  const crossX = 204 + rx * 0.92
+  const valveX = 196 + Math.cos(driveRad + Math.PI / 2) * 5.2
+
+  // Valve rod & piston rod
+  ctx.strokeStyle = '#cbd5e1'
+  ctx.lineWidth = 2.2
+  ctx.lineCap = 'round'
+  ctx.beginPath()
+  ctx.moveTo(valveX, -38)
+  ctx.lineTo(236, -38)
+  ctx.stroke()
+
+  ctx.strokeStyle = '#f8fafc'
+  ctx.lineWidth = 3.4
+  ctx.beginPath()
+  ctx.moveTo(crossX, -25)
+  ctx.lineTo(234, -25)
+  ctx.stroke()
+
+  // Crosshead block
+  ctx.fillStyle = '#cbd5e1'
+  ctx.strokeStyle = '#334155'
+  ctx.lineWidth = 1.1
+  ctx.fillRect(crossX - 6, -30, 12, 10)
+  ctx.strokeRect(crossX - 6, -30, 12, 10)
+
+  // Main rod from 3rd driver crankpin to crosshead
+  ctx.strokeStyle = '#e2e8f0'
+  ctx.lineWidth = 4.8
+  ctx.beginPath()
+  ctx.moveTo(176 + rx, cy + ry)
+  ctx.lineTo(crossX, -25)
+  ctx.stroke()
+
+  // Coupling side rod linking all 4 crankpins
+  ctx.strokeStyle = '#cbd5e1'
+  ctx.lineWidth = 5
+  ctx.beginPath()
+  ctx.moveTo(84 + rx, cy + ry)
+  ctx.lineTo(222 + rx, cy + ry)
+  ctx.stroke()
+
+  // Brass crankpins
+  ctx.fillStyle = '#eab308'
+  for (const wx of driverXs) {
+    ctx.beginPath()
+    ctx.arc(wx + rx, cy + ry, 3.2, 0, Math.PI * 2)
+    ctx.fill()
+  }
+
+  ctx.restore()
+}
+
+export interface CanvasPassenger {
+  coatColor: string
+  scarfColor: string
+  hatColor: string
+  scale: number
+  hasGift: boolean
+  isChild: boolean
+  door: number
+  offset: number
+  dy: number
+  delay: number
+}
+
+/** Draws a winter passenger walking or standing in screen coordinates. */
+export function drawCanvasPassenger(
+  ctx: CanvasRenderingContext2D,
+  p: CanvasPassenger,
+  x: number,
+  y: number,
+  facing: 1 | -1,
+  alpha: number,
+  phase: number,
+  isWalking: boolean,
+) {
+  if (alpha <= 0.01) return
+  const sc = p.scale * (p.isChild ? 0.78 : 1)
+  const swing = isWalking ? Math.sin(phase) * 5.2 : 0
+
+  ctx.save()
+  ctx.globalAlpha = alpha
+  ctx.translate(x, y)
+  ctx.scale(facing * sc, sc)
+
+  // Contact shadow
+  ctx.fillStyle = 'rgba(2,6,17,0.38)'
+  ctx.beginPath()
+  ctx.ellipse(0, 1, 10, 3, 0, 0, Math.PI * 2)
+  ctx.fill()
+
+  // Legs
+  ctx.strokeStyle = '#0f172a'
+  ctx.lineWidth = 3.8
+  ctx.lineCap = 'round'
+  ctx.beginPath()
+  ctx.moveTo(-2, -13)
+  ctx.lineTo(-2 + swing, 0)
+  ctx.moveTo(2, -13)
+  ctx.lineTo(2 - swing, 0)
+  ctx.stroke()
+
+  // Coat
+  ctx.fillStyle = p.coatColor
+  ctx.beginPath()
+  ctx.moveTo(-8, -11)
+  ctx.lineTo(-6, -32)
+  ctx.lineTo(6, -32)
+  ctx.lineTo(9, -11)
+  ctx.closePath()
+  ctx.fill()
+
+  // Scarf
+  ctx.fillStyle = p.scarfColor
+  ctx.fillRect(-6.5, -34, 13, 4.5)
+  ctx.fillRect(3, -31, 3.5, 9)
+
+  // Head
+  ctx.fillStyle = '#fde68a'
+  ctx.beginPath()
+  ctx.arc(0, -39, 5.6, 0, Math.PI * 2)
+  ctx.fill()
+
+  // Winter hat + pompom
+  ctx.fillStyle = p.hatColor
+  ctx.beginPath()
+  ctx.arc(0, -41.5, 5.8, Math.PI, 0)
+  ctx.closePath()
+  ctx.fill()
+  ctx.fillStyle = '#f8fafc'
+  ctx.beginPath()
+  ctx.arc(0, -47.5, 2.2, 0, Math.PI * 2)
+  ctx.fill()
+
+  // Optional wrapped gift box
+  if (p.hasGift) {
+    ctx.save()
+    ctx.translate(4, -22)
+    ctx.rotate((swing * 2.2 * Math.PI) / 180)
+    ctx.fillStyle = '#dc2626'
+    ctx.fillRect(2, -5, 10, 9)
+    ctx.fillStyle = '#fde047'
+    ctx.fillRect(6, -5, 2, 9)
+    ctx.fillRect(2, -1.5, 10, 2)
+    ctx.restore()
+  }
+
+  ctx.restore()
+}
