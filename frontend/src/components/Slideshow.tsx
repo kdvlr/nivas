@@ -1887,6 +1887,147 @@ function SittingElf({
 }
 
 /**
+ * Christmas Day tired-out Elf lying flat on their back along the top edge of the
+ * Polaroid frame, one hand tucked behind their head, one hand resting on their belly,
+ * chest rising and falling gently, candy-cane legs stretched out, and Zzz drifting up.
+ */
+function LyingSleepingElf({
+  seed = 0,
+  flip = false,
+}: {
+  seed?: number
+  flip?: boolean
+}) {
+  const isAlt = seed % 2 === 1
+  const tunicColor = isAlt ? '#dc2626' : '#16a34a'
+  const collarColor = isAlt ? '#16a34a' : '#dc2626'
+  const hatTrim = isAlt ? '#16a34a' : '#dc2626'
+  const hatMain = isAlt ? '#dc2626' : '#16a34a'
+
+  return (
+    <svg
+      width="124"
+      height="60"
+      viewBox="0 0 124 60"
+      className="pointer-events-none select-none overflow-visible filter drop-shadow-[0_4px_10px_rgba(0,0,0,0.34)]"
+      style={{ transform: flip ? 'scaleX(-1)' : undefined }}
+      aria-hidden="true"
+    >
+      <style>{`
+        @keyframes elfLyingBreath {
+          0%, 100% { transform: scaleY(1) translateY(0px); }
+          50% { transform: scaleY(1.07) translateY(-1.4px); }
+        }
+        @keyframes elfLyingFootTwitch {
+          0%, 82%, 100% { transform: rotate(0deg); }
+          90% { transform: rotate(6deg); }
+        }
+        @keyframes elfLyingZ {
+          0% { transform: translate(0px, 0px) scale(0.75); opacity: 0; }
+          25% { opacity: 0.95; }
+          80% { opacity: 0.65; }
+          100% { transform: translate(7px, -17px) scale(1.18); opacity: 0; }
+        }
+      `}</style>
+
+      {/* Floppy Elf Hat draped lazily to the left along the Polaroid top edge (y=48 is frame top) */}
+      <path d="M 32 32 C 18 28, 7 34, 4 44 C 10 47, 22 46, 30 43 Z" fill={hatMain} />
+      <circle cx="4.5" cy="44" r="3.8" fill="#facc15" stroke="#ca8a04" strokeWidth="1" />
+      <path d="M 2.5 44 L 6.5 44" stroke="#854d0e" strokeWidth="0.8" />
+      <path d="M 29 29 Q 25 38 29 47" stroke={hatTrim} strokeWidth="5" strokeLinecap="round" fill="none" />
+
+      {/* Back arm tucked comfortably behind head as a pillow */}
+      <path d="M 48 45 Q 34 49 26 43" stroke={tunicColor} strokeWidth="4.5" strokeLinecap="round" fill="none" />
+      <circle cx="26" cy="43" r="2.8" fill="#fde68a" />
+
+      {/* Stretched-out candy-cane striped legs resting along the right side of the frame */}
+      {/* Back leg stretched straight */}
+      <g>
+        <path d="M 75 43 L 103 44" stroke="#dc2626" strokeWidth="5.4" strokeLinecap="round" />
+        <path d="M 81 43.2 L 84 43.3 M 91 43.6 L 94 43.7" stroke="#ffffff" strokeWidth="5.2" />
+        <path d="M 103 44 Q 108 42 110 36 Q 114 34 114 39 Q 112 45 104 47 Z" fill="#15803d" />
+        <circle cx="113" cy="36" r="1.8" fill="#facc15" stroke="#ca8a04" strokeWidth="0.5" />
+      </g>
+      {/* Front leg lazily bent at knee with cozy curled boot */}
+      <g style={{ transformOrigin: '76px 42px', animation: 'elfLyingFootTwitch 5.5s ease-in-out infinite' }}>
+        <path d="M 74 41 Q 88 28 100 43" stroke="#dc2626" strokeWidth="5.4" strokeLinecap="round" fill="none" />
+        <path d="M 82 35 Q 85 33 88 35" stroke="#ffffff" strokeWidth="5.2" fill="none" />
+        <path d="M 93 38 Q 95 40 97 41" stroke="#ffffff" strokeWidth="5.2" fill="none" />
+        <path d="M 99 43 Q 105 42 108 35 Q 112 34 112 39 Q 109 46 100 47 Z" fill="#15803d" />
+        <circle cx="111" cy="35.5" r="1.8" fill="#facc15" stroke="#ca8a04" strokeWidth="0.5" />
+      </g>
+
+      {/* Horizontal Torso with gentle slow rise-and-fall sleeping breath */}
+      <g style={{ transformOrigin: '60px 47px', animation: 'elfLyingBreath 3.6s ease-in-out infinite' }}>
+        {/* Tunic body lying on back */}
+        <path d="M 46 34 Q 62 30 78 35 L 78 48 L 46 48 Z" fill={tunicColor} />
+        {/* Black belt + gold buckle vertically across resting waist */}
+        <rect x="64" y="33" width="5" height="15" fill="#18181b" />
+        <rect x="63" y="37.5" width="7" height="6" rx="1.4" fill="#facc15" stroke="#18181b" strokeWidth="0.9" />
+        {/* Scalloped collar at neck */}
+        <path d="M 46 34 L 51 38 L 47 41 L 51 45 L 46 48 Z" fill={collarColor} />
+        {/* Front arm resting lazily across belly */}
+        <path d="M 52 38 Q 61 36 69 40" stroke={tunicColor} strokeWidth="4.5" strokeLinecap="round" fill="none" />
+        <circle cx="70" cy="40" r="2.9" fill="#fde68a" />
+      </g>
+
+      {/* Peaceful Sleeping Head facing up toward the starry sky */}
+      <g>
+        {/* Pointy elf ear */}
+        <path d="M 39 30 C 37 22, 43 20, 44 29 Z" fill="#fde68a" />
+        {/* Head */}
+        <ellipse cx="38" cy="38" rx="10.5" ry="11" fill="#fde68a" />
+        {/* Rosy cheek */}
+        <circle cx="40" cy="40" r="3" fill="#f43f5e" opacity="0.45" />
+        {/* Button nose pointing up */}
+        <circle cx="39" cy="27.5" r="1.5" fill="#f59e0b" />
+        {/* Peaceful closed sleeping eye */}
+        <path d="M 35 34 Q 38 37 41 34" stroke="#1c1917" strokeWidth="1.5" strokeLinecap="round" fill="none" />
+        {/* Cozy relaxed sleeping smile */}
+        <path d="M 43 32 Q 45.5 34 44 36.5" stroke="#b91c1c" strokeWidth="1.4" strokeLinecap="round" fill="none" />
+      </g>
+
+      {/* Floating Zzz sleep bubbles drifting up from the napping elf */}
+      <g style={{ transform: flip ? 'scaleX(-1)' : undefined, transformOrigin: '42px 16px' }}>
+        <text
+          x="36"
+          y="20"
+          fill="#fef08a"
+          fontSize="10"
+          fontWeight="800"
+          fontFamily="sans-serif"
+          style={{ animation: 'elfLyingZ 2.6s ease-out infinite' }}
+        >
+          z
+        </text>
+        <text
+          x="44"
+          y="13"
+          fill="#ffffff"
+          fontSize="12"
+          fontWeight="800"
+          fontFamily="sans-serif"
+          style={{ animation: 'elfLyingZ 2.6s ease-out 0.85s infinite' }}
+        >
+          Z
+        </text>
+        <text
+          x="52"
+          y="7"
+          fill="#fde68a"
+          fontSize="9"
+          fontWeight="800"
+          fontFamily="sans-serif"
+          style={{ animation: 'elfLyingZ 2.6s ease-out 1.7s infinite' }}
+        >
+          z
+        </text>
+      </g>
+    </svg>
+  )
+}
+
+/**
  * Polaroid-edge Scout Elf: peeks in from behind the bottom, left, or right Polaroid
  * border with hands resting on the white edge and lower body hidden, glances around,
  * then acts startled at being spotted and ducks back behind the border to vanish.
@@ -6223,9 +6364,13 @@ function PhotoRig({ item, phase, kind, index, pair, pairIdx, quality, videoActiv
     >
       {elfPlacement === 'top' && (
         <div
-          className={`absolute -top-[50px] ${topElfPosClass} pointer-events-none z-20 select-none`}
+          className={`absolute ${topElfChristmasMode === 'lying' ? '-top-[45px]' : '-top-[50px]'} ${topElfPosClass} pointer-events-none z-20 select-none`}
         >
-          <SittingElf seed={seedOffset} flip={elfFlip} christmasMode={topElfChristmasMode} />
+          {topElfChristmasMode === 'lying' ? (
+            <LyingSleepingElf seed={seedOffset} flip={elfFlip} />
+          ) : (
+            <SittingElf seed={seedOffset} flip={elfFlip} christmasMode={topElfChristmasMode} />
+          )}
         </div>
       )}
       {isSwaraBirthday(seasonalNow) && (

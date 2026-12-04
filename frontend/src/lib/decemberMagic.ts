@@ -130,7 +130,7 @@ export function computeDailyChoresComplete(
 }
 
 export type FrameElfPlacement = 'none' | 'top' | 'bottom' | 'left' | 'right'
-export type ChristmasTopElfMode = 'cocoa' | 'sleeping'
+export type ChristmasTopElfMode = 'cocoa' | 'sleeping' | 'lying'
 export type BottomElfPhase = 'peek' | 'lean' | 'surprised' | 'duck' | 'gone'
 
 export const BOTTOM_ELF_SCHEDULE_MS: Array<[number, BottomElfPhase]> = [
@@ -168,16 +168,22 @@ export function pickFrameElfPlacement(
 }
 
 /**
- * Picks a Christmas Day top-of-frame elf activity: ~67% sipping hot cocoa, ~33% sleeping
- * tired from Christmas (overridable via ?elfmode=cocoa|sleeping).
+ * Picks a Christmas Day top-of-frame elf activity:
+ * - ~40% sipping hot cocoa (`'cocoa'`)
+ * - ~20% sitting & nodding off (`'sleeping'`)
+ * - ~40% lying flat on their back fast asleep (`'lying'`)
+ * Overridable via ?elfmode=cocoa|sleeping|lying.
  */
 export function pickChristmasTopElfMode(
   seed: number,
   forcedMode?: string | null,
 ): ChristmasTopElfMode {
   const override = forcedMode?.toLowerCase()
-  if (override === 'cocoa' || override === 'sleeping') return override
-  return Math.abs(Math.trunc(seed)) % 3 === 0 ? 'sleeping' : 'cocoa'
+  if (override === 'cocoa' || override === 'sleeping' || override === 'lying') return override
+  const b = Math.abs(Math.trunc(seed)) % 5
+  if (b === 0 || b === 1) return 'cocoa'
+  if (b === 2) return 'sleeping'
+  return 'lying'
 }
 
 /**
