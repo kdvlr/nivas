@@ -61,3 +61,22 @@ def test_incremental_and_folder_scan(tmp_path):
     # 6. Path traversal outside music_dir is rejected
     res_bad = svc.scan_library(folder="../../etc")
     assert res_bad["status"] == "invalid_folder"
+
+
+def test_cross_process_scan_lock_prevents_concurrent_scan(tmp_path):
+    import fcntl
+
+    music_dir = tmp_path / "music"
+    data_dir = tmp_path / "data"
+    music_dir.mkdir(parents=True)
+    data_dir.mkdir(parents=True)
+
+    svc = LocalMusicService(music_dir=str(music_dir), data_dir=str(data_dir))
+    lock_path = data_dir / ".local_music_scan.lock"
+    with open(lock_path, "w") as held_lock:
+        fcntl.flock(held_lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        try:
+            res = svc.scan_library()
+            assert res["status"] == "already_scanning"
+        finally:
+            fcntl.flock(held_lock.fileno(), fcntl.LOCK_UN)

@@ -288,6 +288,22 @@ class LocalMusicService:
             is_partial = (cand_real != music_real)
 
         self._is_scanning = True
+        lock_file = None
+        try:
+            import fcntl
+
+            os.makedirs(self.data_dir, exist_ok=True)
+            lock_path = os.path.join(self.data_dir, ".local_music_scan.lock")
+            lock_file = open(lock_path, "w")
+            try:
+                fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                lock_file.close()
+                lock_file = None
+                self._is_scanning = False
+                return {"status": "already_scanning", "total_tracks": self._total_tracks}
+        except ImportError:
+            pass
         start_time = time.time()
         logger.info(
             "Starting local music scan in %s (force=%s, partial=%s, workers=%d)...",
@@ -505,6 +521,14 @@ class LocalMusicService:
             logger.error(f"Error during local music scan: {e}", exc_info=True)
             return {"status": "error", "message": str(e)}
         finally:
+            if lock_file is not None:
+                try:
+                    import fcntl
+
+                    fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
+                except Exception:
+                    pass
+                lock_file.close()
             self._is_scanning = False
 
     def _commit_track_batch(self, tracks: List[Dict[str, Any]]):
