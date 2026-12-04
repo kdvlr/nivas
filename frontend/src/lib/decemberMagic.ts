@@ -130,6 +130,7 @@ export function computeDailyChoresComplete(
 }
 
 export type FrameElfPlacement = 'none' | 'top' | 'bottom' | 'left' | 'right'
+export type ChristmasTopElfMode = 'cocoa' | 'sleeping'
 export type BottomElfPhase = 'peek' | 'lean' | 'surprised' | 'duck' | 'gone'
 
 export const BOTTOM_ELF_SCHEDULE_MS: Array<[number, BottomElfPhase]> = [
@@ -141,20 +142,42 @@ export const BOTTOM_ELF_SCHEDULE_MS: Array<[number, BottomElfPhase]> = [
 ]
 
 /**
- * Picks whether a December photo frame hosts an elf. Appears on ~40% of frames:
- * ~20% SittingElf perched on top of the Polaroid (`'top'`) and ~20% EdgePeekingElf
- * peeking up from anywhere along the bottom border (`'bottom'`), never on the left
- * or right edges (unless explicitly overridden via ?elfpos=...).
+ * Picks whether a December photo frame hosts an elf.
+ * - Dec 1–24: ~40% of frames (~20% SittingElf on top, ~20% EdgePeekingElf on bottom).
+ * - Christmas Day (Dec 25): much more common (~90% of frames: ~60% top elves sipping
+ *   hot cocoa or napping, ~30% bottom elves casually hanging out & waving).
  */
-export function pickFrameElfPlacement(seed: number, forcedPlacement?: string | null): FrameElfPlacement {
+export function pickFrameElfPlacement(
+  seed: number,
+  forcedPlacement?: string | null,
+  isXmasDay = false,
+): FrameElfPlacement {
   const override = forcedPlacement?.toLowerCase()
   if (override === 'none' || override === 'top' || override === 'bottom' || override === 'left' || override === 'right') {
     return override
   }
   const bucket = Math.abs(Math.trunc(seed)) % 10
+  if (isXmasDay) {
+    if (bucket === 0) return 'none'
+    if (bucket <= 6) return 'top'
+    return 'bottom'
+  }
   if (bucket === 6 || bucket === 7) return 'top'
   if (bucket === 8 || bucket === 9) return 'bottom'
   return 'none'
+}
+
+/**
+ * Picks a Christmas Day top-of-frame elf activity: ~67% sipping hot cocoa, ~33% sleeping
+ * tired from Christmas (overridable via ?elfmode=cocoa|sleeping).
+ */
+export function pickChristmasTopElfMode(
+  seed: number,
+  forcedMode?: string | null,
+): ChristmasTopElfMode {
+  const override = forcedMode?.toLowerCase()
+  if (override === 'cocoa' || override === 'sleeping') return override
+  return Math.abs(Math.trunc(seed)) % 3 === 0 ? 'sleeping' : 'cocoa'
 }
 
 /**

@@ -145,9 +145,20 @@ export function isChristmasSeason(d?: Date): boolean {
 export function isElfSeason(d?: Date): boolean {
   const date = d ?? getSeasonalDate()
   const override = getHolidayOverride()?.toLowerCase()
-  if (override === 'elves' || override === 'elf' || override === 'xmaseve' || override === 'christmaseve') return true
-  // Elves run Dec 1 through Dec 24, strictly removed on Dec 25/26
-  return date.getMonth() === 11 && date.getDate() >= 1 && date.getDate() <= 24
+  if (
+    override === 'elves' ||
+    override === 'elf' ||
+    override === 'xmaseve' ||
+    override === 'christmaseve' ||
+    override === 'christmas' ||
+    override === 'santa' ||
+    override === 'xmasday' ||
+    override === 'christmasday'
+  ) {
+    return true
+  }
+  // Elves run Dec 1 through Dec 25 (off-duty celebration on Christmas Day; removed on Dec 26)
+  return date.getMonth() === 11 && date.getDate() >= 1 && date.getDate() <= 25
 }
 
 export function isChristmasDay(d?: Date): boolean {

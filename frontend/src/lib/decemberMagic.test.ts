@@ -10,6 +10,7 @@ import {
   isChristmasDayActive,
   isChristmasEveEvening,
   pickBottomElfLeftPercent,
+  pickChristmasTopElfMode,
   pickFrameElfPlacement,
 } from './decemberMagic.ts'
 
@@ -103,5 +104,23 @@ describe('December & Christmas slideshow helpers', () => {
     assert.equal(BOTTOM_ELF_SCHEDULE_MS[0][1], 'peek')
     assert.equal(BOTTOM_ELF_SCHEDULE_MS.at(-1)?.[1], 'gone')
     assert.ok((BOTTOM_ELF_SCHEDULE_MS.at(-1)?.[0] ?? 0) < 9000)
+  })
+
+  it('makes elves much more common on Christmas Day (90%) with cocoa and sleeping top variants', () => {
+    const counts: Record<string, number> = { none: 0, top: 0, bottom: 0, left: 0, right: 0 }
+    for (let s = 0; s < 100; s++) {
+      counts[pickFrameElfPlacement(s, null, true)] += 1
+    }
+    assert.equal(counts.none, 10)
+    assert.equal(counts.top, 60)
+    assert.equal(counts.bottom, 30)
+    assert.equal(counts.left, 0)
+    assert.equal(counts.right, 0)
+
+    assert.equal(pickChristmasTopElfMode(0), 'sleeping')
+    assert.equal(pickChristmasTopElfMode(1), 'cocoa')
+    assert.equal(pickChristmasTopElfMode(2), 'cocoa')
+    assert.equal(pickChristmasTopElfMode(1, 'sleeping'), 'sleeping')
+    assert.equal(pickChristmasTopElfMode(0, 'cocoa'), 'cocoa')
   })
 })

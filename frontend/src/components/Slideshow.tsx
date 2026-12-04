@@ -19,10 +19,13 @@ import {
 import {
   BOTTOM_ELF_SCHEDULE_MS,
   BottomElfPhase,
+  ChristmasTopElfMode,
   christmasPhotoYear,
   computeDailyChoresComplete,
+  isChristmasDayActive,
   isChristmasEveEvening,
   pickBottomElfLeftPercent,
+  pickChristmasTopElfMode,
   pickFrameElfPlacement,
 } from '../lib/decemberMagic'
 import type { ChoreScheduleItem } from '../lib/chores'
@@ -39,6 +42,7 @@ import { startStarCanvas, startFxCanvas, SkyPhase, SkyKind, SkyState } from './s
 import { useQuality, Quality } from './sky/useQuality'
 import { KINDS, getKindOverride, getPhaseOverride, hasSkyOverride } from './sky/overrides'
 import {
+  getHolidayOverride,
   getQueryParam,
   getSeasonalDate,
   isOctober,
@@ -1620,22 +1624,26 @@ function StringLights() {
 function SittingElf({
   seed = 0,
   flip = false,
+  christmasMode = null,
 }: {
   seed?: number
   flip?: boolean
+  christmasMode?: ChristmasTopElfMode | null
 }) {
   const isAlt = seed % 2 === 1
   const tunicColor = isAlt ? '#dc2626' : '#16a34a'
   const collarColor = isAlt ? '#16a34a' : '#dc2626'
   const hatTrim = isAlt ? '#16a34a' : '#dc2626'
   const hatMain = isAlt ? '#dc2626' : '#16a34a'
+  const isCocoa = christmasMode === 'cocoa'
+  const isSleeping = christmasMode === 'sleeping'
 
   return (
     <svg
       width="78"
       height="88"
       viewBox="0 0 78 88"
-      className="pointer-events-none select-none filter drop-shadow-[0_4px_12px_rgba(0,0,0,0.35)]"
+      className="pointer-events-none select-none overflow-visible filter drop-shadow-[0_4px_12px_rgba(0,0,0,0.35)]"
       style={{ transform: flip ? 'scaleX(-1)' : undefined }}
       aria-hidden="true"
     >
@@ -1666,29 +1674,61 @@ function SittingElf({
           0%, 100% { transform: rotate(-1.5deg); }
           50% { transform: rotate(1.5deg); }
         }
+        @keyframes elfCocoaSip {
+          0%, 45%, 100% { transform: translate(0px, 0px) rotate(0deg); }
+          62%, 78% { transform: translate(6px, -7px) rotate(-14deg); }
+        }
+        @keyframes elfCocoaSteam {
+          0% { transform: translateY(0px) scaleX(1); opacity: 0.75; }
+          50% { transform: translateY(-6px) scaleX(1.15); opacity: 0.45; }
+          100% { transform: translateY(-13px) scaleX(0.9); opacity: 0; }
+        }
+        @keyframes elfSleepBreath {
+          0%, 100% { transform: translateY(0px) rotate(-9deg); }
+          50% { transform: translateY(1.6px) rotate(-12deg); }
+        }
+        @keyframes elfSleepZ {
+          0% { transform: translate(0px, 0px) scale(0.75); opacity: 0; }
+          25% { opacity: 0.95; }
+          80% { opacity: 0.65; }
+          100% { transform: translate(8px, -16px) scale(1.15); opacity: 0; }
+        }
       `}</style>
 
-      {/* Dangling Legs swinging back and forth in front of photo card mat (y=52 is photo card top edge) */}
-      <g style={{ transformOrigin: '30px 50px', animation: 'elfLegLeft 2.2s ease-in-out infinite' }}>
+      {/* Dangling Legs (relaxed and still when sleeping, gently kicking with cocoa or normal) */}
+      <g
+        style={{
+          transformOrigin: '30px 50px',
+          animation: isSleeping ? undefined : `elfLegLeft ${isCocoa ? '3.4s' : '2.2s'} ease-in-out infinite`,
+        }}
+      >
         <path d="M 30 50 L 30 68" stroke="#dc2626" strokeWidth="5.5" strokeLinecap="round" />
         <path d="M 30 53 L 30 55" stroke="#ffffff" strokeWidth="5.5" />
         <path d="M 30 61 L 30 63" stroke="#ffffff" strokeWidth="5.5" />
-        {/* Curled green elf boot with bell */}
         <path d="M 27 68 Q 23 71 18 70 Q 14 67 17 64 Q 22 65 28 66 Z" fill="#15803d" />
         <circle cx="15" cy="65" r="1.8" fill="#facc15" stroke="#ca8a04" strokeWidth="0.5" />
       </g>
 
-      <g style={{ transformOrigin: '48px 50px', animation: 'elfLegRight 2.2s ease-in-out infinite' }}>
+      <g
+        style={{
+          transformOrigin: '48px 50px',
+          animation: isSleeping ? undefined : `elfLegRight ${isCocoa ? '3.4s' : '2.2s'} ease-in-out infinite`,
+        }}
+      >
         <path d="M 48 50 L 48 68" stroke="#dc2626" strokeWidth="5.5" strokeLinecap="round" />
         <path d="M 48 53 L 48 55" stroke="#ffffff" strokeWidth="5.5" />
         <path d="M 48 61 L 48 63" stroke="#ffffff" strokeWidth="5.5" />
-        {/* Curled green elf boot with bell */}
         <path d="M 45 68 Q 41 71 36 70 Q 32 67 35 64 Q 40 65 46 66 Z" fill="#15803d" />
         <circle cx="33" cy="65" r="1.8" fill="#facc15" stroke="#ca8a04" strokeWidth="0.5" />
       </g>
 
       {/* Torso & Head resting on top of the photo card */}
-      <g style={{ transformOrigin: '39px 52px', animation: 'elfTorsoSway 3.2s ease-in-out infinite' }}>
+      <g
+        style={{
+          transformOrigin: '39px 52px',
+          animation: isSleeping ? 'elfSleepBreath 3.8s ease-in-out infinite' : 'elfTorsoSway 3.2s ease-in-out infinite',
+        }}
+      >
         {/* Tunic & buttocks resting on frame */}
         <path d="M 23 38 Q 20 52 24 53 L 54 53 Q 58 52 55 38 Z" fill={tunicColor} />
         {/* Black belt with gold buckle */}
@@ -1700,15 +1740,63 @@ function SittingElf({
         <circle cx="29" cy="43" r="1.2" fill="#facc15" />
         <circle cx="49" cy="43" r="1.2" fill="#facc15" />
 
-        {/* Left hand resting on photo card top border */}
-        <path d="M 25 40 Q 18 46 22 52" stroke={tunicColor} strokeWidth="4.5" strokeLinecap="round" fill="none" />
-        <circle cx="22" cy="52" r="3" fill="#fde68a" />
-
-        {/* Right arm & waving hand */}
-        <g style={{ transformOrigin: '53px 40px', animation: 'elfHandWave 4.5s ease-in-out infinite' }}>
-          <path d="M 53 40 Q 61 46 56 52" stroke={tunicColor} strokeWidth="4.5" strokeLinecap="round" fill="none" />
-          <circle cx="56" cy="52" r="3" fill="#fde68a" />
-        </g>
+        {/* Arms: Hot Cocoa mug on Christmas Day, folded cozy nap arms when sleeping, or classic wave */}
+        {isCocoa ? (
+          <g>
+            {/* Right arm resting warmly on lap */}
+            <path d="M 53 40 Q 59 46 53 51" stroke={tunicColor} strokeWidth="4.5" strokeLinecap="round" fill="none" />
+            <circle cx="53" cy="51" r="3" fill="#fde68a" />
+            {/* Left arm lifting a steaming holiday mug of hot cocoa + marshmallows! */}
+            <g style={{ transformOrigin: '25px 40px', animation: 'elfCocoaSip 4.2s ease-in-out infinite' }}>
+              <path d="M 25 40 Q 17 44 23 48" stroke={tunicColor} strokeWidth="4.5" strokeLinecap="round" fill="none" />
+              {/* Mug handle */}
+              <path d="M 15 44 C 11.5 44, 11.5 50, 15 50" stroke="#f8fafc" strokeWidth="2" fill="none" />
+              {/* Festive red holiday mug with white snowflake stripe */}
+              <rect x="15" y="42" width="13" height="11" rx="2.2" fill="#b91c1c" stroke="#7f1d1d" strokeWidth="0.9" />
+              <line x1="15.5" y1="47.5" x2="27.5" y2="47.5" stroke="#fef08a" strokeWidth="1.4" strokeDasharray="2 2" />
+              {/* Rich hot cocoa surface + 3 fluffy mini marshmallows */}
+              <ellipse cx="21.5" cy="42.4" rx="5.6" ry="1.8" fill="#5c2d16" />
+              <circle cx="19" cy="41.8" r="1.6" fill="#ffffff" />
+              <circle cx="22" cy="41.2" r="1.7" fill="#fffbeb" />
+              <circle cx="24.5" cy="42" r="1.4" fill="#ffffff" />
+              {/* Rising warm cocoa steam wisps */}
+              <path
+                d="M 19 39 Q 17.5 36 19.5 33"
+                stroke="#f8fafc"
+                strokeWidth="1.2"
+                strokeLinecap="round"
+                fill="none"
+                style={{ animation: 'elfCocoaSteam 2.2s ease-out infinite' }}
+              />
+              <path
+                d="M 23.5 39 Q 25 35.5 23 32.5"
+                stroke="#fef3c7"
+                strokeWidth="1.2"
+                strokeLinecap="round"
+                fill="none"
+                style={{ animation: 'elfCocoaSteam 2.2s ease-out 1.1s infinite' }}
+              />
+              <circle cx="25" cy="48" r="2.8" fill="#fde68a" />
+            </g>
+          </g>
+        ) : isSleeping ? (
+          <g>
+            {/* Cozy folded resting arms while napping tired from Christmas */}
+            <path d="M 25 40 Q 22 48 31 50" stroke={tunicColor} strokeWidth="4.5" strokeLinecap="round" fill="none" />
+            <path d="M 53 40 Q 56 48 47 50" stroke={tunicColor} strokeWidth="4.5" strokeLinecap="round" fill="none" />
+            <circle cx="32" cy="50" r="2.9" fill="#fde68a" />
+            <circle cx="46" cy="50" r="2.9" fill="#fde68a" />
+          </g>
+        ) : (
+          <g>
+            <path d="M 25 40 Q 18 46 22 52" stroke={tunicColor} strokeWidth="4.5" strokeLinecap="round" fill="none" />
+            <circle cx="22" cy="52" r="3" fill="#fde68a" />
+            <g style={{ transformOrigin: '53px 40px', animation: 'elfHandWave 4.5s ease-in-out infinite' }}>
+              <path d="M 53 40 Q 61 46 56 52" stroke={tunicColor} strokeWidth="4.5" strokeLinecap="round" fill="none" />
+              <circle cx="56" cy="52" r="3" fill="#fde68a" />
+            </g>
+          </g>
+        )}
 
         {/* Pointy Elf Ears */}
         <path d="M 27 28 C 17 26, 14 20, 26 23 Z" fill="#fde68a" />
@@ -1717,26 +1805,83 @@ function SittingElf({
         {/* Head & Face */}
         <ellipse cx="39" cy="29" rx="12" ry="12.5" fill="#fde68a" />
         {/* Rosy cheeks */}
-        <circle cx="31" cy="32" r="3" fill="#f43f5e" opacity="0.45" />
-        <circle cx="47" cy="32" r="3" fill="#f43f5e" opacity="0.45" />
-        {/* Happy smiling eyes */}
-        <path d="M 31 27 Q 34 24 37 27" stroke="#1c1917" strokeWidth="1.5" strokeLinecap="round" fill="none" />
-        <path d="M 41 27 Q 44 24 47 27" stroke="#1c1917" strokeWidth="1.5" strokeLinecap="round" fill="none" />
+        <circle cx="31" cy="32" r="3" fill="#f43f5e" opacity={isCocoa ? 0.58 : 0.45} />
+        <circle cx="47" cy="32" r="3" fill="#f43f5e" opacity={isCocoa ? 0.58 : 0.45} />
+
+        {isSleeping ? (
+          <g>
+            {/* Peaceful closed sleeping eyes */}
+            <path d="M 31 28 Q 34 31 37 28" stroke="#1c1917" strokeWidth="1.5" strokeLinecap="round" fill="none" />
+            <path d="M 41 28 Q 44 31 47 28" stroke="#1c1917" strokeWidth="1.5" strokeLinecap="round" fill="none" />
+            {/* Tiny peaceful sleeping mouth */}
+            <circle cx="39" cy="34.2" r="1.5" fill="#b91c1c" opacity="0.75" />
+          </g>
+        ) : (
+          <g>
+            {/* Happy smiling eyes */}
+            <path d="M 31 27 Q 34 24 37 27" stroke="#1c1917" strokeWidth="1.5" strokeLinecap="round" fill="none" />
+            <path d="M 41 27 Q 44 24 47 27" stroke="#1c1917" strokeWidth="1.5" strokeLinecap="round" fill="none" />
+            {/* Merry smile */}
+            <path d="M 35 33 Q 39 37 43 33" stroke="#b91c1c" strokeWidth="1.5" strokeLinecap="round" fill="none" />
+          </g>
+        )}
         {/* Button nose */}
         <circle cx="39" cy="30" r="1.3" fill="#f59e0b" />
-        {/* Merry smile */}
-        <path d="M 35 33 Q 39 37 43 33" stroke="#b91c1c" strokeWidth="1.5" strokeLinecap="round" fill="none" />
 
         {/* Floppy Hat */}
         <path d="M 23 23 Q 39 19 55 23" stroke={hatTrim} strokeWidth="5.5" strokeLinecap="round" />
         <path d="M 25 21 C 29 8, 45 4, 61 8 C 66 10, 67 15, 63 19 Z" fill={hatMain} />
 
-        {/* Hat Tip & Gold Jingle Bell (jiggling animation) */}
-        <g style={{ transformOrigin: '63px 19px', animation: 'elfBellJiggle 3.2s ease-in-out infinite' }}>
+        {/* Hat Tip & Gold Jingle Bell */}
+        <g
+          style={{
+            transformOrigin: '63px 19px',
+            animation: isSleeping ? undefined : 'elfBellJiggle 3.2s ease-in-out infinite',
+          }}
+        >
           <circle cx="64" cy="19" r="4" fill="#facc15" stroke="#ca8a04" strokeWidth="1" />
           <path d="M 62 19 L 66 19" stroke="#854d0e" strokeWidth="0.8" />
         </g>
       </g>
+
+      {/* Floating Zzz sleep bubbles drifting up when napping tired from Christmas */}
+      {isSleeping && (
+        <g style={{ transform: flip ? 'scaleX(-1)' : undefined, transformOrigin: '54px 12px' }}>
+          <text
+            x="52"
+            y="14"
+            fill="#fef08a"
+            fontSize="10"
+            fontWeight="800"
+            fontFamily="sans-serif"
+            style={{ animation: 'elfSleepZ 2.6s ease-out infinite' }}
+          >
+            z
+          </text>
+          <text
+            x="59"
+            y="8"
+            fill="#ffffff"
+            fontSize="12"
+            fontWeight="800"
+            fontFamily="sans-serif"
+            style={{ animation: 'elfSleepZ 2.6s ease-out 0.85s infinite' }}
+          >
+            Z
+          </text>
+          <text
+            x="66"
+            y="3"
+            fill="#fde68a"
+            fontSize="9"
+            fontWeight="800"
+            fontFamily="sans-serif"
+            style={{ animation: 'elfSleepZ 2.6s ease-out 1.7s infinite' }}
+          >
+            z
+          </text>
+        </g>
+      )}
     </svg>
   )
 }
@@ -1753,6 +1898,7 @@ function EdgePeekingElf({
   posClass = 'right-6',
   leftPercent,
   startleParam,
+  isChristmasDay = false,
 }: {
   seed?: number
   flip?: boolean
@@ -1760,6 +1906,7 @@ function EdgePeekingElf({
   posClass?: string
   leftPercent?: number
   startleParam?: string | null
+  isChristmasDay?: boolean
 }) {
   const [phase, setPhase] = useState<BottomElfPhase>('peek')
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([])
@@ -1776,6 +1923,12 @@ function EdgePeekingElf({
       setPhase(forced)
       return clearAll
     }
+    if (isChristmasDay) {
+      // On Christmas Day, the hiding elf is off-duty: pops up casually and hangs out waving!
+      setPhase('peek')
+      timersRef.current.push(setTimeout(() => setPhase('lean'), 650))
+      return clearAll
+    }
     for (const [ms, nextPhase] of BOTTOM_ELF_SCHEDULE_MS) {
       if (ms === 0) {
         setPhase(nextPhase)
@@ -1784,7 +1937,7 @@ function EdgePeekingElf({
       }
     }
     return clearAll
-  }, [seed, startleParam])
+  }, [seed, startleParam, isChristmasDay])
 
   if (phase === 'gone') return null
 
@@ -1803,6 +1956,7 @@ function EdgePeekingElf({
 
   const handleStartle = (e: React.MouseEvent) => {
     e.stopPropagation()
+    if (isChristmasDay) return
     if (phase === 'surprised' || phase === 'duck') return
     timersRef.current.forEach(clearTimeout)
     timersRef.current = []
@@ -1890,6 +2044,12 @@ function EdgePeekingElf({
                 40% { transform: scale(1.18); opacity: 1; }
                 100% { transform: scale(1); opacity: 1; }
               }
+              @keyframes bottomElfFriendlyWave {
+                0%, 100% { transform: rotate(-14deg); }
+                25% { transform: rotate(18deg); }
+                50% { transform: rotate(-12deg); }
+                75% { transform: rotate(16deg); }
+              }
             `}</style>
 
             {/* Comic surprise shock lines above hat when spotted */}
@@ -1917,9 +2077,18 @@ function EdgePeekingElf({
               <circle cx="35" cy="70" r="1.4" fill="#facc15" />
               <circle cx="57" cy="70" r="1.4" fill="#facc15" />
 
-              {/* Forearms tucked toward the resting hands on the border */}
+              {/* Forearms: on Christmas Day, right arm raises up to give a friendly wave! */}
               <path d="M 27 67 Q 22 76 26 86" stroke={tunicColor} strokeWidth="6" strokeLinecap="round" fill="none" />
-              <path d="M 65 67 Q 70 76 66 86" stroke={tunicColor} strokeWidth="6" strokeLinecap="round" fill="none" />
+              {isChristmasDay ? (
+                <g style={{ transformOrigin: '66px 68px', animation: 'bottomElfFriendlyWave 1.5s ease-in-out infinite' }}>
+                  <path d="M 66 68 Q 79 58 80 44" stroke={tunicColor} strokeWidth="6" strokeLinecap="round" fill="none" />
+                  <path d="M 75 46 L 83 45 L 82 50 L 74 50 Z" fill={collarColor} />
+                  <ellipse cx="80" cy="41" rx="5.2" ry="4.8" fill="#fde68a" stroke="#d97706" strokeWidth="0.6" />
+                  <ellipse cx="75.2" cy="42.5" rx="2.1" ry="1.8" fill="#fde68a" stroke="#d97706" strokeWidth="0.5" />
+                </g>
+              ) : (
+                <path d="M 65 67 Q 70 76 66 86" stroke={tunicColor} strokeWidth="6" strokeLinecap="round" fill="none" />
+              )}
 
               {/* Pointy Elf Ears */}
               <path d="M 32 48 C 20 45, 16 37, 30 41 Z" fill="#fde68a" />
@@ -1941,6 +2110,13 @@ function EdgePeekingElf({
                   <circle cx="39.5" cy="45.8" r="1.4" fill="#1c1917" />
                   <circle cx="52.5" cy="45.8" r="1.4" fill="#1c1917" />
                   <ellipse cx="46" cy="56.5" rx="3" ry="3.8" fill="#991b1b" stroke="#7f1d1d" strokeWidth="0.9" />
+                </g>
+              ) : isChristmasDay ? (
+                <g>
+                  {/* Warm happy smiling eyes & cheerful Christmas Day grin */}
+                  <path d="M 35.5 46.5 Q 39.5 42.5 43.5 46.5" stroke="#1c1917" strokeWidth="1.8" strokeLinecap="round" fill="none" />
+                  <path d="M 48.5 46.5 Q 52.5 42.5 56.5 46.5" stroke="#1c1917" strokeWidth="1.8" strokeLinecap="round" fill="none" />
+                  <path d="M 40.5 55 Q 46 60.5 51.5 55" stroke="#b91c1c" strokeWidth="1.8" strokeLinecap="round" fill="none" />
                 </g>
               ) : (
                 <g>
@@ -1993,18 +2169,22 @@ function EdgePeekingElf({
           aria-hidden="true"
         >
           <path d="M 21 0 L 31 0 L 30 5 L 22 5 Z" fill={collarColor} />
-          <path d="M 61 0 L 71 0 L 70 5 L 62 5 Z" fill={collarColor} />
           <ellipse cx="26" cy="9" rx="6.2" ry="5" fill="#fde68a" stroke="#d97706" strokeWidth="0.6" />
           <ellipse cx="32.2" cy="8.5" rx="2.4" ry="2" fill="#fde68a" stroke="#d97706" strokeWidth="0.5" />
-          <ellipse cx="66" cy="9" rx="6.2" ry="5" fill="#fde68a" stroke="#d97706" strokeWidth="0.6" />
-          <ellipse cx="59.8" cy="8.5" rx="2.4" ry="2" fill="#fde68a" stroke="#d97706" strokeWidth="0.5" />
+          {!isChristmasDay && (
+            <>
+              <path d="M 61 0 L 71 0 L 70 5 L 62 5 Z" fill={collarColor} />
+              <ellipse cx="66" cy="9" rx="6.2" ry="5" fill="#fde68a" stroke="#d97706" strokeWidth="0.6" />
+              <ellipse cx="59.8" cy="8.5" rx="2.4" ry="2" fill="#fde68a" stroke="#d97706" strokeWidth="0.5" />
+            </>
+          )}
         </svg>
       </motion.div>
     </>
   )
 }
 
-type ElfPhase = 'enter' | 'think' | 'write' | 'glance' | 'nod' | 'exit'
+type ElfPhase = 'enter' | 'think' | 'write' | 'glance' | 'reveal' | 'celebrate' | 'nod' | 'exit'
 type ElfMood = 'happy' | 'sad' | 'angry'
 
 const ELF_MOODS: ElfMood[] = ['happy', 'sad', 'angry']
@@ -2017,9 +2197,9 @@ interface ElfSpot {
 }
 
 const ELF_SPOTS: ElfSpot[] = [
-  { id: 'bottom-left', style: { bottom: 2, left: '16%' }, enterFrom: { y: 140 }, hasLedge: false },
-  { id: 'bottom-center', style: { bottom: 2, left: '48%' }, enterFrom: { y: 140 }, hasLedge: false },
-  { id: 'bottom-right', style: { bottom: 2, left: '74%' }, enterFrom: { y: 140 }, hasLedge: false },
+  { id: 'bottom-left', style: { bottom: 58, left: '16%' }, enterFrom: { y: 140 }, hasLedge: false },
+  { id: 'bottom-center', style: { bottom: 6, left: '48%' }, enterFrom: { y: 140 }, hasLedge: false },
+  { id: 'bottom-right', style: { bottom: 58, left: '74%' }, enterFrom: { y: 140 }, hasLedge: false },
   { id: 'mid-left', style: { top: '44%', left: 10 }, enterFrom: { x: -120 }, hasLedge: true },
   { id: 'lower-left', style: { top: '68%', left: 14 }, enterFrom: { x: -120 }, hasLedge: true },
   { id: 'upper-left', style: { top: '18%', left: 16 }, enterFrom: { x: -120 }, hasLedge: true },
@@ -2065,12 +2245,31 @@ const SCOUT_ELF_CSS = `
   0%, 100% { transform: translateY(0px); }
   50% { transform: translateY(-1.2px); }
 }
+@keyframes scoutElfCheerWave {
+  0%, 100% { transform: rotate(-16deg); }
+  50% { transform: rotate(18deg); }
+}
+@keyframes scoutElfStarPop {
+  0% { transform: translateY(6px) scale(0.5); opacity: 0; }
+  30% { opacity: 1; }
+  100% { transform: translateY(-18px) scale(1.15); opacity: 0; }
+}
 `
 
-function ScoutElfSvg({ phase, mood, hasLedge }: { phase: ElfPhase; mood: ElfMood; hasLedge: boolean }) {
+function ScoutElfSvg({
+  phase,
+  mood,
+  hasLedge,
+}: {
+  phase: ElfPhase
+  mood: ElfMood
+  hasLedge: boolean
+}) {
   const isThinking = phase === 'think'
   const isWriting = phase === 'write'
   const isGlancing = phase === 'glance'
+  const isRevealing = phase === 'reveal' || phase === 'celebrate'
+  const isCelebrating = phase === 'celebrate'
   const isShieldingBook = isWriting || isGlancing
   const lookingDown = isWriting
 
@@ -2342,7 +2541,7 @@ function ScoutElfSvg({ phase, mood, hasLedge }: { phase: ElfPhase; mood: ElfMood
         </g>
 
         {/* STATE A: THINKING / STARING — Left hand holds closed secret notebook at waist, right hand holds pen thoughtfully to chin! */}
-        {!isShieldingBook && (
+        {!isShieldingBook && !isRevealing && (
           <g>
             {/* Left arm + closed secret notebook tucked at side */}
             <path d="M 38 76 Q 28 88 36 96" stroke="#15803d" strokeWidth="8.5" strokeLinecap="round" fill="none" />
@@ -2434,12 +2633,70 @@ function ScoutElfSvg({ phase, mood, hasLedge }: { phase: ElfPhase; mood: ElfMood
             <ellipse cx="78" cy="85" rx="4.8" ry="4.2" fill="url(#seSkin)" stroke="#d4956a" strokeWidth="1" />
           </g>
         )}
+
+        {/* STATE C (CHRISTMAS DAY PAYOFF): Unlocks & flips open his secret notebook facing the viewer — revealing the golden "NICE!" list + celebratory wave & stars! */}
+        {isRevealing && (
+          <g>
+            {/* Left arm proudly holding the OPEN Nice List notebook facing the room */}
+            <path d="M 38 76 Q 22 80 28 88" stroke="#15803d" strokeWidth="8.5" strokeLinecap="round" fill="none" />
+            <g transform="translate(18, 63) rotate(-6)">
+              {/* Open Red Leather Book Spine + Two Cream Pages facing the viewer! */}
+              <rect x="-2" y="0" width="58" height="36" rx="3.5" fill="url(#seBookCover)" stroke="#450a0a" strokeWidth="1.2" />
+              {/* Left cream page */}
+              <rect x="2" y="3" width="24" height="30" rx="1.5" fill="#fefce8" stroke="#d6d3d1" strokeWidth="0.7" />
+              {/* Right cream page */}
+              <rect x="28" y="3" width="24" height="30" rx="1.5" fill="#fffbeb" stroke="#d6d3d1" strokeWidth="0.7" />
+              {/* Center spine fold */}
+              <line x1="27" y1="2" x2="27" y2="34" stroke="#991b1b" strokeWidth="1.4" />
+              {/* Left page: Big Emerald Checkmark + gold star */}
+              <path d="M 7 18 L 12 23.5 L 21 12.5" stroke="#16a34a" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+              <circle cx="14" cy="8" r="2.2" fill="#facc15" />
+              {/* Right page: "NICE!" stamp + tidy list lines */}
+              <text
+                x="40"
+                y="16"
+                textAnchor="middle"
+                fill="#b91c1c"
+                fontSize="8.5"
+                fontWeight="900"
+                fontFamily="Georgia, serif"
+              >
+                NICE!
+              </text>
+              <line x1="31.5" y1="21.5" x2="48.5" y2="21.5" stroke="#ca8a04" strokeWidth="1.4" strokeLinecap="round" />
+              <line x1="31.5" y1="26" x2="45.5" y2="26" stroke="#ca8a04" strokeWidth="1.4" strokeLinecap="round" />
+              <circle cx="47.5" cy="26" r="1.4" fill="#16a34a" />
+            </g>
+            {/* Left hand supporting the open book */}
+            <ellipse cx="26" cy="92" rx="5" ry="4.2" fill="url(#seSkin)" stroke="#d4956a" strokeWidth="1" />
+
+            {/* Right arm raised in a cheerful celebratory wave! */}
+            <g
+              style={{
+                transformOrigin: '78px 74px',
+                animation: isCelebrating ? 'scoutElfCheerWave 0.75s ease-in-out infinite' : 'scoutElfCheerWave 1.4s ease-in-out infinite',
+              }}
+            >
+              <path d="M 78 74 Q 95 66 96 48" stroke="#15803d" strokeWidth="8.5" strokeLinecap="round" fill="none" />
+              <ellipse cx="96" cy="44" rx="5.5" ry="4.8" fill="url(#seSkin)" stroke="#d4956a" strokeWidth="1" />
+            </g>
+
+            {/* Floating celebratory gold stars & confetti popping above the revealed Nice List */}
+            {isCelebrating && (
+              <g>
+                <text x="16" y="54" fill="#facc15" fontSize="13" style={{ animation: 'scoutElfStarPop 1.4s ease-out infinite' }}>★</text>
+                <text x="48" y="48" fill="#fef08a" fontSize="11" style={{ animation: 'scoutElfStarPop 1.4s ease-out 0.45s infinite' }}>✦</text>
+                <text x="86" y="34" fill="#34d399" fontSize="12" style={{ animation: 'scoutElfStarPop 1.4s ease-out 0.85s infinite' }}>★</text>
+              </g>
+            )}
+          </g>
+        )}
       </g>
     </svg>
   )
 }
 
-function RunningElf() {
+function RunningElf({ isChristmasDay = false }: { isChristmasDay?: boolean }) {
   const [phase, setPhase] = useState<ElfPhase | null>(null)
   const [mood, setMood] = useState<ElfMood>('happy')
   const [spot, setSpot] = useState<ElfSpot>(ELF_SPOTS[1])
@@ -2465,10 +2722,11 @@ function RunningElf() {
         lastSpotIdRef.current = picked.id
         setSpot(picked)
 
-        // Pick a random expression (happy, sad, or angry), avoiding back-to-back repeats
+        // On Christmas Day, the notebook elf is always beaming happy!
         const forcedMood = getQueryParam('elfmood') as ElfMood | null
-        const pickedMood =
-          forcedMood && ELF_MOODS.includes(forcedMood)
+        const pickedMood = isChristmasDay
+          ? 'happy'
+          : forcedMood && ELF_MOODS.includes(forcedMood)
             ? forcedMood
             : (() => {
                 const moodCandidates = ELF_MOODS.filter((m) => m !== lastMoodRef.current)
@@ -2478,21 +2736,32 @@ function RunningElf() {
         setMood(pickedMood)
         setPhase('enter')
 
-        const steps: Array<[number, ElfPhase | null]> = [
-          [850, 'think'],    // Stare straight ahead, pen to chin, tapping foot thoughtfully
-          [4400, 'write'],   // Raise secret notebook cover & write out of sight
-          [7200, 'glance'],  // Peek suspiciously over the cover at the room
-          [8600, 'write'],   // Duck back behind cover to finish secret note
-          [10600, 'nod'],    // Close & tuck notebook away with a knowing smirk
-          [11900, 'exit'],   // Slide/duck away
-          [13000, null],     // Unmount until next visit
-        ]
+        const steps: Array<[number, ElfPhase | null]> = isChristmasDay
+          ? [
+              [800, 'reveal'],     // Proudly unlocks & opens the secret notebook to show "✓ NICE!"
+              [3400, 'celebrate'], // Cheerful wave + floating gold stars celebrating Christmas!
+              [9600, 'nod'],       // Warm beaming nod
+              [11200, 'exit'],     // Slide away happily
+              [12300, null],       // Unmount until next visit
+            ]
+          : [
+              [850, 'think'],    // Stare straight ahead, pen to chin, tapping foot thoughtfully
+              [4400, 'write'],   // Raise secret notebook cover & write out of sight
+              [7200, 'glance'],  // Peek suspiciously over the cover at the room
+              [8600, 'write'],   // Duck back behind cover to finish secret note
+              [10600, 'nod'],    // Close & tuck notebook away with a knowing smirk
+              [11900, 'exit'],   // Slide/duck away
+              [13000, null],     // Unmount until next visit
+            ]
+
+        const nextDelayMin = isChristmasDay ? 18_000 : 42_000
+        const nextDelaySpan = isChristmasDay ? 14_000 : 48_000
 
         steps.forEach(([ms, nextPhase]) => {
           const t = setTimeout(() => {
             setPhase(nextPhase)
             if (nextPhase === null) {
-              scheduleVisit(42_000 + Math.random() * 48_000)
+              scheduleVisit(nextDelayMin + Math.random() * nextDelaySpan)
             }
           }, ms)
           timersRef.current.push(t)
@@ -2502,10 +2771,10 @@ function RunningElf() {
     }
 
     const immediate = getQueryParam('elf') === '1'
-    scheduleVisit(immediate ? 1_500 : 16_000)
+    scheduleVisit(immediate ? 1_500 : isChristmasDay ? 6_000 : 16_000)
 
     return clearAll
-  }, [])
+  }, [isChristmasDay])
 
   const [sparklePoof, setSparklePoof] = useState(false)
   const isEveFarewell = isChristmasEveEvening(getSeasonalDate(), null, getQueryParam('holiday') || getQueryParam('season'))
@@ -2529,7 +2798,7 @@ function RunningElf() {
 
   return (
     <div
-      className="fixed z-30 select-none pointer-events-auto cursor-pointer"
+      className="fixed z-40 select-none pointer-events-auto cursor-pointer"
       style={spot.style}
       onClick={handleTapElf}
       title="Tap the Scout Elf!"
@@ -5891,9 +6160,13 @@ function PhotoRig({ item, phase, kind, index, pair, pairIdx, quality, videoActiv
     </div>
   )
 
+  const forcedDecDayRaw = getQueryParam('decday')
+  const forcedDecDay = forcedDecDayRaw !== null && forcedDecDayRaw !== '' ? Number(forcedDecDayRaw) : null
+  const isXmasDay = isChristmasDayActive(seasonalNow, forcedDecDay, getHolidayOverride())
   const hasFrameElf = isElfSeason(seasonalNow) && !isNewYearSeason(seasonalNow)
   const seedOffset = seed + pairIdx * 3 + index
-  const elfPlacement = hasFrameElf ? pickFrameElfPlacement(seedOffset, getQueryParam('elfpos')) : 'none'
+  const elfPlacement = hasFrameElf ? pickFrameElfPlacement(seedOffset, getQueryParam('elfpos'), isXmasDay) : 'none'
+  const topElfChristmasMode = isXmasDay ? pickChristmasTopElfMode(seedOffset, getQueryParam('elfmode')) : null
   const elfSlot = Math.abs(Math.trunc(seedOffset / 3)) % 3
   const topElfPosClass = elfSlot === 0 ? 'left-6' : elfSlot === 1 ? 'left-1/2 -translate-x-1/2' : 'right-6'
   const elfFlip = elfSlot === 0
@@ -5952,7 +6225,7 @@ function PhotoRig({ item, phase, kind, index, pair, pairIdx, quality, videoActiv
         <div
           className={`absolute -top-[50px] ${topElfPosClass} pointer-events-none z-20 select-none`}
         >
-          <SittingElf seed={seedOffset} flip={elfFlip} />
+          <SittingElf seed={seedOffset} flip={elfFlip} christmasMode={topElfChristmasMode} />
         </div>
       )}
       {isSwaraBirthday(seasonalNow) && (
@@ -5974,6 +6247,7 @@ function PhotoRig({ item, phase, kind, index, pair, pairIdx, quality, videoActiv
             posClass={elfPlacement === 'bottom' ? bottomElfPosClass : sideElfPosClass}
             leftPercent={elfPlacement === 'bottom' ? bottomElfLeftPercent : undefined}
             startleParam={getQueryParam('elfphase')}
+            isChristmasDay={isXmasDay}
           />
         )}
       </div>
@@ -6959,8 +7233,19 @@ export default function Slideshow({
 
       {/* Swara's Grand Birthday Fanfare & Confetti Blast is handled globally in App.tsx */}
 
-      {/* Holiday Delights (Running Elf across bottom bezel, Dec 1-24) */}
-      {isElfSeason(seasonalDate) && !isNewYearSeason(seasonalDate) && <MemoRunningElf />}
+      {/* Holiday Delights (Scout Elf visits, Dec 1-25 — reveals Nice List on Christmas Day!) */}
+      {isElfSeason(seasonalDate) && !isNewYearSeason(seasonalDate) && (
+        <MemoRunningElf
+          isChristmasDay={isChristmasDayActive(
+            seasonalDate,
+            (() => {
+              const raw = getQueryParam('decday')
+              return raw !== null && raw !== '' ? Number(raw) : null
+            })(),
+            getHolidayOverride(),
+          )}
+        />
+      )}
 
       {/* Indian Festive & Diwali Delights: Regal Strutting & Displaying Peacock */}
       {!skyState.paused && (isDiwaliSeason(seasonalDate) || getQueryParam('peacock') !== null) && (
