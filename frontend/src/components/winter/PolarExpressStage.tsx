@@ -195,27 +195,30 @@ function PolarExpressStageInner({
   const activeScene = POLAR_SCENES[sceneIdx] ?? POLAR_SCENES[0]
 
   return (
-    <div
-      ref={stageRef}
-      className={`polar-express-stage ${phaseToThemeClass(phase)} ${paused ? 'is-paused' : ''}`}
-      data-polar-scene={`${activeScene.code} · ${activeScene.name}`}
-      data-polar-shimmer={shimmering ? '1' : '0'}
-      style={{ zIndex: 1 }}
-      aria-hidden={!isXmasDay}
-    >
-      <div ref={hostRef} className="polar-stage-canvas" />
-
-      {/* Subtle Snow-Squall Camera Cut Veil */}
+    <>
       <div
-        className="absolute inset-0 pointer-events-none transition-opacity duration-300"
-        style={{
-          background: 'radial-gradient(circle at 50% 65%, rgba(226, 238, 252, 0.28), rgba(6, 12, 24, 0.55))',
-          opacity: veilFlash ? 1 : 0,
-        }}
-      />
+        ref={stageRef}
+        className={`polar-express-stage ${phaseToThemeClass(phase)} ${paused ? 'is-paused' : ''}`}
+        data-polar-scene={`${activeScene.code} · ${activeScene.name}`}
+        data-polar-shimmer={shimmering ? '1' : '0'}
+        style={{ zIndex: 1 }}
+        aria-hidden={!isXmasDay}
+      >
+        <div ref={hostRef} className="polar-stage-canvas" />
+
+        {/* Subtle Snow-Squall Camera Cut Veil */}
+        <div
+          className="absolute inset-0 pointer-events-none transition-opacity duration-300"
+          style={{
+            background: 'radial-gradient(circle at 50% 65%, rgba(226, 238, 252, 0.28), rgba(6, 12, 24, 0.55))',
+            opacity: veilFlash ? 1 : 0,
+          }}
+        />
+      </div>
 
       {/* Bottom-Left Railway Timetable & December Advent / Santa Pill (dots are clickable to jump scenes!) */}
       <div
+        onPointerDown={(e) => e.stopPropagation()}
         onClick={(e) => e.stopPropagation()}
         className="absolute bottom-4 left-4 sm:bottom-[20px] sm:left-[28px] z-30 flex items-center gap-2.5 sm:gap-3 px-3 sm:px-4 py-2 rounded-full pointer-events-auto select-none max-w-[calc(100vw-180px)] overflow-hidden"
         style={{
@@ -286,8 +289,9 @@ function PolarExpressStageInner({
       {isXmasDay && (
         <button
           type="button"
+          onPointerDown={(e) => e.stopPropagation()}
           onClick={handleOpenGift}
-          className="pointer-events-auto cursor-pointer absolute bottom-[22px] right-[290px] z-30 flex items-center gap-2 px-4 py-2 rounded-full text-amber-50 font-semibold text-xs tracking-wide shadow-xl"
+          className="pointer-events-auto cursor-pointer absolute bottom-[22px] right-[290px] z-30 flex items-center gap-2 px-4 py-2 rounded-full text-amber-50 font-semibold text-xs tracking-wide shadow-xl hover:brightness-110 active:scale-95 transition-all"
           style={{
             background: 'linear-gradient(135deg, #dc2626 0%, #991b1b 100%)',
             border: '1px solid rgba(254, 240, 138, 0.55)',
@@ -306,6 +310,7 @@ function PolarExpressStageInner({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.92, y: 12 }}
             transition={{ duration: 0.28 }}
+            onPointerDown={(e) => e.stopPropagation()}
             onClick={(e) => {
               e.stopPropagation()
               setOpenedNote(null)
@@ -325,7 +330,7 @@ function PolarExpressStageInner({
           </motion.div>
         )}
       </AnimatePresence>
-    </div>
+    </>
   )
 }
 

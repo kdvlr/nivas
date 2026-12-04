@@ -7140,7 +7140,7 @@ export default function Slideshow({
       <AnimatePresence>
         {showPhotos && activeSlide && <motion.div
           key={activeSlide.id}
-          className={`absolute inset-0 flex items-center justify-center ${
+          className={`absolute inset-0 pointer-events-none flex items-center justify-center ${
             thanksgivingExpress || winterVillage
               ? 'gap-8 px-10 pt-[4vh] pb-[24vh]'
               : 'gap-12 p-10'
