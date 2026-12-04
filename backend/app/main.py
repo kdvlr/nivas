@@ -2,8 +2,11 @@ import os
 import asyncio
 import logging
 import mimetypes
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
+
+_BOOT_T0 = time.monotonic()
 
 mimetypes.add_type("application/wasm", ".wasm")
 mimetypes.add_type("application/octet-stream", ".riv")
@@ -44,6 +47,7 @@ async def lifespan(app: FastAPI):
     scheduler.start()
     player_engine.start()
     local_music_service.start_background_scan(only_if_empty=True)
+    logging.getLogger(__name__).info("Nivas backend ready in %.2fs", time.monotonic() - _BOOT_T0)
     yield
     global _scrypted_client
     if _scrypted_client and not _scrypted_client.is_closed:
