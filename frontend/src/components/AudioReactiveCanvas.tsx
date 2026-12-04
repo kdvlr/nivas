@@ -207,7 +207,6 @@ export default function AudioReactiveCanvas({
   }, [mode])
 
   useEffect(() => {
-    if (mode === 'ambient') return
     const canvas = canvasRef.current
     if (!canvas) return
     const ctx = canvas.getContext('2d', { alpha: true, desynchronized: true })
@@ -433,8 +432,6 @@ export default function AudioReactiveCanvas({
       if (rafId) window.cancelAnimationFrame(rafId)
     }
   }, [mode, isPlaying, clockRef])
-
-  if (mode === 'ambient') return null
 
   return (
     <canvas

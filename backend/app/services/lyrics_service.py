@@ -122,7 +122,7 @@ class LyricsService:
     def get_settings_dict(self) -> Dict[str, Any]:
         defaults: Dict[str, Any] = {
             "syncOffset": 0.0,
-            "visualMode": "ambient",
+            "visualMode": "starlight",
             "bouncingStar": True,
         }
         try:
@@ -134,7 +134,7 @@ class LyricsService:
                         defaults[k] = float(v)
                     elif k == "bouncingStar":
                         defaults[k] = v.lower() in ("1", "true", "yes")
-                    elif k == "visualMode" and v in ("ambient", "party", "starlight"):
+                    elif k == "visualMode" and v in ("party", "starlight"):
                         defaults[k] = v
         except Exception as e:
             logger.error("Error reading lyrics settings: %s", e)
@@ -150,7 +150,7 @@ class LyricsService:
         if sync_offset is not None:
             clamped = round(max(-10.0, min(10.0, float(sync_offset))), 2)
             updates.append(("syncOffset", str(clamped)))
-        if visual_mode is not None and visual_mode in ("ambient", "party", "starlight"):
+        if visual_mode is not None and visual_mode in ("party", "starlight"):
             updates.append(("visualMode", visual_mode))
         if bouncing_star is not None:
             updates.append(("bouncingStar", "true" if bouncing_star else "false"))

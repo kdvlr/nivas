@@ -79,7 +79,7 @@ def test_lyrics_settings_persist_across_restarts(tmp_path):
     svc = LyricsService(data_dir=data_dir)
     assert svc.get_settings_dict() == {
         "syncOffset": 0.0,
-        "visualMode": "ambient",
+        "visualMode": "starlight",
         "bouncingStar": True,
     }
 

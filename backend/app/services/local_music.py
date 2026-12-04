@@ -1082,29 +1082,36 @@ class LocalMusicService:
             return {}
 
     def get_artist_tracks(self, artist: str) -> List[Dict[str, Any]]:
-        """Returns all tracks for a specific artist, ordered by album, disc, track number, title."""
+        """Returns all tracks for a specific artist in discography/year order."""
         tracks = []
         if not artist:
             return tracks
+        order_clause = (
+            "ORDER BY CASE WHEN year IS NULL OR CAST(year AS INTEGER) <= 0 "
+            "THEN 9999 ELSE CAST(year AS INTEGER) END ASC, "
+            "album COLLATE NOCASE ASC, disc_number ASC, "
+            "CASE WHEN track_number <= 0 THEN 9999 ELSE track_number END ASC, "
+            "title COLLATE NOCASE ASC"
+        )
         try:
             with self._get_conn() as conn:
                 cursor = conn.cursor()
-                cursor.execute("""
+                cursor.execute(f"""
                     SELECT * FROM tracks
                     WHERE artist = ? COLLATE NOCASE
                        OR album_artist = ? COLLATE NOCASE
                        OR composer = ? COLLATE NOCASE
                        OR id IN (SELECT track_id FROM track_artists WHERE artist = ? COLLATE NOCASE)
-                    ORDER BY album COLLATE NOCASE ASC, disc_number ASC, track_number ASC, title COLLATE NOCASE ASC
+                    {order_clause}
                 """, (artist, artist, artist, artist))
                 rows = cursor.fetchall()
                 if not rows:
                     pattern = f"%{artist}%"
-                    cursor.execute("""
+                    cursor.execute(f"""
                         SELECT * FROM tracks
                         WHERE artist LIKE ? OR album_artist LIKE ? OR composer LIKE ?
                            OR id IN (SELECT track_id FROM track_artists WHERE artist LIKE ?)
-                        ORDER BY album COLLATE NOCASE ASC, disc_number ASC, track_number ASC, title COLLATE NOCASE ASC
+                        {order_clause}
                     """, (pattern, pattern, pattern, pattern))
                     rows = cursor.fetchall()
                 for row in rows:
@@ -1114,25 +1121,32 @@ class LocalMusicService:
         return tracks
 
     def get_genre_tracks(self, genre: str) -> List[Dict[str, Any]]:
-        """Returns all tracks for a specific genre, ordered by artist, album, disc, track number, title."""
+        """Returns all tracks for a specific genre in discography/year order."""
         tracks = []
         if not genre:
             return tracks
+        order_clause = (
+            "ORDER BY CASE WHEN year IS NULL OR CAST(year AS INTEGER) <= 0 "
+            "THEN 9999 ELSE CAST(year AS INTEGER) END ASC, "
+            "album COLLATE NOCASE ASC, disc_number ASC, "
+            "CASE WHEN track_number <= 0 THEN 9999 ELSE track_number END ASC, "
+            "title COLLATE NOCASE ASC"
+        )
         try:
             with self._get_conn() as conn:
                 cursor = conn.cursor()
-                cursor.execute("""
+                cursor.execute(f"""
                     SELECT * FROM tracks
                     WHERE genre = ? COLLATE NOCASE
-                    ORDER BY artist COLLATE NOCASE ASC, album COLLATE NOCASE ASC, disc_number ASC, track_number ASC, title COLLATE NOCASE ASC
+                    {order_clause}
                 """, (genre,))
                 rows = cursor.fetchall()
                 if not rows:
                     pattern = f"%{genre}%"
-                    cursor.execute("""
+                    cursor.execute(f"""
                         SELECT * FROM tracks
                         WHERE genre LIKE ?
-                        ORDER BY artist COLLATE NOCASE ASC, album COLLATE NOCASE ASC, disc_number ASC, track_number ASC, title COLLATE NOCASE ASC
+                        {order_clause}
                     """, (pattern,))
                     rows = cursor.fetchall()
                 for row in rows:

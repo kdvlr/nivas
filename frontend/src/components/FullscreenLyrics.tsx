@@ -5,7 +5,7 @@ import { Track } from './ytmusic/MiniPlayerBar'
 import { usePlayerElapsed } from '../lib/playerProgress'
 import AudioReactiveCanvas, { SpectrumData } from './AudioReactiveCanvas'
 
-export type LyricsVisualMode = 'ambient' | 'party' | 'starlight'
+export type LyricsVisualMode = 'party' | 'starlight'
 
 export interface SyncedLyricLine {
   time: number
@@ -71,7 +71,7 @@ export default function FullscreenLyrics({
   const [spectrum, setSpectrum] = useState<SpectrumData | null>(null)
   const [loading, setLoading] = useState(true)
   const [syncOffset, setSyncOffset] = useState(0)
-  const [visualMode, setVisualMode] = useState<LyricsVisualMode>('ambient')
+  const [visualMode, setVisualMode] = useState<LyricsVisualMode>('starlight')
   const [bouncingStar, setBouncingStar] = useState(true)
 
   const clockRef = useRef({ elapsed: rawElapsed, perfMs: performance.now(), syncOffset: 0 })
@@ -109,7 +109,7 @@ export default function FullscreenLyrics({
       )
       .then((res) => {
         if (typeof res?.syncOffset === 'number') setSyncOffset(res.syncOffset)
-        if (res?.visualMode && ['ambient', 'party', 'starlight'].includes(res.visualMode)) {
+        if (res?.visualMode && ['party', 'starlight'].includes(res.visualMode)) {
           setVisualMode(res.visualMode)
         }
         if (typeof res?.bouncingStar === 'boolean') setBouncingStar(res.bouncingStar)
@@ -194,7 +194,6 @@ export default function FullscreenLyrics({
 
   // Fetch real FFT audio spectrum for Winamp-style Dance Party & Starlight visuals
   useEffect(() => {
-    if (visualMode === 'ambient') return
     let cancelled = false
     setSpectrum(null)
     api
@@ -381,7 +380,6 @@ export default function FullscreenLyrics({
           <div className="inline-flex items-center rounded-full bg-black/50 p-1 border border-white/15">
             {(
               [
-                ['ambient', 'Ambient', 'blur_on'],
                 ['party', 'Dance Party', 'equalizer'],
                 ['starlight', 'Starlight', 'auto_awesome'],
               ] as [LyricsVisualMode, string, string][]

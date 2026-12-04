@@ -169,3 +169,94 @@ def test_multi_artist_indexing_and_queries(tmp_path):
     minmini_albums = service.get_albums(artist="Minmini")
     assert len(minmini_albums) == 1
     assert minmini_albums[0]["title"] == "Roja"
+
+
+def test_artist_and_genre_tracks_discography_year_order(tmp_path):
+    music_dir = str(tmp_path / "music")
+    data_dir = str(tmp_path / "data")
+    Path(music_dir).mkdir(parents=True, exist_ok=True)
+    Path(data_dir).mkdir(parents=True, exist_ok=True)
+
+    service = LocalMusicService(music_dir=music_dir, data_dir=data_dir)
+    service._commit_track_batch([
+        {
+            "id": "t_2005",
+            "file_path": "/tmp/a/2005.mp3",
+            "title": "Alpha 2005",
+            "artist": "TestArtist",
+            "album_artist": "TestArtist",
+            "composer": "",
+            "album": "Zebra Album",
+            "album_id": "alb_2005",
+            "track_number": 1,
+            "disc_number": 1,
+            "duration": 180,
+            "year": "2005",
+            "genre": "Soundtrack",
+            "file_format": "MP3",
+            "file_size": 100,
+            "mtime": 1.0,
+            "has_artwork": 0,
+        },
+        {
+            "id": "t_1998_2",
+            "file_path": "/tmp/a/1998_2.mp3",
+            "title": "Beta 1998 Track 2",
+            "artist": "TestArtist",
+            "album_artist": "TestArtist",
+            "composer": "",
+            "album": "Middle Album",
+            "album_id": "alb_1998",
+            "track_number": 2,
+            "disc_number": 1,
+            "duration": 180,
+            "year": "1998",
+            "genre": "Soundtrack",
+            "file_format": "MP3",
+            "file_size": 100,
+            "mtime": 1.0,
+            "has_artwork": 0,
+        },
+        {
+            "id": "t_1998_1",
+            "file_path": "/tmp/a/1998_1.mp3",
+            "title": "Beta 1998 Track 1",
+            "artist": "TestArtist",
+            "album_artist": "TestArtist",
+            "composer": "",
+            "album": "Middle Album",
+            "album_id": "alb_1998",
+            "track_number": 1,
+            "disc_number": 1,
+            "duration": 180,
+            "year": "1998",
+            "genre": "Soundtrack",
+            "file_format": "MP3",
+            "file_size": 100,
+            "mtime": 1.0,
+            "has_artwork": 0,
+        },
+        {
+            "id": "t_nodate",
+            "file_path": "/tmp/a/nodate.mp3",
+            "title": "Aardvark Undated",
+            "artist": "TestArtist",
+            "album_artist": "TestArtist",
+            "composer": "",
+            "album": "AAA Undated",
+            "album_id": "alb_nodate",
+            "track_number": 1,
+            "disc_number": 1,
+            "duration": 180,
+            "year": "",
+            "genre": "Soundtrack",
+            "file_format": "MP3",
+            "file_size": 100,
+            "mtime": 1.0,
+            "has_artwork": 0,
+        },
+    ])
+
+    expected = ["Beta 1998 Track 1", "Beta 1998 Track 2", "Alpha 2005", "Aardvark Undated"]
+    assert [t["title"] for t in service.get_artist_tracks("TestArtist")] == expected
+    assert [t["title"] for t in service.get_genre_tracks("Soundtrack")] == expected

@@ -374,6 +374,19 @@ export default function YTMusicView({
     return () => window.removeEventListener('popstate', handlePopState)
   }, [getSubViewFromHash])
 
+  const handleShuffleQueue = useCallback(() => {
+    const current = editableQueueRef.current
+    if (current.length < 2) return
+    const shuffled = [...current]
+    for (let i = shuffled.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1))
+      ;[shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]
+    }
+    editableQueueRef.current = shuffled
+    setEditableQueue(shuffled)
+    onQueueChange(shuffled)
+  }, [onQueueChange])
+
   useEffect(() => {
     if (activePointerIdRef.current === null) {
       setEditableQueue(queue)
@@ -2002,20 +2015,23 @@ export default function YTMusicView({
                                 type="button"
                                 onClick={(e) => playArtist(artistItem.artist, false, e)}
                                 disabled={isOpening}
-                                title={`Play all songs by ${artistItem.artist}`}
-                                className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--primary)] text-[var(--on-primary)] hover:brightness-110 active:scale-95 transition shadow-sm cursor-pointer disabled:opacity-50"
+                                title={`Play all songs by ${artistItem.artist} in discography order`}
+                                aria-label={`Play all songs by ${artistItem.artist}`}
+                                className="flex h-8 items-center gap-1 rounded-full bg-[var(--primary)] px-2.5 text-xs font-bold text-[var(--on-primary)] hover:brightness-110 active:scale-95 transition shadow-sm cursor-pointer disabled:opacity-50"
                               >
                                 {isOpening ? (
                                   <Icon name="sync" className="text-sm animate-spin" />
                                 ) : (
                                   <Icon name="play_arrow" filled className="text-base" />
                                 )}
+                                <span>Play All</span>
                               </button>
                               <button
                                 type="button"
                                 onClick={(e) => playArtist(artistItem.artist, true, e)}
                                 disabled={isOpening}
                                 title={`Shuffle all songs by ${artistItem.artist}`}
+                                aria-label={`Shuffle all songs by ${artistItem.artist}`}
                                 className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--outline-var)] bg-[var(--sc)] hover:bg-[var(--sc-high)] text-ink active:scale-95 transition shadow-sm cursor-pointer disabled:opacity-50"
                               >
                                 <Icon name="shuffle" className="text-sm" />
@@ -2072,20 +2088,23 @@ export default function YTMusicView({
                                 type="button"
                                 onClick={(e) => playGenre(genreItem.genre, false, e)}
                                 disabled={isOpening}
-                                title={`Play all songs in ${genreItem.genre}`}
-                                className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--primary)] text-[var(--on-primary)] hover:brightness-110 active:scale-95 transition shadow-sm cursor-pointer disabled:opacity-50"
+                                title={`Play all songs in ${genreItem.genre} in year order`}
+                                aria-label={`Play all songs in ${genreItem.genre}`}
+                                className="flex h-8 items-center gap-1 rounded-full bg-[var(--primary)] px-2.5 text-xs font-bold text-[var(--on-primary)] hover:brightness-110 active:scale-95 transition shadow-sm cursor-pointer disabled:opacity-50"
                               >
                                 {isOpening ? (
                                   <Icon name="sync" className="text-sm animate-spin" />
                                 ) : (
                                   <Icon name="play_arrow" filled className="text-base" />
                                 )}
+                                <span>Play All</span>
                               </button>
                               <button
                                 type="button"
                                 onClick={(e) => playGenre(genreItem.genre, true, e)}
                                 disabled={isOpening}
                                 title={`Shuffle all songs in ${genreItem.genre}`}
+                                aria-label={`Shuffle all songs in ${genreItem.genre}`}
                                 className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--outline-var)] bg-[var(--sc)] hover:bg-[var(--sc-high)] text-ink active:scale-95 transition shadow-sm cursor-pointer disabled:opacity-50"
                               >
                                 <Icon name="shuffle" className="text-sm" />
@@ -2426,6 +2445,15 @@ export default function YTMusicView({
                       <Icon name="skip_next" className="text-2xl" />
                     </button>
                     <button
+                      onClick={handleShuffleQueue}
+                      disabled={editableQueue.length < 2}
+                      title="Shuffle queue"
+                      aria-label="Shuffle queue"
+                      className="flex h-10 w-10 items-center justify-center rounded-full text-ink-soft hover:bg-[var(--sc-high)] hover:text-ink disabled:opacity-35 disabled:pointer-events-none cursor-pointer"
+                    >
+                      <Icon name="shuffle" className="text-xl" />
+                    </button>
+                    <button
                       onClick={(e) => {
                         setAirPlayAnchorEl(e.currentTarget)
                         setShowAirPlayModal(true)
@@ -2456,7 +2484,16 @@ export default function YTMusicView({
                 <PlaybackProgress className="mt-2.5 flex items-center gap-2 text-[11px] tabular-nums text-ink-soft" duration={effectiveDuration} onSeek={onSeek} />
 
                 {/* Mobile Playback Controls Row (Centered, prominent touch targets) */}
-                <div className="mt-2.5 flex items-center justify-center gap-6 sm:hidden">
+                <div className="mt-2.5 flex items-center justify-center gap-5 sm:hidden">
+                  <button
+                    onClick={handleShuffleQueue}
+                    disabled={editableQueue.length < 2}
+                    title="Shuffle queue"
+                    aria-label="Shuffle queue"
+                    className="flex h-10 w-10 items-center justify-center rounded-full text-ink-soft hover:bg-[var(--sc-high)] hover:text-ink disabled:opacity-35 disabled:pointer-events-none transition active:scale-95 cursor-pointer"
+                  >
+                    <Icon name="shuffle" className="text-xl" />
+                  </button>
                   <button
                     onClick={onPrevTrack}
                     aria-label="Previous song"
@@ -2550,6 +2587,15 @@ export default function YTMusicView({
                       className="flex h-12 w-12 items-center justify-center rounded-full text-ink-soft hover:bg-[var(--sc-high)] hover:text-ink cursor-pointer"
                     >
                       <Icon name="skip_next" className="text-3xl" />
+                    </button>
+                    <button
+                      onClick={handleShuffleQueue}
+                      disabled={editableQueue.length < 2}
+                      title="Shuffle queue"
+                      aria-label="Shuffle queue"
+                      className="flex h-12 w-12 items-center justify-center rounded-full text-ink-soft hover:bg-[var(--sc-high)] hover:text-ink disabled:opacity-35 disabled:pointer-events-none cursor-pointer transition"
+                    >
+                      <Icon name="shuffle" className="text-2xl" />
                     </button>
                     <button
                       ref={airPlayButtonRef}
