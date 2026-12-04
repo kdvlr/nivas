@@ -8,7 +8,6 @@ os.environ["OAUTHLIB_RELAX_TOKEN_SCOPE"] = "1"
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse
-from googleapiclient.discovery import build
 from pydantic import BaseModel
 from sqlalchemy.orm import Session, joinedload
 
@@ -125,6 +124,8 @@ def auth_callback(
     flow = gcal.make_flow(state=state)
     flow.fetch_token(code=code)
     creds = flow.credentials
+    from googleapiclient.discovery import build
+
     info = build("oauth2", "v2", credentials=creds, cache_discovery=False).userinfo().get().execute()
     email = info.get("email", "")
     picture = info.get("picture", "")

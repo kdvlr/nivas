@@ -150,12 +150,24 @@ def write_netscape_cookies(cookie_str: str, target_path: Path) -> None:
 
 class YTMusicService:
     def __init__(self):
-        self._ytmusic = None
+        self._ytmusic_client = None
+        self._initialized = False
         self._auth_error: Optional[str] = None
         self._cache: Dict[str, Dict[str, Any]] = {}
-        self._init_client()
+
+    @property
+    def _ytmusic(self):
+        if not self._initialized:
+            self._init_client()
+        return self._ytmusic_client
+
+    @_ytmusic.setter
+    def _ytmusic(self, value):
+        self._ytmusic_client = value
+        self._initialized = True
 
     def _init_client(self):
+        self._initialized = True
         settings = get_settings()
         auth_file = settings.ytmusic_headers_file
         self._auth_error = None
@@ -164,7 +176,7 @@ class YTMusicService:
             if auth_file.exists():
                 logger.info(f"Initializing YTMusic with auth file: {auth_file}")
                 try:
-                    self._ytmusic = YTMusic(str(auth_file))
+                    self._ytmusic_client = YTMusic(str(auth_file))
                     logger.info("Successfully initialized authenticated YTMusic client")
                     return
                 except Exception as e:
@@ -172,10 +184,10 @@ class YTMusicService:
                     self._auth_error = str(e)
 
             logger.info("Initializing YTMusic in guest mode")
-            self._ytmusic = YTMusic()
+            self._ytmusic_client = YTMusic()
         except Exception as e:
             logger.error(f"Failed to initialize YTMusic client in guest mode: {e}")
-            self._ytmusic = None
+            self._ytmusic_client = None
 
     def get_auth_status(self) -> Dict[str, Any]:
         settings = get_settings()

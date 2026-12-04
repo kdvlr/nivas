@@ -7,9 +7,10 @@ temporarily unavailable", never fatal.
 
 import logging
 import threading
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from pyicloud import PyiCloudService
+if TYPE_CHECKING:
+    from pyicloud import PyiCloudService
 
 from ..config import get_settings
 
@@ -18,7 +19,7 @@ log = logging.getLogger(__name__)
 
 class ICloudReminders:
     def __init__(self) -> None:
-        self._api: PyiCloudService | None = None
+        self._api: Any = None
         self._lock = threading.Lock()
         self._cached_list_names: list[str] = []
 
@@ -40,6 +41,8 @@ class ICloudReminders:
             # Extract username from session filename (e.g. "userexamplecom.session")
             username = session_files[0].stem  # best-effort
         try:
+            from pyicloud import PyiCloudService
+
             self._api = PyiCloudService(
                 username, password or None, cookie_directory=str(cookie_dir)
             )
@@ -71,7 +74,7 @@ class ICloudReminders:
             return {"connected": False, "needs_2fa": True, "error": str(e)}
         return self.status()
 
-    def _ensure(self) -> PyiCloudService:
+    def _ensure(self) -> Any:
         if self._api is None:
             result = self.connect()
             if not result["connected"]:

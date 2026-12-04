@@ -2,12 +2,8 @@
 
 import json
 import logging
+from typing import Any
 
-from google.auth.transport.requests import Request
-from google.oauth2.credentials import Credentials
-from google_auth_oauthlib.flow import Flow
-from googleapiclient.discovery import build
-from googleapiclient.errors import HttpError
 from sqlalchemy.orm import Session
 
 from ..config import get_settings
@@ -31,7 +27,9 @@ def client_config_available() -> bool:
     return get_settings().google_client_secret_file.exists()
 
 
-def make_flow(state: str | None = None) -> Flow:
+def make_flow(state: str | None = None) -> Any:
+    from google_auth_oauthlib.flow import Flow
+
     return Flow.from_client_secrets_file(
         str(get_settings().google_client_secret_file),
         scopes=SCOPES,
@@ -41,7 +39,10 @@ def make_flow(state: str | None = None) -> Flow:
     )
 
 
-def credentials_for(account: CalendarAccount, db: Session) -> Credentials:
+def credentials_for(account: CalendarAccount, db: Session) -> Any:
+    from google.auth.transport.requests import Request
+    from google.oauth2.credentials import Credentials
+
     creds = Credentials.from_authorized_user_info(json.loads(account.token_json), SCOPES)
     if creds.expired and creds.refresh_token:
         creds.refresh(Request())
@@ -51,6 +52,8 @@ def credentials_for(account: CalendarAccount, db: Session) -> Credentials:
 
 
 def service_for(account: CalendarAccount, db: Session):
+    from googleapiclient.discovery import build
+
     return build("calendar", "v3", credentials=credentials_for(account, db), cache_discovery=False)
 
 
@@ -72,6 +75,8 @@ def _event_times(ev: dict) -> tuple[str, str, bool]:
 
 def sync_selection(db: Session, selection: CalendarSelection) -> bool:
     """Incremental sync of one calendar into the local event cache."""
+    from googleapiclient.errors import HttpError
+
     svc = service_for(selection.account, db)
     changed = False
     page_token = None
@@ -224,6 +229,8 @@ def update_event(
 
 
 def delete_event(db: Session, event: CalendarEvent) -> None:
+    from googleapiclient.errors import HttpError
+
     selection = event.selection
     svc = service_for(selection.account, db)
     try:

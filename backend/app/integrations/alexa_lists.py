@@ -15,27 +15,40 @@ unavailable" on the Setup screen rather than crashing the dashboard.
 import json
 import logging
 import re
-
-from alexapy import AlexaLogin
-
-# Monkey-patch AlexaLogin to work around Amazon displaying the registration form first
-original_process_page = AlexaLogin._process_page
-
-async def patched_process_page(self, html: str, site: str) -> str | None:
-    if "ap_register_form" in html and "ap_login_form" in html:
-        html = re.sub(r'<form\s+[^>]*id=["\']ap_register_form["\']', '<div id="ap_register_form"', html)
-    return await original_process_page(self, html, site)
-
-AlexaLogin._process_page = patched_process_page
+from typing import Any
 
 from ..config import get_settings
 
 log = logging.getLogger(__name__)
 
+_alexa_login_patched = False
+
+
+def _get_alexa_login_cls():
+    global _alexa_login_patched
+    from alexapy import AlexaLogin
+
+    if not _alexa_login_patched:
+        # Monkey-patch AlexaLogin to work around Amazon displaying the registration form first
+        original_process_page = AlexaLogin._process_page
+
+        async def patched_process_page(self, html: str, site: str) -> str | None:
+            if "ap_register_form" in html and "ap_login_form" in html:
+                html = re.sub(
+                    r'<form\s+[^>]*id=["\']ap_register_form["\']',
+                    '<div id="ap_register_form"',
+                    html,
+                )
+            return await original_process_page(self, html, site)
+
+        AlexaLogin._process_page = patched_process_page
+        _alexa_login_patched = True
+    return AlexaLogin
+
 
 class AlexaLists:
     def __init__(self) -> None:
-        self._login: AlexaLogin | None = None
+        self._login: Any = None
 
     # ---- auth -------------------------------------------------------------
 
@@ -51,6 +64,7 @@ class AlexaLists:
         session_dir.mkdir(exist_ok=True)
         (session_dir / ".storage").mkdir(exist_ok=True)
         try:
+            AlexaLogin = _get_alexa_login_cls()
             self._login = AlexaLogin(
                 url=s.amazon_url,
                 email=user,
@@ -75,7 +89,7 @@ class AlexaLists:
             return {"connected": False, "error": "not connected"}
         return {"connected": bool(self._login.status.get("login_successful")), "error": ""}
 
-    async def _ensure(self) -> AlexaLogin:
+    async def _ensure(self) -> Any:
         if self._login is None or not self._login.status.get("login_successful"):
             result = await self.connect()
             if not result["connected"]:

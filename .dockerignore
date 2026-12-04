@@ -5,9 +5,14 @@
 **/__pycache__
 **/.pytest_cache
 frontend/node_modules
+frontend/dist
 backend/static
+backend/tests
 backend/*.log
 *.pcap
 *.pcapng
 checkpoints
 data
+docs
+*.md
+AGENTS.md
