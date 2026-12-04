@@ -4,6 +4,7 @@ import { api } from '../lib/api'
 import { Track } from './ytmusic/MiniPlayerBar'
 import { usePlayerElapsed } from '../lib/playerProgress'
 import AudioReactiveCanvas, { SpectrumData } from './AudioReactiveCanvas'
+import AirPlaySelectorModal from './ytmusic/AirPlaySelectorModal'
 
 export type LyricsVisualMode = 'party' | 'starlight'
 
@@ -73,6 +74,9 @@ export default function FullscreenLyrics({
   const [syncOffset, setSyncOffset] = useState(0)
   const [visualMode, setVisualMode] = useState<LyricsVisualMode>('starlight')
   const [bouncingStar, setBouncingStar] = useState(true)
+  const [showAirPlayModal, setShowAirPlayModal] = useState(false)
+  const [airPlayAnchorEl, setAirPlayAnchorEl] = useState<HTMLElement | null>(null)
+  const airPlayButtonRef = useRef<HTMLButtonElement | null>(null)
 
   const clockRef = useRef({ elapsed: rawElapsed, perfMs: performance.now(), syncOffset: 0 })
   const scrollContainerRef = useRef<HTMLDivElement | null>(null)
@@ -218,14 +222,20 @@ export default function FullscreenLyrics({
     }
   }, [track.videoId, visualMode])
 
-  // Close on Escape
+  // Close on Escape (close AirPlay popover first if open)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
+      if (e.key === 'Escape') {
+        if (showAirPlayModal) {
+          setShowAirPlayModal(false)
+        } else {
+          onClose()
+        }
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+  }, [onClose, showAirPlayModal])
 
   const effectiveTime = Math.max(0, smoothElapsed + syncOffset)
   const lines = lyricsData?.lines || []
@@ -512,6 +522,24 @@ export default function FullscreenLyrics({
               >
                 <Icon name="skip_next" className="text-2xl" />
               </button>
+              <button
+                ref={airPlayButtonRef}
+                type="button"
+                onClick={(e) => {
+                  setAirPlayAnchorEl(e.currentTarget)
+                  setShowAirPlayModal((prev) => !prev)
+                }}
+                title="Choose AirPlay rooms"
+                aria-label="Choose AirPlay rooms"
+                aria-expanded={showAirPlayModal}
+                className={`flex h-11 w-11 items-center justify-center rounded-full transition cursor-pointer ${
+                  showAirPlayModal
+                    ? 'bg-white text-slate-950 shadow-md'
+                    : 'bg-white/10 text-white hover:bg-white/20'
+                }`}
+              >
+                <Icon name="airplay" className="text-xl" />
+              </button>
             </div>
 
             {/* Sync Offset + Refresh */}
@@ -708,6 +736,13 @@ export default function FullscreenLyrics({
           )}
         </section>
       </div>
+
+      <AirPlaySelectorModal
+        isOpen={showAirPlayModal}
+        onClose={() => setShowAirPlayModal(false)}
+        anchorRef={airPlayButtonRef}
+        anchorEl={airPlayAnchorEl}
+      />
     </div>
   )
 }
