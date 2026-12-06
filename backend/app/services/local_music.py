@@ -55,11 +55,25 @@ _PROTECTED_RE = re.compile(
     re.IGNORECASE,
 )
 _FEAT_PAREN_RE = re.compile(r"[\(\[]\s*(?:feat\.?|ft\.?|featuring)\s+([^\)\]]+)[\)\]]", re.IGNORECASE)
-_ARTIST_SPLIT_RE = re.compile(r"\s*(?:;|,|&|\b(?:feat|ft)\.(?=\s)|\b(?:feat|ft|featuring|with)\b|\/)\s*", re.IGNORECASE)
+_ARTIST_SPLIT_RE = re.compile(r"\s*(?:\||;|,|&|\b(?:feat|ft)\.(?=\s)|\b(?:feat|ft|featuring|with)\b|\/)\s*", re.IGNORECASE)
+_CREDIT_PREFIX_RE = re.compile(r"^(?:Music|Lyrics|Composed\s+by|Music\s+by|Singers?|Vocals?)\s*:\s*", re.IGNORECASE)
+_AR_RAHMAN_RE = re.compile(r"^a\.?\s*r\.?\s*r[ae]hman$", re.IGNORECASE)
+
+
+def _canonicalize_artist(name: str) -> str:
+    """Normalizes known artist aliases and strips credit prefixes (e.g., 'Music: A. R. Rahman' -> 'A.R. Rahman')."""
+    if not name:
+        return ""
+    cleaned = _CREDIT_PREFIX_RE.sub("", name.strip()).strip(" \t\r\n()[]")
+    if not cleaned:
+        return ""
+    if _AR_RAHMAN_RE.match(cleaned):
+        return "A.R. Rahman"
+    return cleaned
 
 
 def _split_artists(raw: str) -> List[str]:
-    """Split a multi-artist tag string into individual deduplicated artist names."""
+    """Split a multi-artist tag string into individual deduplicated canonical artist names."""
     if not raw:
         return []
     text = raw.strip()
@@ -84,6 +98,7 @@ def _split_artists(raw: str) -> List[str]:
         for key, orig in placeholders.items():
             if key in p:
                 p = p.replace(key, orig)
+        p = _canonicalize_artist(p)
         if not p:
             continue
         norm = p.casefold()
@@ -210,9 +225,62 @@ class LocalMusicService:
                     """)
                 except Exception:
                     pass
+                self._consolidate_artist_aliases(conn)
                 conn.commit()
         except Exception as e:
             logger.error(f"Error initializing local music db: {e}")
+
+    def _consolidate_artist_aliases(self, conn: sqlite3.Connection):
+        """Consolidates known artist aliases (e.g. A.R. Rahman variants and pipe/credit-prefixed tags) in SQLite."""
+        try:
+            cursor = conn.cursor()
+            # 1. Consolidate track_artists rows
+            rows = cursor.execute("""
+                SELECT track_id, artist, role FROM track_artists
+                WHERE artist LIKE '%|%'
+                   OR artist LIKE 'Music:%'
+                   OR artist LIKE 'Lyrics:%'
+                   OR artist LIKE '%rahman%'
+                   OR artist LIKE '%rehman%'
+            """).fetchall()
+            to_delete = []
+            to_insert = []
+            for row in rows:
+                tid, raw_artist, role = row[0], row[1], row[2]
+                normalized = _split_artists(raw_artist)
+                if normalized != [raw_artist]:
+                    to_delete.append((tid, raw_artist, role))
+                    for canon in normalized:
+                        to_insert.append((tid, canon, role))
+            if to_delete:
+                cursor.executemany(
+                    "DELETE FROM track_artists WHERE track_id = ? AND artist = ? AND role = ?",
+                    to_delete,
+                )
+            if to_insert:
+                cursor.executemany(
+                    "INSERT OR IGNORE INTO track_artists (track_id, artist, role) VALUES (?, ?, ?)",
+                    to_insert,
+                )
+
+            # 2. Consolidate single-value artist columns on tracks and albums
+            for table, col in (
+                ("tracks", "artist"),
+                ("tracks", "album_artist"),
+                ("tracks", "composer"),
+                ("albums", "artist"),
+            ):
+                distinct_vals = cursor.execute(
+                    f"SELECT DISTINCT {col} FROM {table} WHERE {col} LIKE '%rahman%' OR {col} LIKE '%rehman%'"
+                ).fetchall()
+                for (val,) in distinct_vals:
+                    if not val or val == "A.R. Rahman":
+                        continue
+                    canon = _canonicalize_artist(val)
+                    if canon == "A.R. Rahman":
+                        cursor.execute(f"UPDATE {table} SET {col} = 'A.R. Rahman' WHERE {col} = ?", (val,))
+        except Exception as e:
+            logger.warning(f"Artist alias consolidation skipped: {e}")
 
     def _update_counts(self):
         try:

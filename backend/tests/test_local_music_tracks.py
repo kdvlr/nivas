@@ -260,3 +260,52 @@ def test_artist_and_genre_tracks_discography_year_order(tmp_path):
     expected = ["Beta 1998 Track 1", "Beta 1998 Track 2", "Alpha 2005", "Aardvark Undated"]
     assert [t["title"] for t in service.get_artist_tracks("TestArtist")] == expected
     assert [t["title"] for t in service.get_genre_tracks("Soundtrack")] == expected
+
+
+def test_consolidate_ar_rahman_aliases(tmp_path):
+    music_dir = str(tmp_path / "music")
+    data_dir = str(tmp_path / "data")
+    Path(music_dir).mkdir(parents=True, exist_ok=True)
+    Path(data_dir).mkdir(parents=True, exist_ok=True)
+
+    service = LocalMusicService(music_dir=music_dir, data_dir=data_dir)
+    # Seed legacy un-normalized rows directly in SQLite to simulate existing DB
+    with service._get_conn() as conn:
+        conn.execute(
+            "INSERT INTO albums (id, title, artist, year, track_count, has_artwork, folder_path) VALUES "
+            "('a1', 'Dil Se', 'A. R. Rahman', '1998', 1, 0, '/tmp/1'), "
+            "('a2', 'Slumdog', 'AR Rahman', '2008', 1, 0, '/tmp/2')"
+        )
+        conn.execute(
+            "INSERT INTO tracks (id, file_path, title, artist, album_artist, composer, album, album_id, track_number, disc_number, duration, year, genre, file_format) VALUES "
+            "('t1', '/tmp/1/01.mp3', 'Chaiyya Chaiyya', 'Sukhwinder Singh', 'A. R. Rahman', 'Music: A.R. Rahman | Lyrics: Gulzar', 'Dil Se', 'a1', 1, 1, 400, '1998', 'Soundtrack', 'MP3'), "
+            "('t2', '/tmp/2/01.mp3', 'Jai Ho', 'AR RAHMAN', 'AR Rahman', 'A R Rahman', 'Slumdog', 'a2', 1, 1, 300, '2008', 'Soundtrack', 'MP3'), "
+            "('t3', '/tmp/3/01.mp3', 'Unrelated', 'Khatija Rahman', 'Khatija Rahman', '', 'Single', 'a3', 1, 1, 200, '2020', 'Pop', 'MP3')"
+        )
+        conn.executemany(
+            "INSERT INTO track_artists (track_id, artist, role) VALUES (?, ?, ?)",
+            [
+                ("t1", "A. R. Rahman", "album_artist"),
+                ("t1", "Music: A.R. Rahman | Lyrics: Gulzar", "composer"),
+                ("t2", "AR RAHMAN", "artist"),
+                ("t2", "A R Rahman", "composer"),
+                ("t3", "Khatija Rahman", "artist"),
+            ],
+        )
+        conn.commit()
+
+    # Re-init triggers startup consolidation
+    service2 = LocalMusicService(music_dir=music_dir, data_dir=data_dir)
+    artists = {a["artist"]: a for a in service2.get_artists()}
+    assert "A.R. Rahman" in artists
+    assert artists["A.R. Rahman"]["trackCount"] == 2
+    assert "A. R. Rahman" not in artists
+    assert "AR Rahman" not in artists
+    assert "AR RAHMAN" not in artists
+    assert "A R Rahman" not in artists
+    assert "Music: A.R. Rahman | Lyrics: Gulzar" not in artists
+    assert "Gulzar" in artists
+    assert "Khatija Rahman" in artists
+
+    rahman_tracks = service2.get_artist_tracks("A.R. Rahman")
+    assert [t["title"] for t in rahman_tracks] == ["Chaiyya Chaiyya", "Jai Ho"]
