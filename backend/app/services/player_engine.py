@@ -121,6 +121,7 @@ class PlayerEngine:
         self._membership_revision = 0
         self._last_stream_stopped_at: Optional[float] = None
         self._establishing_stream: bool = False
+        self._last_started_proc: Optional[subprocess.Popen] = None
 
     @staticmethod
     def _reap_orphaned_airplay_processes(tracked_pids: Optional[set[int]] = None):
@@ -1424,6 +1425,7 @@ class PlayerEngine:
                     # Ensure is_playing remains True while establishing connection
                     self.is_playing = True
                     self._playback_error = None
+                    self._last_started_proc = None
 
                     started = self._start_airplay_streams(audio_path, track_info, artwork_path)
                     if not started:
@@ -1434,25 +1436,30 @@ class PlayerEngine:
                             continue
                         return False
 
-                    # Monitor the new stream during its initial RTSP handshake window (~0.8s).
-                    # If any speaker refused port 7000 (ConnectionRefused), airplay-play-audio exits
-                    # quickly within 100-300ms with exit code 1.
+                    with self._stream_lock:
+                        proc = self._last_started_proc or self._stream_procs.get(GROUP_STREAM_ID)
+                    if proc is None:
+                        # Mocked in unit test or no subprocess spawned
+                        return True
+
+                    # Monitor the new stream during its initial RTSP handshake window (~2.0s).
+                    # Checking `proc.poll()` directly on the captured Popen object avoids the race
+                    # where `_watch_stream_process` pops a fast-exiting process from `_stream_procs`
+                    # before the first sleep completes.
                     handshake_ok = True
-                    for _ in range(4):
-                        await asyncio.sleep(0.2)
-                        if generation_id != self._play_generation_id:
-                            return None
-                        with self._stream_lock:
-                            proc = self._stream_procs.get(GROUP_STREAM_ID)
-                        if proc is None:
-                            # Mocked in unit test or process not registered
-                            return True
+                    for _ in range(10):
                         if proc.poll() is not None:
                             handshake_ok = False
                             break
                         if self._last_sender_progress is not None:
                             # Stream already established and actively streaming audio!
                             return True
+                        await asyncio.sleep(0.2)
+                        if generation_id != self._play_generation_id:
+                            return None
+
+                    if handshake_ok and proc.poll() is not None:
+                        handshake_ok = False
 
                     if handshake_ok:
                         return True
@@ -1784,6 +1791,7 @@ class PlayerEngine:
             with self._stream_lock:
                 self._stream_procs[GROUP_STREAM_ID] = proc
                 self._stream_log_handles[GROUP_STREAM_ID] = log_handle
+                self._last_started_proc = proc
             self._sender_started_at = time.monotonic()
             self._last_sender_progress = None
             self._playback_error = None

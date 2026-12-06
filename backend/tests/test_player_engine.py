@@ -1247,4 +1247,50 @@ def test_ytdlp_falls_back_to_default_client_on_403(tmp_path):
     assert out_file.exists() and out_file.stat().st_size == 1024
 
 
+@pytest.mark.asyncio
+async def test_replace_sender_retries_when_fast_exit_pops_stream_procs():
+    """Regression: if airplay-play-audio exits with code 1 and _watch_stream_process pops it
+    from _stream_procs before the first 0.2s poll, _replace_sender must retry instead of
+    treating proc=None as success and waiting 18s for a timeout.
+    """
+    engine = PlayerEngine()
+    engine._broadcast_state = lambda: None
+    engine._play_generation_id = 1
+    engine._stop_current_stream_async = AsyncMock(return_value=None)
+
+    attempts = []
+
+    class FakeProc:
+        def __init__(self, rc):
+            self._rc = rc
+
+        def poll(self):
+            return self._rc
+
+    def fake_start(audio_path, track_info=None, artwork_path=None):
+        attempt_num = len(attempts) + 1
+        attempts.append(attempt_num)
+        if attempt_num == 1:
+            # Simulate fast Rtsp(ConnectionRefused) exit + _watch_stream_process popping _stream_procs
+            dead_proc = FakeProc(rc=1)
+            engine._last_started_proc = dead_proc
+            engine._stream_procs.clear()
+            return True
+        # Second attempt succeeds and reports progress
+        live_proc = FakeProc(rc=None)
+        engine._last_started_proc = live_proc
+        engine._stream_procs["group"] = live_proc
+        engine._last_sender_progress = 1.0
+        return True
+
+    engine._start_airplay_streams = fake_start
+
+    with patch("app.services.player_engine.asyncio.sleep", new=AsyncMock(return_value=None)):
+        ok = await engine._replace_sender("/tmp/test.flac", {"videoId": "t1"}, None, 1)
+
+    assert ok is True
+    assert attempts == [1, 2]
+
+
+
 

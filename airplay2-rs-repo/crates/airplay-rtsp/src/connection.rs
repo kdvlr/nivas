@@ -37,13 +37,40 @@ impl RtspConnection {
         }
     }
 
-    /// Connect to the receiver.
+    /// Connect to the receiver, retrying briefly on transient ConnectionRefused
+    /// (common on embedded AirPlay receivers like WiiM/Sonos right after TEARDOWN).
     pub async fn connect(&mut self) -> Result<()> {
-        let stream = TcpStream::connect(self.addr)
-            .await
-            .map_err(|_| RtspError::ConnectionRefused)?;
-        self.stream = Some(stream);
-        Ok(())
+        const RETRY_DELAYS_MS: [u64; 4] = [250, 500, 750, 1000];
+        let mut last_err = None;
+        for attempt in 0..=RETRY_DELAYS_MS.len() {
+            match TcpStream::connect(self.addr).await {
+                Ok(stream) => {
+                    self.stream = Some(stream);
+                    return Ok(());
+                }
+                Err(e) => {
+                    let retryable = e.kind() == std::io::ErrorKind::ConnectionRefused
+                        || e.kind() == std::io::ErrorKind::ConnectionReset
+                        || e.kind() == std::io::ErrorKind::TimedOut;
+                    last_err = Some(e);
+                    if retryable && attempt < RETRY_DELAYS_MS.len() {
+                        let delay_ms = RETRY_DELAYS_MS[attempt];
+                        tracing::warn!(
+                            "RTSP TCP connect to {} refused/reset (attempt {}/{}), retrying in {}ms",
+                            self.addr,
+                            attempt + 1,
+                            RETRY_DELAYS_MS.len() + 1,
+                            delay_ms
+                        );
+                        tokio::time::sleep(std::time::Duration::from_millis(delay_ms)).await;
+                        continue;
+                    }
+                    break;
+                }
+            }
+        }
+        tracing::error!("RTSP TCP connect to {} failed: {:?}", self.addr, last_err);
+        Err(RtspError::ConnectionRefused.into())
     }
 
     /// Get local socket address if connected.
