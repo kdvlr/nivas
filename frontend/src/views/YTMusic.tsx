@@ -304,6 +304,7 @@ export default function YTMusicView({
   const [localAlbumsLoading, setLocalAlbumsLoading] = useState(false)
   const localLibraryReqIdRef = useRef(0)
   const [localArtists, setLocalArtists] = useState<any[]>([])
+  const [artistSearch, setArtistSearch] = useState('')
   const [localGenres, setLocalGenres] = useState<any[]>([])
   const [selectedArtist, setSelectedArtist] = useState<string | null>(null)
   const [selectedGenre, setSelectedGenre] = useState<string | null>(null)
@@ -323,6 +324,12 @@ export default function YTMusicView({
     }
     return shuffled.slice(0, 12)
   }, [localAlbums, reshuffleKey])
+
+  const filteredLocalArtists = useMemo(() => {
+    const q = artistSearch.trim().toLowerCase()
+    if (!q) return localArtists
+    return localArtists.filter((a) => (a.artist || '').toLowerCase().includes(q))
+  }, [localArtists, artistSearch])
 
   // YouTube Music Home 10 Playlists (2 rows of 5)
   const [homePlaylists, setHomePlaylists] = useState<PlaylistItem[]>([])
@@ -1975,15 +1982,54 @@ export default function YTMusicView({
 
               {/* Artists View */}
               {localTab === 'artists' && (
-                <div>
+                <div className="space-y-4">
                   {localArtists.length === 0 ? (
                     <div className="py-24 text-center text-ink-soft">
                       <Icon name="person" className="mx-auto text-5xl text-ink-soft/30 mb-3" />
                       <p className="text-base font-medium">No artists found in /Media/Music</p>
                     </div>
                   ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
-                      {localArtists.map((artistItem) => {
+                    <>
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                        <div className="relative flex-1 max-w-md">
+                          <Icon
+                            name="search"
+                            className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-lg text-ink-soft"
+                          />
+                          <input
+                            type="text"
+                            value={artistSearch}
+                            onChange={(e) => setArtistSearch(e.target.value)}
+                            placeholder={`Search ${localArtists.length} artists…`}
+                            aria-label="Search artists"
+                            className="w-full rounded-full border border-[var(--outline-var)] bg-[var(--sc)] py-2 pl-10 pr-9 text-sm text-ink placeholder:text-ink-soft/70 focus:border-[var(--primary)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]/20 transition"
+                          />
+                          {artistSearch && (
+                            <button
+                              type="button"
+                              onClick={() => setArtistSearch('')}
+                              aria-label="Clear artist search"
+                              className="absolute right-2.5 top-1/2 -translate-y-1/2 flex h-6 w-6 items-center justify-center rounded-full text-ink-soft hover:bg-[var(--sc-high)] hover:text-ink cursor-pointer"
+                            >
+                              <Icon name="close" className="text-base" />
+                            </button>
+                          )}
+                        </div>
+                        {artistSearch.trim() && (
+                          <p className="text-xs sm:text-sm text-ink-soft">
+                            Showing {filteredLocalArtists.length} of {localArtists.length} artists
+                          </p>
+                        )}
+                      </div>
+
+                      {filteredLocalArtists.length === 0 ? (
+                        <div className="py-16 text-center text-ink-soft">
+                          <Icon name="search_off" className="mx-auto text-4xl text-ink-soft/30 mb-2" />
+                          <p className="text-sm sm:text-base font-medium">No artists matching "{artistSearch.trim()}"</p>
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+                          {filteredLocalArtists.map((artistItem) => {
                         const isOpening = openingArtistOrGenre === artistItem.artist
                         return (
                           <div
@@ -2042,7 +2088,9 @@ export default function YTMusicView({
                           </div>
                         )
                       })}
-                    </div>
+                        </div>
+                      )}
+                    </>
                   )}
                 </div>
               )}
