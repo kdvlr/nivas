@@ -1982,7 +1982,7 @@ export default function YTMusicView({
                       <p className="text-base font-medium">No artists found in /Media/Music</p>
                     </div>
                   ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
                       {localArtists.map((artistItem) => {
                         const isOpening = openingArtistOrGenre === artistItem.artist
                         return (
@@ -1994,30 +1994,31 @@ export default function YTMusicView({
                               setSelectedGenre(null)
                               setLocalTab('albums')
                             }}
-                            className="flex items-center justify-between p-3.5 sm:p-4 rounded-2xl glass-inset border border-[var(--outline-var)] hover:bg-[var(--sc-high)] transition cursor-pointer group"
+                            className="flex flex-col gap-3 p-3.5 sm:p-4 rounded-2xl glass-inset border border-[var(--outline-var)] hover:bg-[var(--sc-high)] transition cursor-pointer group"
                           >
-                            <div className="flex items-center gap-3 min-w-0 flex-1 mr-2">
+                            <div className="flex items-center gap-3 min-w-0">
                               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--sc-high)] border border-[var(--outline-var)] text-ink-soft group-hover:text-ink">
                                 <Icon name="person" className="text-xl" />
                               </div>
-                              <div className="min-w-0">
-                                <p className="font-semibold text-ink text-sm sm:text-base truncate group-hover:underline">
+                              <div className="min-w-0 flex-1">
+                                <p className="font-semibold text-ink text-sm sm:text-base truncate group-hover:underline" title={artistItem.artist}>
                                   {artistItem.artist}
                                 </p>
                                 <p className="text-xs text-ink-soft truncate">
                                   {artistItem.albumCount} {artistItem.albumCount === 1 ? 'album' : 'albums'} · {artistItem.trackCount} tracks
                                 </p>
                               </div>
+                              <Icon name="chevron_right" className="text-ink-soft group-hover:text-ink text-lg shrink-0" />
                             </div>
 
-                            <div className="flex items-center gap-1 shrink-0">
+                            <div className="flex items-center gap-2">
                               <button
                                 type="button"
                                 onClick={(e) => playArtist(artistItem.artist, false, e)}
                                 disabled={isOpening}
                                 title={`Play all songs by ${artistItem.artist} in discography order`}
                                 aria-label={`Play all songs by ${artistItem.artist}`}
-                                className="flex h-8 items-center gap-1 rounded-full bg-[var(--primary)] px-2.5 text-xs font-bold text-[var(--on-primary)] hover:brightness-110 active:scale-95 transition shadow-sm cursor-pointer disabled:opacity-50"
+                                className="flex flex-1 h-8 items-center justify-center gap-1 rounded-full bg-[var(--primary)] px-3 text-xs font-bold text-[var(--on-primary)] hover:brightness-110 active:scale-95 transition shadow-sm cursor-pointer disabled:opacity-50"
                               >
                                 {isOpening ? (
                                   <Icon name="sync" className="text-sm animate-spin" />
@@ -2032,11 +2033,11 @@ export default function YTMusicView({
                                 disabled={isOpening}
                                 title={`Shuffle all songs by ${artistItem.artist}`}
                                 aria-label={`Shuffle all songs by ${artistItem.artist}`}
-                                className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--outline-var)] bg-[var(--sc)] hover:bg-[var(--sc-high)] text-ink active:scale-95 transition shadow-sm cursor-pointer disabled:opacity-50"
+                                className="flex flex-1 h-8 items-center justify-center gap-1 rounded-full border border-[var(--outline-var)] bg-[var(--sc)] hover:bg-[var(--sc-high)] px-3 text-xs font-semibold text-ink active:scale-95 transition shadow-sm cursor-pointer disabled:opacity-50"
                               >
                                 <Icon name="shuffle" className="text-sm" />
+                                <span>Shuffle</span>
                               </button>
-                              <Icon name="chevron_right" className="text-ink-soft group-hover:text-ink text-lg shrink-0 ml-0.5" />
                             </div>
                           </div>
                         )
@@ -2055,7 +2056,7 @@ export default function YTMusicView({
                       <p className="text-base font-medium">No genres found in /Media/Music</p>
                     </div>
                   ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
                       {localGenres.map((genreItem) => {
                         const isOpening = openingArtistOrGenre === genreItem.genre
                         return (
@@ -2067,30 +2068,31 @@ export default function YTMusicView({
                               setSelectedArtist(null)
                               setLocalTab('albums')
                             }}
-                            className="flex items-center justify-between p-3.5 sm:p-4 rounded-2xl glass-inset border border-[var(--outline-var)] hover:bg-[var(--sc-high)] transition cursor-pointer group"
+                            className="flex flex-col gap-3 p-3.5 sm:p-4 rounded-2xl glass-inset border border-[var(--outline-var)] hover:bg-[var(--sc-high)] transition cursor-pointer group"
                           >
-                            <div className="flex items-center gap-3 min-w-0 flex-1 mr-2">
+                            <div className="flex items-center gap-3 min-w-0">
                               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--sc-high)] border border-[var(--outline-var)] text-ink-soft group-hover:text-ink">
                                 <Icon name="style" className="text-xl" />
                               </div>
-                              <div className="min-w-0">
-                                <p className="font-semibold text-ink text-sm sm:text-base truncate group-hover:underline">
+                              <div className="min-w-0 flex-1">
+                                <p className="font-semibold text-ink text-sm sm:text-base truncate group-hover:underline" title={genreItem.genre}>
                                   {genreItem.genre}
                                 </p>
                                 <p className="text-xs text-ink-soft truncate">
                                   {genreItem.albumCount} {genreItem.albumCount === 1 ? 'album' : 'albums'} · {genreItem.trackCount} tracks
                                 </p>
                               </div>
+                              <Icon name="chevron_right" className="text-ink-soft group-hover:text-ink text-lg shrink-0" />
                             </div>
 
-                            <div className="flex items-center gap-1 shrink-0">
+                            <div className="flex items-center gap-2">
                               <button
                                 type="button"
                                 onClick={(e) => playGenre(genreItem.genre, false, e)}
                                 disabled={isOpening}
                                 title={`Play all songs in ${genreItem.genre} in year order`}
                                 aria-label={`Play all songs in ${genreItem.genre}`}
-                                className="flex h-8 items-center gap-1 rounded-full bg-[var(--primary)] px-2.5 text-xs font-bold text-[var(--on-primary)] hover:brightness-110 active:scale-95 transition shadow-sm cursor-pointer disabled:opacity-50"
+                                className="flex flex-1 h-8 items-center justify-center gap-1 rounded-full bg-[var(--primary)] px-3 text-xs font-bold text-[var(--on-primary)] hover:brightness-110 active:scale-95 transition shadow-sm cursor-pointer disabled:opacity-50"
                               >
                                 {isOpening ? (
                                   <Icon name="sync" className="text-sm animate-spin" />
@@ -2105,11 +2107,11 @@ export default function YTMusicView({
                                 disabled={isOpening}
                                 title={`Shuffle all songs in ${genreItem.genre}`}
                                 aria-label={`Shuffle all songs in ${genreItem.genre}`}
-                                className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--outline-var)] bg-[var(--sc)] hover:bg-[var(--sc-high)] text-ink active:scale-95 transition shadow-sm cursor-pointer disabled:opacity-50"
+                                className="flex flex-1 h-8 items-center justify-center gap-1 rounded-full border border-[var(--outline-var)] bg-[var(--sc)] hover:bg-[var(--sc-high)] px-3 text-xs font-semibold text-ink active:scale-95 transition shadow-sm cursor-pointer disabled:opacity-50"
                               >
                                 <Icon name="shuffle" className="text-sm" />
+                                <span>Shuffle</span>
                               </button>
-                              <Icon name="chevron_right" className="text-ink-soft group-hover:text-ink text-lg shrink-0 ml-0.5" />
                             </div>
                           </div>
                         )
