@@ -29,19 +29,19 @@ export default function FullScreenClock({ now, onDismiss }: FullScreenClockProps
       tabIndex={0}
       aria-label={`Current time ${timeText} ${periodText}, ${dateText}. Tap to return to dashboard.`}
       onClick={onDismiss}
-      className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-[#060912] text-white select-none cursor-none px-6 text-center"
+      className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-[#060912] text-white select-none cursor-none px-4 sm:px-8 text-center overflow-hidden"
     >
-      <div className="flex items-baseline justify-center gap-3 sm:gap-5">
+      <div className="flex items-baseline justify-center gap-3 sm:gap-6 max-w-full">
         <span
-          className="font-bold tabular-nums tracking-tight leading-none text-white"
-          style={{ fontSize: 'clamp(5.25rem, 22vw, 17.5rem)' }}
+          className="font-bold tabular-nums tracking-tight leading-[0.95] text-white whitespace-nowrap"
+          style={{ fontSize: 'min(25vw, 52vh)' }}
         >
           {timeText}
         </span>
         {periodText && (
           <span
-            className="font-semibold tracking-wide text-slate-300/85 uppercase"
-            style={{ fontSize: 'clamp(1.75rem, 5.5vw, 4.5rem)' }}
+            className="font-semibold tracking-wide text-slate-300/85 uppercase whitespace-nowrap"
+            style={{ fontSize: 'min(7vw, 14vh)' }}
           >
             {periodText}
           </span>
@@ -49,8 +49,8 @@ export default function FullScreenClock({ now, onDismiss }: FullScreenClockProps
       </div>
 
       <div
-        className="mt-4 sm:mt-7 font-medium tracking-tight text-slate-300/90"
-        style={{ fontSize: 'clamp(1.35rem, 3.8vw, 3.25rem)' }}
+        className="mt-5 sm:mt-8 font-medium tracking-tight text-slate-300/90 max-w-full"
+        style={{ fontSize: 'clamp(1.25rem, min(5vw, 10vh), 6rem)' }}
       >
         {dateText}
       </div>
