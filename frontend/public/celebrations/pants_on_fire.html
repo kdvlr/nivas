@@ -1,0 +1,1660 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Liar, Liar, Pants on Fire! · Chore Penalty Animation</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --panel: rgba(15, 23, 42, 0.88);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 40%, #16223a 0%, #070b14 100%);
+      font-family: 'Outfit', 'Nunito', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    }
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .stage-frame {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    svg#stageSvg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    text {
+      font-family: 'Outfit', 'Nunito', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    }
+
+    #previewHud {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: none;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: var(--panel);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #f8fafc;
+      font-size: 13px;
+      font-weight: 600;
+      backdrop-filter: blur(14px);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      z-index: 30;
+    }
+    #previewHud button {
+      border: none;
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-weight: 800;
+      font-size: 12.5px;
+      cursor: pointer;
+      color: #fff;
+      background: linear-gradient(135deg, #f97316, #e11d48);
+      box-shadow: 0 4px 12px rgba(244, 63, 94, 0.35);
+      transition: transform 0.15s ease;
+    }
+    #previewHud button.secondary {
+      background: rgba(255, 255, 255, 0.12);
+      box-shadow: none;
+    }
+    #previewHud button:hover { transform: translateY(-1px); }
+    #previewHud input[type="range"] {
+      width: 210px;
+      accent-color: #fb7185;
+      cursor: pointer;
+    }
+    #timeLabel {
+      min-width: 82px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      color: #cbd5e1;
+    }
+  </style>
+</head>
+<body>
+  <div class="stage-frame">
+    <svg id="stageSvg" viewBox="0 0 1200 675" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <!-- Sky & Sun Atmosphere -->
+        <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#1d4ed8" />
+          <stop offset="32%" stop-color="#0ea5e9" />
+          <stop offset="72%" stop-color="#7dd3fc" />
+          <stop offset="92%" stop-color="#e0f2fe" />
+          <stop offset="100%" stop-color="#fef3c7" />
+        </linearGradient>
+        <radialGradient id="sunGlow" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#fffbeb" stop-opacity="0.95" />
+          <stop offset="22%" stop-color="#fef08a" stop-opacity="0.7" />
+          <stop offset="52%" stop-color="#fde047" stop-opacity="0.22" />
+          <stop offset="100%" stop-color="#fde047" stop-opacity="0" />
+        </radialGradient>
+
+        <!-- Distant & Mid Landscapes -->
+        <linearGradient id="farMtnGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#93c5fd" stop-opacity="0.7" />
+          <stop offset="100%" stop-color="#bfdbfe" stop-opacity="0.22" />
+        </linearGradient>
+        <linearGradient id="farHillGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#6ee7b7" />
+          <stop offset="100%" stop-color="#10b981" />
+        </linearGradient>
+        <linearGradient id="midHillGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#4ade80" />
+          <stop offset="100%" stop-color="#16a34a" />
+        </linearGradient>
+        <linearGradient id="meadowGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#4ade80" />
+          <stop offset="40%" stop-color="#22c55e" />
+          <stop offset="100%" stop-color="#15803d" />
+        </linearGradient>
+        <linearGradient id="pathGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#fde68a" stop-opacity="0.35" />
+          <stop offset="14%" stop-color="#f7e3bb" />
+          <stop offset="100%" stop-color="#d4ad75" />
+        </linearGradient>
+
+        <!-- Water -->
+        <linearGradient id="lakeGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#38bdf8" />
+          <stop offset="20%" stop-color="#0ea5e9" />
+          <stop offset="60%" stop-color="#0284c7" />
+          <stop offset="100%" stop-color="#0c4a6e" />
+        </linearGradient>
+
+        <!-- Cottage & Trees -->
+        <linearGradient id="roofGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#ef4444" />
+          <stop offset="100%" stop-color="#991b1b" />
+        </linearGradient>
+        <linearGradient id="wallGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#fffbeb" />
+          <stop offset="100%" stop-color="#fde68a" />
+        </linearGradient>
+        <linearGradient id="barkGrad" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#78350f" />
+          <stop offset="50%" stop-color="#92400e" />
+          <stop offset="100%" stop-color="#451a03" />
+        </linearGradient>
+        <linearGradient id="canopyGradA" x1="0.2" y1="0" x2="0.8" y2="1">
+          <stop offset="0%" stop-color="#4ade80" />
+          <stop offset="45%" stop-color="#16a34a" />
+          <stop offset="100%" stop-color="#14532d" />
+        </linearGradient>
+        <linearGradient id="canopyGradB" x1="0.2" y1="0" x2="0.8" y2="1">
+          <stop offset="0%" stop-color="#86efac" />
+          <stop offset="45%" stop-color="#22c55e" />
+          <stop offset="100%" stop-color="#15803d" />
+        </linearGradient>
+        <linearGradient id="plankGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#d97706" />
+          <stop offset="100%" stop-color="#92400e" />
+        </linearGradient>
+
+        <!-- Character Gradients -->
+        <linearGradient id="skinLight" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#fcd9b8" />
+          <stop offset="65%" stop-color="#eeb587" />
+          <stop offset="100%" stop-color="#d89665" />
+        </linearGradient>
+        <linearGradient id="skinShadow" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#e4a270" />
+          <stop offset="100%" stop-color="#c47e4e" />
+        </linearGradient>
+        <linearGradient id="hairGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#334155" />
+          <stop offset="45%" stop-color="#1e293b" />
+          <stop offset="100%" stop-color="#0f172a" />
+        </linearGradient>
+        <linearGradient id="momKurtaGrad" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#2dd4bf" />
+          <stop offset="50%" stop-color="#0d9488" />
+          <stop offset="100%" stop-color="#115e59" />
+        </linearGradient>
+        <linearGradient id="momDupattaGrad" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#fde047" />
+          <stop offset="55%" stop-color="#f59e0b" />
+          <stop offset="100%" stop-color="#d97706" />
+        </linearGradient>
+        <linearGradient id="boyHoodieGrad" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#fb7185" />
+          <stop offset="55%" stop-color="#e11d48" />
+          <stop offset="100%" stop-color="#9f1239" />
+        </linearGradient>
+        <linearGradient id="boyDenimGrad" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#60a5fa" />
+          <stop offset="55%" stop-color="#2563eb" />
+          <stop offset="100%" stop-color="#1e3a8a" />
+        </linearGradient>
+        <linearGradient id="woodNoseGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#fde68a" />
+          <stop offset="30%" stop-color="#e6ab76" />
+          <stop offset="78%" stop-color="#c98048" />
+          <stop offset="100%" stop-color="#9a592b" />
+        </linearGradient>
+
+        <!-- Fire, Smoke & Glow -->
+        <linearGradient id="flameOuterGrad" x1="0" y1="1" x2="0" y2="0">
+          <stop offset="0%" stop-color="#b91c1c" />
+          <stop offset="40%" stop-color="#ea580c" />
+          <stop offset="82%" stop-color="#f97316" />
+          <stop offset="100%" stop-color="#fde047" />
+        </linearGradient>
+        <linearGradient id="flameMidGrad" x1="0" y1="1" x2="0" y2="0">
+          <stop offset="0%" stop-color="#f97316" />
+          <stop offset="55%" stop-color="#facc15" />
+          <stop offset="100%" stop-color="#fef08a" />
+        </linearGradient>
+        <linearGradient id="flameCoreGrad" x1="0" y1="1" x2="0" y2="0">
+          <stop offset="0%" stop-color="#fde047" />
+          <stop offset="100%" stop-color="#ffffff" />
+        </linearGradient>
+        <radialGradient id="fireHaloGrad" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#fb923c" stop-opacity="0.72" />
+          <stop offset="55%" stop-color="#ef4444" stop-opacity="0.28" />
+          <stop offset="100%" stop-color="#ef4444" stop-opacity="0" />
+        </radialGradient>
+
+        <!-- Filters -->
+        <filter id="softShadow" x="-20%" y="-20%" width="145%" height="150%">
+          <feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#0f172a" flood-opacity="0.26" />
+        </filter>
+        <filter id="bannerGlow" x="-25%" y="-35%" width="150%" height="175%">
+          <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#0f172a" flood-opacity="0.55" />
+          <feDropShadow dx="0" dy="0" stdDeviation="10" flood-color="#f43f5e" flood-opacity="0.45" />
+        </filter>
+        <filter id="fireBloom" x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur stdDeviation="8" result="blur" />
+          <feMerge>
+            <feMergeNode in="blur" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+
+        <!-- Waterline clip so submerged boy cuts cleanly at y = 528 -->
+        <clipPath id="aboveWaterClip">
+          <rect x="-120" y="-120" width="1480" height="648" />
+        </clipPath>
+      </defs>
+
+      <!-- ================================================================ -->
+      <!-- DYNAMIC CINEMATIC CAMERA RIG                                      -->
+      <!-- ================================================================ -->
+      <g id="cameraRig" transform="translate(0, 0) scale(1)">
+
+        <!-- 1. SKY & SUN ATMOSPHERE -->
+        <rect x="-120" y="-100" width="1480" height="630" fill="url(#skyGrad)" />
+        <g id="sunGroup" transform="translate(1035, 108)">
+          <circle cx="0" cy="0" r="170" fill="url(#sunGlow)" />
+          <circle cx="0" cy="0" r="46" fill="#fef08a" />
+          <circle cx="-10" cy="-10" r="24" fill="#fffbeb" opacity="0.65" />
+        </g>
+
+        <!-- Layered Volumetric Clouds -->
+        <g id="cloud1" transform="translate(185, 96)" opacity="0.94">
+          <path d="M -78,20 C -106,20 -106,-14 -72,-16 C -64,-52 -16,-58 4,-32 C 26,-54 68,-44 70,-12 C 98,-12 102,20 72,20 Z" fill="#e0f2fe" />
+          <path d="M -74,12 C -100,12 -100,-14 -70,-16 C -62,-50 -16,-56 4,-31 C 26,-52 66,-42 68,-12 C 94,-12 96,12 68,12 Z" fill="#ffffff" />
+        </g>
+        <g id="cloud2" transform="translate(650, 74)" opacity="0.88">
+          <path d="M -56,14 C -76,14 -76,-10 -52,-12 C -46,-38 -10,-42 4,-24 C 18,-38 48,-32 50,-8 C 70,-8 72,14 52,14 Z" fill="#e0f2fe" />
+          <path d="M -53,8 C -72,8 -72,-10 -50,-12 C -44,-36 -10,-40 4,-22 C 18,-36 46,-30 48,-8 C 66,-8 68,8 48,8 Z" fill="#ffffff" />
+        </g>
+
+        <!-- 2. SOFT ROLLING MOUNTAINS & WOODED RIDGES -->
+        <path d="M -120,445 Q 20,342 160,398 Q 315,310 475,388 Q 660,315 840,392 Q 1030,305 1210,382 L 1360,425 L 1360,540 L -120,540 Z" fill="url(#farMtnGrad)" />
+        <path d="M -120,448 Q 110,362 320,422 T 790,410 T 1360,390 L 1360,540 L -120,540 Z" fill="url(#farHillGrad)" />
+        <!-- Soft Scalloped Distant Woodland Silhouettes -->
+        <path d="M 520,432 Q 535,400 562,406 Q 584,380 612,398 Q 635,386 655,412 Q 672,404 685,432 Z" fill="#10b981" opacity="0.65" />
+        <path d="M 855,428 Q 875,392 904,400 Q 930,372 962,395 Q 988,386 1006,422 Z" fill="#10b981" opacity="0.65" />
+        <path d="M -120,475 Q 240,420 570,464 T 1360,455 L 1360,540 L -120,540 Z" fill="url(#midHillGrad)" />
+
+        <!-- 3. COZY STORYBOOK COTTAGE & PICKET FENCE -->
+        <g id="cottageGroup" transform="translate(65, 326)">
+          <rect x="116" y="-8" width="22" height="44" rx="2" fill="#b91c1c" stroke="#7f1d1d" stroke-width="2" />
+          <rect x="112" y="-12" width="30" height="8" rx="2" fill="#991b1b" stroke="#7f1d1d" stroke-width="1.8" />
+          <circle id="chimneySmoke1" cx="127" cy="-24" r="7" fill="#ffffff" opacity="0.45" />
+          <circle id="chimneySmoke2" cx="134" cy="-38" r="10" fill="#ffffff" opacity="0.32" />
+
+          <rect x="12" y="50" width="146" height="106" rx="4" fill="url(#wallGrad)" stroke="#92400e" stroke-width="2.5" />
+          <line x1="12" y1="86" x2="158" y2="86" stroke="#b45309" stroke-width="3" opacity="0.38" />
+          <polygon points="-8,56 85,-6 178,56" fill="url(#roofGrad)" stroke="#7f1d1d" stroke-width="2.8" stroke-linejoin="round" />
+          <path d="M 38,28 L 85,-6 L 132,28" fill="none" stroke="#fca5a5" stroke-width="2.5" opacity="0.45" />
+          <circle cx="85" cy="25" r="10" fill="#fef3c7" stroke="#92400e" stroke-width="2" />
+          <path d="M 67,156 L 67,108 A 18,16 0 0,1 103,108 L 103,156 Z" fill="#78350f" stroke="#451a03" stroke-width="2.2" />
+          <circle cx="96" cy="132" r="2.6" fill="#fbbf24" />
+          <g transform="translate(26, 94)">
+            <rect x="0" y="0" width="28" height="30" rx="3" fill="#bae6fd" stroke="#78350f" stroke-width="2.2" />
+            <line x1="14" y1="0" x2="14" y2="30" stroke="#78350f" stroke-width="1.8" />
+            <line x1="0" y1="15" x2="28" y2="15" stroke="#78350f" stroke-width="1.8" />
+            <rect x="-3" y="30" width="34" height="8" rx="2" fill="#92400e" />
+            <circle cx="5" cy="28" r="4" fill="#f43f5e" /><circle cx="14" cy="27" r="4.5" fill="#fbbf24" /><circle cx="23" cy="28" r="4" fill="#f472b6" />
+          </g>
+          <g transform="translate(116, 94)">
+            <rect x="0" y="0" width="28" height="30" rx="3" fill="#bae6fd" stroke="#78350f" stroke-width="2.2" />
+            <line x1="14" y1="0" x2="14" y2="30" stroke="#78350f" stroke-width="1.8" />
+            <line x1="0" y1="15" x2="28" y2="15" stroke="#78350f" stroke-width="1.8" />
+            <rect x="-3" y="30" width="34" height="8" rx="2" fill="#92400e" />
+            <circle cx="5" cy="28" r="4" fill="#fbbf24" /><circle cx="14" cy="27" r="4.5" fill="#f43f5e" /><circle cx="23" cy="28" r="4" fill="#38bdf8" />
+          </g>
+          <g transform="translate(-45, 130)" fill="#fffbeb" stroke="#cbd5e1" stroke-width="1.5">
+            <rect x="0" y="10" width="230" height="5" />
+            <rect x="0" y="24" width="230" height="5" />
+            <path d="M 4,34 L 4,6 L 10,0 L 16,6 L 16,34 Z" />
+            <path d="M 28,34 L 28,6 L 34,0 L 40,6 L 40,34 Z" />
+            <path d="M 52,34 L 52,6 L 58,0 L 64,6 L 64,34 Z" />
+            <path d="M 196,34 L 196,6 L 202,0 L 208,6 L 208,34 Z" />
+            <path d="M 220,34 L 220,6 L 226,0 L 232,6 L 232,34 Z" />
+          </g>
+        </g>
+
+        <!-- Sculpted Storybook Oak Tree (Left) — Organic Scalloped Canopy! -->
+        <g transform="translate(-14, 240)">
+          <path d="M 38,245 Q 48,165 44,102 L 70,102 Q 66,170 84,245 Q 60,252 38,245 Z" fill="url(#barkGrad)" stroke="#451a03" stroke-width="2" />
+          <path d="M 54,132 Q 82,106 98,98" stroke="#78350f" stroke-width="9" stroke-linecap="round" fill="none" />
+          <path d="M 48,144 Q 24,118 14,108" stroke="#78350f" stroke-width="8" stroke-linecap="round" fill="none" />
+          <!-- Shadow Canopy Back -->
+          <path d="M 4,136 C -16,134 -24,104 -4,90 C -12,64 14,42 36,48 C 44,16 88,16 96,48 C 120,44 140,70 128,94 C 146,112 132,142 104,138 C 80,152 30,152 4,136 Z" fill="#14532d" />
+          <!-- Mid Leaf Cluster -->
+          <path d="M 12,126 C -8,124 -14,96 4,84 C -2,58 22,38 42,44 C 50,14 90,14 96,44 C 118,40 132,64 122,88 C 136,104 122,130 98,128 C 76,140 34,140 12,126 Z" fill="url(#canopyGradA)" />
+          <!-- Sunlit Top Highlight Cluster -->
+          <path d="M 28,74 C 16,66 22,44 40,42 C 48,22 78,22 84,44 C 102,44 106,66 90,74 C 72,82 44,82 28,74 Z" fill="url(#canopyGradB)" opacity="0.72" />
+        </g>
+
+        <!-- Sculpted Lakeside Tree (Mid-Right) -->
+        <g transform="translate(596, 294)">
+          <path d="M 32,192 Q 36,136 35,88 L 54,88 Q 52,138 62,192 Z" fill="url(#barkGrad)" stroke="#451a03" stroke-width="1.8" />
+          <path d="M 42,108 Q 62,92 72,86" stroke="#78350f" stroke-width="6" stroke-linecap="round" fill="none" />
+          <path d="M 8,108 C -8,106 -12,82 4,72 C -2,50 18,34 34,38 C 42,16 74,16 80,40 C 98,38 110,58 100,76 C 112,90 100,112 80,110 C 60,120 26,120 8,108 Z" fill="#14532d" />
+          <path d="M 12,102 C -2,100 -6,78 8,68 C 4,48 22,34 36,38 C 44,18 72,18 78,38 C 94,36 104,54 96,72 C 106,84 96,104 78,102 C 58,112 28,112 12,102 Z" fill="url(#canopyGradA)" />
+          <path d="M 26,60 C 18,54 22,38 36,36 C 42,22 66,22 70,38 C 84,38 86,54 74,60 C 60,66 38,66 26,60 Z" fill="url(#canopyGradB)" opacity="0.68" />
+        </g>
+
+        <!-- 4. LIVING LAKE WITH BROKEN GOLDEN SHIMMER -->
+        <rect x="680" y="485" width="680" height="270" fill="url(#lakeGrad)" />
+        <!-- Broken Golden Sun Reflection Bars on Water -->
+        <g id="waterShimmers" opacity="0.72">
+          <rect x="975" y="498" width="96" height="4.5" rx="2.2" fill="#fef08a" opacity="0.65" />
+          <rect x="992" y="514" width="74" height="4.5" rx="2.2" fill="#fef08a" opacity="0.55" />
+          <rect x="968" y="534" width="110" height="4" rx="2" fill="#fef9c3" opacity="0.45" />
+          <rect x="985" y="562" width="82" height="4" rx="2" fill="#fef08a" opacity="0.38" />
+          <rect x="780" y="504" width="66" height="3.5" rx="1.8" fill="#e0f2fe" opacity="0.7" />
+          <rect x="835" y="578" width="76" height="4" rx="2" fill="#bae6fd" opacity="0.55" />
+          <rect x="895" y="638" width="90" height="4" rx="2" fill="#7dd3fc" opacity="0.45" />
+        </g>
+
+        <!-- Lily Pads, Lotus & Startled Frog -->
+        <g transform="translate(1118, 558)">
+          <ellipse cx="0" cy="4" rx="35" ry="12" fill="#0c4a6e" opacity="0.28" />
+          <path d="M 0,0 L 34,-7 A 34,13 0 1,0 30,8 Z" fill="#15803d" stroke="#14532d" stroke-width="1.6" />
+          <path d="M -18,-2 L 8,-1" stroke="#4ade80" stroke-width="1.5" opacity="0.5" />
+          <g id="lakeFrog" transform="translate(-4, -8)">
+            <ellipse cx="0" cy="4" rx="11" ry="8" fill="#4ade80" stroke="#15803d" stroke-width="1.6" />
+            <ellipse cx="0" cy="6" rx="7" ry="4.5" fill="#bbf7d0" />
+            <circle cx="-5" cy="-5" r="4.5" fill="#4ade80" stroke="#15803d" stroke-width="1.4" />
+            <circle cx="5" cy="-5" r="4.5" fill="#4ade80" stroke="#15803d" stroke-width="1.4" />
+            <circle cx="-5" cy="-5" r="2.2" fill="#ffffff" />
+            <circle cx="5" cy="-5" r="2.2" fill="#ffffff" />
+            <circle cx="-5.5" cy="-5" r="1.2" fill="#0f172a" />
+            <circle cx="4.5" cy="-5" r="1.2" fill="#0f172a" />
+            <path d="M -5,2 Q 0,5 5,2" stroke="#14532d" stroke-width="1.4" fill="none" stroke-linecap="round" />
+          </g>
+        </g>
+        <g transform="translate(1055, 608)">
+          <ellipse cx="0" cy="4" rx="27" ry="10" fill="#0c4a6e" opacity="0.26" />
+          <path d="M 0,0 L -26,-5 A 26,10 0 1,1 -22,6 Z" fill="#16a34a" stroke="#14532d" stroke-width="1.5" />
+          <path d="M -10,-3 Q -6,-15 0,-8 Q 6,-15 10,-3 Q 4,2 -10,-3 Z" fill="#f472b6" stroke="#db2777" stroke-width="1" />
+          <circle cx="0" cy="-6" r="2.5" fill="#fef08a" />
+        </g>
+
+        <!-- 5. MEADOW, SHORELINE & COBBLESTONE TRAIL -->
+        <path d="M -120,478 L 716,478 Q 765,480 772,510 Q 778,545 734,578 L 690,740 L -120,740 Z" fill="url(#meadowGrad)" />
+        <path d="M 696,482 Q 748,484 756,512 Q 762,545 720,578 L 678,740 L 652,740 L 694,574 Q 736,542 732,512 Q 726,492 684,490 Z" fill="#eab676" opacity="0.82" />
+        <path d="M -120,498 L 674,498 Q 716,500 720,520 Q 722,540 684,548 L -120,552 Z" fill="url(#pathGrad)" />
+        <path d="M -120,498 L 674,498 Q 716,500 720,520" stroke="#c89d66" stroke-width="3" fill="none" />
+        <g fill="#c9a573" opacity="0.55">
+          <ellipse cx="140" cy="524" rx="16" ry="5" /><ellipse cx="176" cy="534" rx="12" ry="4" />
+          <ellipse cx="388" cy="536" rx="18" ry="5.5" /><ellipse cx="424" cy="522" rx="11" ry="4" />
+          <ellipse cx="592" cy="532" rx="16" ry="5" /><ellipse cx="640" cy="518" rx="13" ry="4" />
+        </g>
+
+        <!-- Cattails -->
+        <g transform="translate(718, 492)">
+          <path d="M 0,16 Q -6,-14 -12,-38" stroke="#15803d" stroke-width="3.2" fill="none" stroke-linecap="round" />
+          <rect x="-15.5" y="-44" width="6.5" height="17" rx="3.2" fill="#78350f" transform="rotate(-12 -12 -36)" />
+          <path d="M 10,18 Q 14,-8 20,-32" stroke="#16a34a" stroke-width="3" fill="none" stroke-linecap="round" />
+          <rect x="16.5" y="-38" width="6" height="15" rx="3" fill="#78350f" transform="rotate(11 20 -30)" />
+          <path d="M 5,17 Q 3,-18 6,-42" stroke="#22c55e" stroke-width="2.4" fill="none" stroke-linecap="round" />
+        </g>
+
+        <!-- Wobbling Wooden Lake Sign -->
+        <g id="lakeSign" transform="translate(662, 488)">
+          <rect x="-5" y="-56" width="10" height="62" rx="2.5" fill="#78350f" stroke="#451a03" stroke-width="1.8" />
+          <path d="M -38,-54 L 26,-54 L 38,-40 L 26,-26 L -38,-26 Z" fill="#fef3c7" stroke="#92400e" stroke-width="2.2" stroke-linejoin="round" />
+          <text x="-3" y="-36" text-anchor="middle" font-size="13.5" font-weight="900" fill="#0369a1" letter-spacing="0.4">LAKE →</text>
+        </g>
+
+        <!-- Perspective Wooden Pier -->
+        <g transform="translate(696, 510)">
+          <rect x="52" y="24" width="10" height="22" rx="3" fill="#0c4a6e" opacity="0.4" />
+          <rect x="12" y="24" width="10" height="20" rx="3" fill="#0c4a6e" opacity="0.4" />
+          <rect x="12" y="6" width="10" height="34" rx="2.5" fill="#78350f" stroke="#451a03" stroke-width="1.8" />
+          <rect x="52" y="6" width="10" height="38" rx="2.5" fill="#78350f" stroke="#451a03" stroke-width="1.8" />
+          <path d="M -6,2 L 76,2 L 82,16 L -10,16 Z" fill="url(#plankGrad)" stroke="#451a03" stroke-width="2" stroke-linejoin="round" />
+          <line x1="14" y1="2" x2="12" y2="16" stroke="#451a03" stroke-width="1.6" />
+          <line x1="34" y1="2" x2="34" y2="16" stroke="#451a03" stroke-width="1.6" />
+          <line x1="54" y1="2" x2="56" y2="16" stroke="#451a03" stroke-width="1.6" />
+          <rect x="66" y="-12" width="10" height="24" rx="3" fill="#92400e" stroke="#451a03" stroke-width="1.8" />
+          <ellipse cx="71" cy="2" rx="7" ry="3" fill="none" stroke="#fde68a" stroke-width="2.5" />
+        </g>
+
+        <!-- Foreground Grass Tufts & Daisies -->
+        <g transform="translate(125, 588)">
+          <path d="M -8,8 L -12,-4 L -4,5 L 0,-8 L 4,5 L 12,-3 L 8,8 Z" fill="#15803d" />
+          <circle cx="0" cy="-10" r="3.5" fill="#ffffff" /><circle cx="-5" cy="-7" r="3.5" fill="#ffffff" /><circle cx="5" cy="-7" r="3.5" fill="#ffffff" />
+          <circle cx="0" cy="-7" r="3.5" fill="#facc15" />
+        </g>
+        <g transform="translate(362, 604)">
+          <path d="M -8,8 L -11,-4 L -3,5 L 0,-7 L 4,5 L 11,-4 L 8,8 Z" fill="#15803d" />
+          <circle cx="-4" cy="-8" r="3.5" fill="#f472b6" /><circle cx="4" cy="-8" r="3.5" fill="#f472b6" /><circle cx="0" cy="-12" r="3.5" fill="#f472b6" />
+          <circle cx="0" cy="-8" r="3" fill="#fef08a" />
+        </g>
+        <g transform="translate(555, 582)">
+          <path d="M -8,8 L -12,-4 L -4,5 L 0,-8 L 4,5 L 12,-3 L 8,8 Z" fill="#15803d" />
+          <circle cx="0" cy="-10" r="3.5" fill="#ffffff" /><circle cx="-5" cy="-7" r="3.5" fill="#ffffff" /><circle cx="5" cy="-7" r="3.5" fill="#ffffff" />
+          <circle cx="0" cy="-7" r="3.5" fill="#fbbf24" />
+        </g>
+
+        <!-- ================= GROUND SHADOWS & FIRE LIGHT GLOW ================= -->
+        <ellipse id="momShadow" cx="272" cy="522" rx="46" ry="11" fill="#0f172a" opacity="0.24" />
+        <ellipse id="boyShadow" cx="485" cy="522" rx="38" ry="10" fill="#0f172a" opacity="0.24" />
+        <ellipse id="fireFloorGlow" cx="485" cy="522" rx="74" ry="20" fill="url(#fireHaloGrad)" opacity="0" />
+
+        <!-- ================= POOLED SPRINT DUST / SPEED WEDGES ================= -->
+        <g id="sprintVfx" opacity="0"></g>
+
+        <!-- ================= MOTHER CHARACTER (x=272, ground y=520, facing right) ================= -->
+        <g id="momGroup" transform="translate(272, 520)">
+          <!-- Legs & Gold Sandals -->
+          <path d="M -13,-56 L -13,-6" stroke="#1e293b" stroke-width="11.5" stroke-linecap="round" />
+          <path d="M 11,-56 L 11,-6" stroke="#1e293b" stroke-width="11.5" stroke-linecap="round" />
+          <ellipse cx="-10" cy="-2" rx="13" ry="5.5" fill="#7c2d12" stroke="#451a03" stroke-width="1.5" />
+          <g id="momTapFoot" transform="translate(14, -2) rotate(0)">
+            <ellipse cx="0" cy="0" rx="13" ry="5.5" fill="#7c2d12" stroke="#451a03" stroke-width="1.5" />
+          </g>
+
+          <!-- Graceful Hanging Back Pallu (behind back shoulder!) -->
+          <path d="M -18,-144 Q -36,-116 -34,-54 Q -24,-46 -14,-54 Q -18,-106 -8,-138 Z" fill="url(#momDupattaGrad)" stroke="#b45309" stroke-width="1.5" />
+
+          <!-- Embroidered Kurta Body (clean waist & flare!) -->
+          <path d="M -20,-148 Q 0,-154 20,-148 L 28,-42 Q 0,-32 -28,-42 Z" fill="url(#momKurtaGrad)" stroke="#0f4c45" stroke-width="2" />
+          <path d="M -27,-50 Q 0,-41 27,-50" stroke="#fbbf24" stroke-width="4.2" fill="none" />
+          <path d="M -26,-56 Q 0,-48 26,-56" stroke="#fde047" stroke-width="1.6" fill="none" stroke-dasharray="4 4" />
+          <path d="M -10,-148 Q 0,-132 10,-148" stroke="#fde047" stroke-width="2.8" fill="none" />
+          <!-- Elegant Shoulder-to-Waist Sash Fold (slim, tailored!) -->
+          <path d="M -19,-146 Q -2,-128 21,-108 Q 22,-98 16,-94 Q -6,-116 -22,-136 Z" fill="url(#momDupattaGrad)" stroke="#b45309" stroke-width="1.3" />
+
+          <!-- ARM POSE 1: Hand on Hip + Expressive Gesture (3/4 sleeve + skin forearm + thumb/fingers) -->
+          <g id="momArmsListen">
+            <!-- Back arm on hip -->
+            <path d="M -17,-138 Q -35,-120 -28,-98" stroke="#0f766e" stroke-width="13.5" stroke-linecap="round" fill="none" />
+            <path d="M -28,-98 Q -22,-88 -14,-90" stroke="url(#skinLight)" stroke-width="9.5" stroke-linecap="round" fill="none" />
+            <ellipse cx="-12" cy="-90" rx="6.5" ry="5" fill="url(#skinLight)" stroke="#9a592b" stroke-width="1.1" />
+            <!-- Front arm gesturing -->
+            <path d="M 16,-138 Q 28,-124 35,-122" stroke="#14b8a6" stroke-width="13.5" stroke-linecap="round" fill="none" />
+            <path d="M 35,-122 L 48,-131" stroke="url(#skinLight)" stroke-width="9" stroke-linecap="round" fill="none" />
+            <circle cx="38" cy="-124" r="3.4" fill="none" stroke="#fbbf24" stroke-width="2.4" />
+            <g transform="translate(50, -133) rotate(-25)">
+              <ellipse cx="0" cy="0" rx="6.8" ry="5.2" fill="url(#skinLight)" stroke="#9a592b" stroke-width="1.1" />
+              <ellipse cx="-1" cy="-6" rx="2.6" ry="4.2" fill="url(#skinLight)" stroke="#9a592b" stroke-width="1" />
+            </g>
+          </g>
+
+          <!-- ARM POSE 2: Skeptical Crossed Arms -->
+          <g id="momArmsFolded" opacity="0">
+            <path d="M -17,-136 Q -31,-114 -10,-105" stroke="#0f766e" stroke-width="13" stroke-linecap="round" fill="none" />
+            <path d="M -10,-105 L 14,-104" stroke="url(#skinLight)" stroke-width="9.5" stroke-linecap="round" fill="none" />
+            <path d="M 17,-136 Q 31,-116 12,-109" stroke="#14b8a6" stroke-width="13" stroke-linecap="round" fill="none" />
+            <path d="M 12,-109 L -14,-108" stroke="url(#skinLight)" stroke-width="9.5" stroke-linecap="round" fill="none" />
+            <ellipse cx="-16" cy="-108" rx="6.5" ry="4.8" fill="url(#skinLight)" stroke="#9a592b" stroke-width="1.1" />
+            <ellipse cx="16" cy="-104" rx="6.5" ry="4.8" fill="url(#skinLight)" stroke="#9a592b" stroke-width="1.1" />
+          </g>
+
+          <!-- ARM POSE 3: Shocked Hands on Cheeks -->
+          <g id="momArmsGasp" opacity="0">
+            <path d="M -17,-136 Q -32,-144 -26,-156" stroke="#0f766e" stroke-width="12.5" stroke-linecap="round" fill="none" />
+            <path d="M -26,-156 L -18,-170" stroke="url(#skinLight)" stroke-width="9" stroke-linecap="round" fill="none" />
+            <path d="M 17,-136 Q 34,-144 29,-156" stroke="#14b8a6" stroke-width="12.5" stroke-linecap="round" fill="none" />
+            <path d="M 29,-156 L 22,-170" stroke="url(#skinLight)" stroke-width="9" stroke-linecap="round" fill="none" />
+            <ellipse cx="-17" cy="-172" rx="6" ry="7.2" fill="url(#skinLight)" stroke="#9a592b" stroke-width="1.1" />
+            <ellipse cx="22" cy="-172" rx="6" ry="7.2" fill="url(#skinLight)" stroke="#9a592b" stroke-width="1.1" />
+          </g>
+
+          <!-- Mom Head & Hair -->
+          <g id="momHead" transform="translate(0, -178)">
+            <rect x="-6.5" y="18" width="13" height="16" rx="5" fill="url(#skinShadow)" />
+            <circle cx="-26" cy="-2" r="15" fill="#1e1b4b" stroke="#0f172a" stroke-width="1.6" />
+            <circle cx="-18" cy="-10" r="4.5" fill="#fef08a" />
+            <circle cx="-15" cy="-3" r="3.8" fill="#ffffff" />
+            <circle cx="-18" cy="4" r="4" fill="#fef08a" />
+
+            <!-- Face Contour (warmer oval + soft jaw) -->
+            <path d="M -21,-6 C -21,-28 2,-32 18,-22 C 28,-14 28,12 17,22 C 6,31 -17,27 -21,6 Z" fill="url(#skinLight)" stroke="#a86a3d" stroke-width="1.6" />
+            <path d="M -23,-6 C -23,-31 6,-38 24,-21 C 27,-17 24,-9 20,-10 C 8,-19 -10,-15 -17,3 C -20,3 -23,0 -23,-6 Z" fill="#1e1b4b" />
+            <circle cx="15" cy="-9" r="2.2" fill="#e11d48" />
+            <ellipse cx="12" cy="7" rx="5.5" ry="3.2" fill="#fb7185" opacity="0.28" />
+            <g id="momEarring" transform="translate(-14, 9)">
+              <circle cx="0" cy="0" r="2.2" fill="#fbbf24" />
+              <path d="M -4,6 L 0,1 L 4,6 Z" fill="#fbbf24" stroke="#b45309" stroke-width="1" />
+            </g>
+
+            <!-- Mom Expressive Eyes -->
+            <g id="momEyesGroup">
+              <ellipse cx="5" cy="-2" rx="4.2" ry="5" fill="#ffffff" stroke="#1e293b" stroke-width="1.2" />
+              <ellipse cx="19" cy="-2" rx="3.8" ry="4.8" fill="#ffffff" stroke="#1e293b" stroke-width="1.2" />
+              <circle id="momPupilL" cx="6.2" cy="-2" r="2.4" fill="#3b1f0e" />
+              <circle id="momPupilR" cx="20" cy="-2" r="2.2" fill="#3b1f0e" />
+              <circle cx="6.9" cy="-3.1" r="0.9" fill="#ffffff" />
+              <circle cx="20.6" cy="-3.1" r="0.9" fill="#ffffff" />
+              <path id="momLidL" d="M 0,-7 L 10,-7" stroke="#eeb587" stroke-width="0" stroke-linecap="round" />
+              <path id="momLidR" d="M 14,-7 L 24,-7" stroke="#eeb587" stroke-width="0" stroke-linecap="round" />
+              <path id="momBrowL" d="M 0,-11 Q 5,-15 10,-11" stroke="#1e1b4b" stroke-width="2.5" fill="none" stroke-linecap="round" />
+              <path id="momBrowR" d="M 14,-11 Q 19,-15 24,-11" stroke="#1e1b4b" stroke-width="2.5" fill="none" stroke-linecap="round" />
+            </g>
+
+            <path d="M 15,0 Q 19,4 15,6" stroke="#b47544" stroke-width="1.6" fill="none" stroke-linecap="round" />
+            <path id="momMouth" d="M 7,14 Q 13,16 19,13" stroke="#9f1239" stroke-width="2.5" fill="none" stroke-linecap="round" />
+            <ellipse id="momMouthO" cx="14" cy="15" rx="5.2" ry="7.2" fill="#7f1d1d" stroke="#450a0a" stroke-width="1.5" opacity="0" />
+          </g>
+        </g>
+
+        <!-- ================= BOY CHARACTER (clipped at y=528) ================= -->
+        <g id="boyClipWrap" clip-path="url(#aboveWaterClip)">
+          <g id="boyGroup" transform="translate(485, 520)">
+            <g id="boyFlip" transform="scale(1, 1)">
+
+              <!-- TAILORED DENIM JEANS LEGS + HIGH-TOP SNEAKERS -->
+              <g id="boyLegBack" transform="translate(-7, -56)">
+                <path d="M -7,0 L 8,0 L 6,46 L -9,46 Z" fill="#1e40af" stroke="#1e3a8a" stroke-width="1.6" stroke-linejoin="round" />
+                <rect x="-10" y="42" width="17" height="5" rx="2" fill="#60a5fa" stroke="#1e3a8a" stroke-width="1.2" />
+                <g transform="translate(-3, 51)">
+                  <path d="M -12,0 C -12,-7 9,-7 10,0 L 10,5 L -12,5 Z" fill="#dc2626" stroke="#7f1d1d" stroke-width="1.6" />
+                  <path d="M -12,0 C -12,-4 -5,-6 -3,0 Z" fill="#ffffff" />
+                  <line x1="-12" y1="5" x2="10" y2="5" stroke="#ffffff" stroke-width="3" stroke-linecap="round" />
+                </g>
+              </g>
+
+              <g id="boyLegFront" transform="translate(8, -56)">
+                <path d="M -7,0 L 8,0 L 9,46 L -6,46 Z" fill="#2563eb" stroke="#1e3a8a" stroke-width="1.6" stroke-linejoin="round" />
+                <rect x="-7" y="42" width="17" height="5" rx="2" fill="#93c5fd" stroke="#1e3a8a" stroke-width="1.2" />
+                <g transform="translate(2, 51)">
+                  <path d="M -12,0 C -12,-7 9,-7 10,0 L 10,5 L -12,5 Z" fill="#ef4444" stroke="#7f1d1d" stroke-width="1.6" />
+                  <path d="M -12,0 C -12,-4 -5,-6 -3,0 Z" fill="#ffffff" />
+                  <line x1="-12" y1="5" x2="10" y2="5" stroke="#ffffff" stroke-width="3" stroke-linecap="round" />
+                </g>
+              </g>
+
+              <!-- Tapered Denim Pelvis + Stitching + Burn Hole -->
+              <path d="M -18,-74 L 19,-74 L 20,-52 Q 0,-46 -19,-52 Z" fill="url(#boyDenimGrad)" stroke="#1e3a8a" stroke-width="1.8" />
+              <rect x="6" y="-68" width="10" height="10" rx="2" fill="none" stroke="#93c5fd" stroke-width="1.4" opacity="0.85" />
+              <rect x="-19" y="-77" width="39" height="5.5" rx="2" fill="#451a03" />
+              <rect x="-5" y="-78" width="8" height="7" rx="1.5" fill="#fbbf24" stroke="#b45309" stroke-width="1" />
+
+              <g id="scorchSpot" opacity="0" transform="translate(15, -60)">
+                <path d="M -6,-5 Q 2,-10 8,-4 Q 12,4 5,9 Q -4,11 -8,4 Z" fill="#18181b" stroke="#ea580c" stroke-width="1.8" />
+                <circle cx="2" cy="1" r="3" fill="#f97316" />
+              </g>
+
+              <!-- === BILLOWING SMOKE & ROARING 3-LAYER PANTS FIRE === -->
+              <g id="pantsFireGlow" opacity="0" transform="translate(18, -62)">
+                <circle cx="0" cy="0" r="68" fill="url(#fireHaloGrad)" />
+              </g>
+              <g id="pantsSmokeGroup" opacity="0"></g>
+              <g id="pantsFire" opacity="0" transform="translate(18, -58)" filter="url(#fireBloom)">
+                <path d="M -6,12 C -15,-8 -6,-34 10,-54 C 7,-31 22,-37 28,-62 C 41,-37 42,-12 30,9 C 20,21 2,21 -6,12 Z" fill="url(#flameOuterGrad)" />
+                <path d="M 1,10 C -4,-6 3,-24 14,-37 C 13,-21 23,-25 25,-42 C 33,-22 30,-4 20,8 C 14,15 5,15 1,10 Z" fill="url(#flameMidGrad)" />
+                <path d="M 6,8 C 4,-2 8,-14 15,-22 C 16,-12 22,-15 23,-25 C 27,-12 25,-1 19,6 C 15,11 9,11 6,8 Z" fill="url(#flameCoreGrad)" />
+              </g>
+              <g id="fireEmbersGroup" opacity="0"></g>
+
+              <!-- Back Arm (Short Red Sleeve + Skin Forearm + Thumb/Fingers!) -->
+              <g id="boyArmBack" transform="translate(-14, -112)">
+                <path d="M 2,-5 L -12,2 L -8,13 L 6,6 Z" fill="#be123c" stroke="#881337" stroke-width="1.5" stroke-linejoin="round" />
+                <path d="M -9,7 L -24,16" stroke="url(#skinShadow)" stroke-width="9" stroke-linecap="round" fill="none" />
+                <g transform="translate(-26, 17)">
+                  <ellipse cx="0" cy="0" rx="6.2" ry="4.8" fill="url(#skinShadow)" stroke="#9a592b" stroke-width="1.1" />
+                  <ellipse cx="1" cy="-5" rx="2.4" ry="3.8" fill="url(#skinShadow)" stroke="#9a592b" stroke-width="1" />
+                </g>
+              </g>
+
+              <!-- Sporty Hoodie/Tee Torso -->
+              <path d="M -19,-120 Q 0,-128 19,-120 L 20,-74 L -19,-74 Z" fill="url(#boyHoodieGrad)" stroke="#881337" stroke-width="1.8" />
+              <path d="M -10,-122 Q 0,-113 10,-122" stroke="#ffe4e6" stroke-width="3" fill="none" stroke-linecap="round" />
+              <rect x="-19" y="-101" width="39" height="8" fill="#fef08a" opacity="0.95" />
+              <rect x="-19" y="-91" width="39" height="3.2" fill="#ffffff" opacity="0.9" />
+
+              <!-- Front Arm (Short Red Sleeve + Skin Forearm + Thumb/Fingers!) -->
+              <g id="boyArmFront" transform="translate(14, -112)">
+                <path d="M -4,-5 L 12,4 L 7,15 L -7,7 Z" fill="#fb7185" stroke="#be123c" stroke-width="1.5" stroke-linejoin="round" />
+                <path d="M 9,9 L 18,26" stroke="url(#skinLight)" stroke-width="9.5" stroke-linecap="round" fill="none" />
+                <g transform="translate(19, 28) rotate(25)">
+                  <ellipse cx="0" cy="0" rx="6.4" ry="5" fill="url(#skinLight)" stroke="#9a592b" stroke-width="1.1" />
+                  <ellipse cx="-2" cy="-5.2" rx="2.4" ry="4" fill="url(#skinLight)" stroke="#9a592b" stroke-width="1" />
+                </g>
+              </g>
+
+              <!-- ================= BOY HEAD, TOUSLED HAIR & PINOCCHIO NOSE ================= -->
+              <g id="boyHead" transform="translate(0, -148)">
+                <rect x="-6.5" y="18" width="13" height="14" rx="4.5" fill="url(#skinShadow)" />
+                <path d="M -26,-2 C -27,-28 -4,-34 15,-26 C 30,-19 31,12 20,23 C 8,32 -16,30 -24,18 C -27,12 -26,4 -26,-2 Z" fill="url(#skinLight)" stroke="#a86a3d" stroke-width="1.6" />
+                <circle cx="25" cy="3" r="6.8" fill="url(#skinLight)" stroke="#a86a3d" stroke-width="1.5" />
+                <path d="M 24,0 Q 27,3 24,6" stroke="#c47e4e" stroke-width="1.5" fill="none" stroke-linecap="round" />
+
+                <!-- Tousled Layered Hair with Playful Spiky Bangs -->
+                <path d="M -25,-6 C -30,-31 -6,-39 16,-31 C 32,-25 34,-4 27,8 C 23,-3 18,-12 8,-14 L 1,-8 L -3,-16 L -12,-7 L -14,-15 L -22,-8 Z" fill="url(#hairGrad)" />
+                <path id="boyCowlick" d="M -4,-32 Q -13,-47 2,-41 Q 8,-50 14,-32 Z" fill="#1e293b" />
+                <path d="M -14,-24 Q 0,-30 14,-24" stroke="#475569" stroke-width="2.8" fill="none" stroke-linecap="round" opacity="0.65" />
+
+                <!-- Soggy Wet Strands (Beat 6 in lake) -->
+                <g id="wetHair" opacity="0">
+                  <path d="M -23,-10 Q -28,-2 -24,6" stroke="#0f172a" stroke-width="3.2" stroke-linecap="round" fill="none" />
+                  <path d="M 16,-16 Q 20,-7 17,4" stroke="#0f172a" stroke-width="3.4" stroke-linecap="round" fill="none" />
+                  <path d="M 24,-10 Q 29,-1 26,9" stroke="#0f172a" stroke-width="3" stroke-linecap="round" fill="none" />
+                  <circle cx="-24" cy="10" r="2.6" fill="#bae6fd" />
+                  <circle cx="17" cy="8" r="2.2" fill="#e0f2fe" />
+                </g>
+
+                <ellipse cx="-10" cy="10" rx="5.8" ry="3.2" fill="#fb7185" opacity="0.32" />
+
+                <!-- Expressive Eyes with Clean Semi-Circle Eyelids for Blinks / Wet Defeat -->
+                <g id="boyEyes">
+                  <ellipse cx="-16" cy="-4" rx="5.2" ry="6" fill="#ffffff" stroke="#1e293b" stroke-width="1.3" />
+                  <ellipse cx="-2" cy="-4" rx="5.5" ry="6.2" fill="#ffffff" stroke="#1e293b" stroke-width="1.3" />
+                  <circle id="boyPupilL" cx="-17.6" cy="-4" r="2.9" fill="#3b1f0e" />
+                  <circle id="boyPupilR" cx="-3.6" cy="-4" r="3.0" fill="#3b1f0e" />
+                  <circle cx="-18.6" cy="-5.4" r="1.1" fill="#ffffff" />
+                  <circle cx="-4.6" cy="-5.4" r="1.1" fill="#ffffff" />
+                  <!-- Clean half-lids (filled skin tone covering top of sclera cleanly!) -->
+                  <g id="boyHalfLids" opacity="0">
+                    <path d="M -21.5,-4 A 5.5,6 0 0,1 -10.5,-4 Z" fill="#eeb587" stroke="#9a592b" stroke-width="1.3" />
+                    <path d="M -7.8,-4 A 5.8,6.2 0 0,1 3.8,-4 Z" fill="#eeb587" stroke="#9a592b" stroke-width="1.3" />
+                  </g>
+                  <path id="boyBrowL" d="M -22,-13 Q -16,-17 -11,-13" stroke="#1e293b" stroke-width="2.5" fill="none" stroke-linecap="round" />
+                  <path id="boyBrowR" d="M -8,-13 Q -2,-17 3,-13" stroke="#1e293b" stroke-width="2.5" fill="none" stroke-linecap="round" />
+                </g>
+
+                <!-- Nervous Sweat Drop -->
+                <path id="boySweat" d="M 12,-14 C 12,-14 18,-5 18,-1 A 6,6 0 1,1 6,-1 C 6,-5 12,-14 12,-14 Z" fill="#38bdf8" stroke="#0284c7" stroke-width="1.4" opacity="0" />
+
+                <!-- Mouths -->
+                <path id="boyMouthLine" d="M -16,15 Q -10,20 -3,15" stroke="#7f1d1d" stroke-width="2.6" fill="none" stroke-linecap="round" />
+                <g id="boyMouthOpenGroup" opacity="0">
+                  <ellipse id="boyMouthCavity" cx="-11" cy="16" rx="7.2" ry="7.8" fill="#7f1d1d" stroke="#450a0a" stroke-width="1.5" />
+                  <path d="M -16,11 Q -11,13 -6,11 Z" fill="#ffffff" />
+                  <ellipse cx="-11" cy="20.5" rx="4.2" ry="2.6" fill="#fb7185" />
+                </g>
+
+                <!-- === PINOCCHIO NOSE === -->
+                <g id="noseGroup" transform="translate(-19, 5) rotate(0)">
+                  <rect id="noseShaft" x="-8" y="-4.5" width="11" height="9" rx="4.5" fill="url(#woodNoseGrad)" stroke="#9a592b" stroke-width="1.6" />
+                  <line id="noseSheen" x1="-5" y1="-2" x2="0" y2="-2" stroke="#fef3c7" stroke-width="1.5" stroke-linecap="round" opacity="0.72" />
+                  <line id="noseRing1" x1="-30" y1="-3.8" x2="-30" y2="3.8" stroke="#9a592b" stroke-width="1.5" opacity="0" />
+                  <line id="noseRing2" x1="-60" y1="-3.8" x2="-60" y2="3.8" stroke="#9a592b" stroke-width="1.5" opacity="0" />
+                  <line id="noseRing3" x1="-92" y1="-3.8" x2="-92" y2="3.8" stroke="#9a592b" stroke-width="1.5" opacity="0" />
+                  <line id="noseRing4" x1="-124" y1="-3.8" x2="-124" y2="3.8" stroke="#9a592b" stroke-width="1.5" opacity="0" />
+
+                  <g id="noseSprout" opacity="0" transform="translate(-145, 0)">
+                    <path d="M 2,-3 Q -5,-16 -16,-19" stroke="#15803d" stroke-width="2.6" fill="none" stroke-linecap="round" />
+                    <path d="M -5,-12 Q 2,-20 9,-18" stroke="#15803d" stroke-width="2.2" fill="none" stroke-linecap="round" />
+                    <ellipse cx="-17" cy="-20" rx="9" ry="4.6" fill="#22c55e" stroke="#15803d" stroke-width="1.3" transform="rotate(-24 -17 -20)" />
+                    <ellipse cx="10" cy="-19" rx="7.5" ry="3.8" fill="#4ade80" stroke="#15803d" stroke-width="1.3" transform="rotate(22 10 -19)" />
+                    <ellipse cx="-2" cy="-22" rx="6" ry="3" fill="#86efac" stroke="#15803d" stroke-width="1.1" transform="rotate(-6 -2 -22)" />
+                  </g>
+                </g>
+              </g>
+            </g>
+          </g>
+        </g>
+
+        <!-- Curious Monarch Butterfly -->
+        <g id="butterflyGroup" opacity="0" transform="translate(320, 340)">
+          <ellipse cx="-6" cy="-6" rx="8" ry="5" fill="#fb923c" stroke="#1e293b" stroke-width="1.3" transform="rotate(-28 -6 -6)" />
+          <ellipse cx="6" cy="-6" rx="8" ry="5" fill="#fbbf24" stroke="#1e293b" stroke-width="1.3" transform="rotate(28 6 -6)" />
+          <ellipse cx="0" cy="-2" rx="2" ry="6" fill="#1e293b" />
+        </g>
+
+        <!-- ================= LAKE OVERLAY (Ripples, Curling Splash Crown, Droplets, Steam) ================= -->
+        <g id="lakeRipples" opacity="0" transform="translate(955, 538)">
+          <ellipse id="ripple1" cx="0" cy="0" rx="32" ry="7.5" fill="none" stroke="#ffffff" stroke-width="3" opacity="0.9" />
+          <ellipse id="ripple2" cx="0" cy="0" rx="58" ry="13" fill="none" stroke="#bae6fd" stroke-width="2.4" opacity="0.8" />
+          <ellipse id="ripple3" cx="0" cy="0" rx="88" ry="19" fill="none" stroke="#7dd3fc" stroke-width="1.8" opacity="0.65" />
+        </g>
+
+        <!-- Stylized Curling Wave Splash Plume (curling crests, NOT straight paper triangles!) -->
+        <g id="splashGroup" opacity="0" transform="translate(955, 526)">
+          <path d="M -86,2 C -98,-32 -88,-84 -58,-88 C -46,-90 -52,-68 -46,-54 C -40,-76 -26,-116 -6,-122 C 12,-128 8,-86 12,-58 C 22,-84 42,-104 62,-88 C 78,-74 62,-54 58,-38 C 72,-54 92,-44 86,2 Z" fill="#e0f2fe" stroke="#38bdf8" stroke-width="2.6" stroke-linejoin="round" />
+          <path d="M -54,2 C -62,-24 -52,-54 -34,-56 C -24,-56 -24,-34 -18,-26 C -14,-54 -4,-84 8,-82 C 18,-80 14,-44 18,-28 C 28,-50 48,-60 56,-42 C 62,-28 54,-10 50,2 Z" fill="#ffffff" opacity="0.96" />
+          <ellipse cx="0" cy="3" rx="84" ry="13" fill="#ffffff" opacity="0.98" />
+          <ellipse cx="0" cy="6" rx="92" ry="16" fill="none" stroke="#bae6fd" stroke-width="3" />
+        </g>
+
+        <g id="splashDropletsGroup" opacity="0"></g>
+
+        <!-- Billowing Fluffy Steam Cloud + Hiss Text (Beat 6) -->
+        <g id="steamGroup" opacity="0" transform="translate(955, 456)">
+          <g fill="#ffffff" opacity="0.86">
+            <circle cx="-20" cy="4" r="14" /><circle cx="-4" cy="-12" r="18" /><circle cx="18" cy="-4" r="15" />
+            <circle cx="-10" cy="-34" r="14" /><circle cx="14" cy="-32" r="16" />
+            <circle cx="2" cy="-52" r="11" />
+          </g>
+          <text x="4" y="-72" text-anchor="middle" font-size="20" font-weight="900" font-style="italic" fill="#ffffff" stroke="#0369a1" stroke-width="1.2">PFFFFF~</text>
+        </g>
+
+        <!-- ================= COMIC SPEECH BUBBLES ================= -->
+        <g id="bubbleGibberish" opacity="0" transform="translate(510, 290)" filter="url(#softShadow)">
+          <rect x="-120" y="-52" width="240" height="84" rx="28" fill="#ffffff" stroke="#1e293b" stroke-width="3.2" />
+          <polygon points="-24,30 -44,54 -2,30" fill="#ffffff" stroke="#1e293b" stroke-width="3.2" stroke-linejoin="round" />
+          <rect x="-26" y="25" width="27" height="9" fill="#ffffff" />
+          <g id="gibberishRow1" fill="none" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M -96,-24 C -91,-36 -83,-12 -77,-24 C -71,-36 -63,-12 -57,-24 C -51,-36 -43,-12 -37,-24" stroke="#1e293b" stroke-width="3.4" />
+            <path d="M -22,-31 L -9,-18 M -9,-31 L -22,-18 M -15.5,-34 L -15.5,-15" stroke="#e11d48" stroke-width="3" />
+            <path d="M 4,-24 C 9,-36 19,-34 19,-24 C 19,-15 9,-15 11,-24 C 20,-33 32,-14 41,-24 C 49,-34 57,-14 65,-24" stroke="#0284c7" stroke-width="3.4" />
+            <path d="M 76,-32 L 93,-27 L 80,-20 L 96,-14" stroke="#d97706" stroke-width="3.2" />
+          </g>
+          <g id="gibberishRow2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M -92,6 C -87,-5 -77,-5 -77,6 C -77,15 -86,15 -84,6 C -75,-3 -65,15 -54,6 C -45,-4 -36,15 -27,6" stroke="#7c3aed" stroke-width="3.4" />
+            <path d="M -12,-1 C -4,-9 6,-9 6,2 C 6,10 -3,12 -3,6 C -3,2 2,2 2,6" stroke="#0f766e" stroke-width="3.2" />
+            <path d="M 18,6 C 24,-5 32,16 40,6 C 48,-5 56,16 64,6 C 72,-5 80,16 88,6" stroke="#1e293b" stroke-width="3.4" />
+            <circle cx="98" cy="4" r="3" fill="#e11d48" />
+          </g>
+        </g>
+
+        <g id="bubbleNotLying" opacity="0" transform="translate(525, 272)" filter="url(#softShadow)">
+          <path d="M -134,-48 L -102,-58 L -62,-48 L -18,-60 L 24,-48 L 72,-59 L 114,-48 L 138,-30 L 130,-5 L 140,20 L 106,33 L 56,28 L 14,35 L -28,28 L -82,34 L -124,22 L -138,-2 L -126,-26 Z" fill="#fffbeb" stroke="#dc2626" stroke-width="3.8" stroke-linejoin="round" />
+          <polygon points="-28,29 -54,54 -6,28" fill="#fffbeb" stroke="#dc2626" stroke-width="3.8" stroke-linejoin="round" />
+          <rect x="-30" y="21" width="29" height="11" fill="#fffbeb" />
+          <text x="0" y="-13" text-anchor="middle" font-size="20" font-weight="800" fill="#1e293b">I am not</text>
+          <text x="0" y="19" text-anchor="middle" font-size="32" font-weight="900" fill="#dc2626" letter-spacing="1.5">LYING!</text>
+        </g>
+
+        <g id="bubbleYowch" opacity="0" transform="translate(525, 290)" filter="url(#softShadow)">
+          <polygon points="0,-54 22,-32 60,-46 52,-15 92,-4 58,18 74,46 34,34 10,56 -16,34 -58,48 -46,18 -90,2 -48,-18 -66,-46 -24,-31" fill="#fef08a" stroke="#dc2626" stroke-width="3.8" stroke-linejoin="round" />
+          <text x="0" y="8" text-anchor="middle" font-size="22" font-weight="900" fill="#dc2626" letter-spacing="0.8">YOWCH!!</text>
+        </g>
+
+        <g id="momShockBubble" opacity="0" transform="translate(274, 290)" filter="url(#softShadow)">
+          <circle cx="0" cy="0" r="24" fill="#ffffff" stroke="#e11d48" stroke-width="3.2" />
+          <text x="0" y="9" text-anchor="middle" font-size="27" font-weight="900" fill="#e11d48">?!</text>
+        </g>
+
+        <!-- Foreground Sculpted Grass Silhouette Left Only -->
+        <g opacity="0.82" pointer-events="none" fill="#064e3b">
+          <path d="M -80,695 Q -35,620 6,668 Q 22,635 42,675 Q 68,645 84,695 Z" />
+        </g>
+      </g>
+
+      <!-- ================================================================ -->
+      <!-- SCREEN-SPACE PENALTY BANNER                                      -->
+      <!-- ================================================================ -->
+      <g id="penaltyBanner" transform="translate(600, -110)" filter="url(#bannerGlow)">
+        <rect x="-310" y="-36" width="620" height="72" rx="36" fill="rgba(15, 23, 42, 0.94)" stroke="#f43f5e" stroke-width="3" />
+        <rect x="-306" y="-32" width="612" height="64" rx="32" fill="none" stroke="rgba(255, 255, 255, 0.16)" stroke-width="1.2" />
+        <circle cx="-266" cy="0" r="21" fill="#e11d48" />
+        <text x="-266" y="7.5" text-anchor="middle" font-size="24" font-weight="900" fill="#ffffff">!</text>
+        <text id="penaltyText" x="18" y="7" text-anchor="middle" font-size="24" font-weight="800" fill="#f8fafc">Removed 10 points from your account</text>
+      </g>
+    </svg>
+  </div>
+
+  <!-- Standalone Preview HUD -->
+  <div id="previewHud">
+    <button id="replayBtn" type="button">Replay</button>
+    <button id="playPauseBtn" class="secondary" type="button">Pause</button>
+    <input id="scrubRange" type="range" min="0" max="15.0" step="0.04" value="0" />
+    <span id="timeLabel">0.0s / 15.0s</span>
+  </div>
+
+  <script>
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+    const urlParams = new URLSearchParams(window.location.search);
+    const isEmbed = urlParams.get('embed') === '1';
+    const points = Math.abs(parseInt(urlParams.get('points') || '10', 10)) || 10;
+    const soundEnabled = urlParams.get('sound') !== '0';
+    const TOTAL_DURATION = 15.0;
+
+    document.getElementById('penaltyText').textContent =
+      `Removed ${points} ${points === 1 ? 'point' : 'points'} from your account`;
+
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const invLerp = (a, b, v) => clamp((v - a) / (b - a), 0, 1);
+    const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
+    const easeInOutCubic = (t) => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    const easeInQuad = (t) => t * t;
+    const easeOutBack = (t) => {
+      const c1 = 1.70158, c3 = c1 + 1;
+      return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+    };
+    const springOut = (t, freq = 14, decay = 5.2) => {
+      if (t <= 0) return 0;
+      if (t >= 1) return 1;
+      return 1 - Math.exp(-decay * t) * Math.cos(freq * t);
+    };
+    const popAlpha = (t, start, end) => {
+      if (t < start || t > end) return { o: 0, s: 0.6 };
+      const enter = invLerp(start, start + 0.22, t);
+      const exit = invLerp(end - 0.18, end, t);
+      return { o: clamp(enter, 0, 1) * (1 - exit), s: easeOutBack(enter) * (1 - 0.2 * exit) };
+    };
+    const setT = (el, tr) => el && el.setAttribute('transform', tr);
+    const setO = (el, op) => el && el.setAttribute('opacity', clamp(op, 0, 1).toFixed(3));
+
+    const hash = (i, k = 1) => {
+      const x = Math.sin((i + 1) * 127.1 + k * 311.7) * 43758.5453123;
+      return x - Math.floor(x);
+    };
+
+    // Dark + light layered smoke puffs above fire
+    const smokePuffs = Array.from({ length: 10 }, (_, i) => {
+      const c = document.createElementNS(SVG_NS, 'circle');
+      c.setAttribute('fill', i % 3 === 0 ? '#475569' : i % 3 === 1 ? '#94a3b8' : '#e2e8f0');
+      document.getElementById('pantsSmokeGroup').appendChild(c);
+      return { el: c, phase: i / 10, drift: (hash(i, 1) - 0.35) * 32 };
+    });
+
+    const fireEmbers = Array.from({ length: 14 }, (_, i) => {
+      const c = document.createElementNS(SVG_NS, 'circle');
+      c.setAttribute('fill', i % 3 === 0 ? '#fef08a' : i % 3 === 1 ? '#fde047' : '#fb923c');
+      document.getElementById('fireEmbersGroup').appendChild(c);
+      return { el: c, phase: i / 14, spreadX: (hash(i, 2) - 0.35) * 48, r: 2.2 + hash(i, 3) * 2.6 };
+    });
+
+    const sprintPuffs = Array.from({ length: 10 }, (_, i) => {
+      const c = document.createElementNS(SVG_NS, 'circle');
+      c.setAttribute('fill', i < 5 ? '#e7d3b2' : '#cbd5e1');
+      document.getElementById('sprintVfx').appendChild(c);
+      return { el: c, phase: i / 10, oy: (hash(i, 4) - 0.5) * 22, r: 9 + hash(i, 5) * 12 };
+    });
+    // Tapered sharp comic speed wedges instead of flat rectangles!
+    const speedWedges = Array.from({ length: 6 }, (_, i) => {
+      const p = document.createElementNS(SVG_NS, 'polygon');
+      p.setAttribute('fill', i % 2 === 0 ? '#ffffff' : '#fde047');
+      document.getElementById('sprintVfx').appendChild(p);
+      return {
+        el: p,
+        dy: -128 + i * 24 + (hash(i, 11) - 0.5) * 8,
+        len: 48 + hash(i, 6) * 68,
+        gap: 32 + hash(i, 12) * 36,
+        halfH: 1.8 + (i % 2) * 1.1,
+      };
+    });
+
+    const splashDroplets = Array.from({ length: 22 }, (_, i) => {
+      const c = document.createElementNS(SVG_NS, 'circle');
+      c.setAttribute('fill', i % 3 === 0 ? '#ffffff' : i % 3 === 1 ? '#e0f2fe' : '#bae6fd');
+      document.getElementById('splashDropletsGroup').appendChild(c);
+      const angle = lerp(-2.75, -0.39, i / 21) + (hash(i, 7) - 0.5) * 0.14;
+      const speed = 155 + hash(i, 8) * 145;
+      return { el: c, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, r: 3.2 + hash(i, 9) * 3.8 };
+    });
+
+    // ================= PROCEDURAL WEBAUDIO SFX =================
+    const sfx = {
+      enabled: soundEnabled,
+      ctx: null,
+      fired: new Set(),
+      init() {
+        if (!this.enabled) return;
+        try {
+          if (!this.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) this.ctx = new AC();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+        } catch (_) {}
+      },
+      resetTriggers() { this.fired.clear(); },
+      triggerOnce(key, fn) {
+        if (!this.enabled || this.fired.has(key)) return;
+        this.fired.add(key);
+        this.init();
+        if (this.ctx) { try { fn(this.ctx); } catch (_) {} }
+      },
+      chatter(ctx) {
+        const now = ctx.currentTime;
+        const notes = [420, 520, 380, 580, 460, 550, 390, 510, 440, 610];
+        notes.forEach((f, i) => {
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(f, now + i * 0.13);
+          osc.frequency.exponentialRampToValueAtTime(f * 1.22, now + i * 0.13 + 0.08);
+          g.gain.setValueAtTime(0.065, now + i * 0.13);
+          g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.13 + 0.11);
+          osc.connect(g).connect(ctx.destination);
+          osc.start(now + i * 0.13);
+          osc.stop(now + i * 0.13 + 0.12);
+        });
+      },
+      boing(ctx, pitch = 1) {
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(185 * pitch, now);
+        osc.frequency.exponentialRampToValueAtTime(640 * pitch, now + 0.18);
+        osc.frequency.exponentialRampToValueAtTime(410 * pitch, now + 0.34);
+        osc.frequency.exponentialRampToValueAtTime(480 * pitch, now + 0.48);
+        g.gain.setValueAtTime(0.15, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.56);
+        osc.connect(g).connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.58);
+      },
+      shout(ctx) {
+        const now = ctx.currentTime;
+        [330, 440, 587].forEach((f, idx) => {
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(f, now + idx * 0.14);
+          g.gain.setValueAtTime(0.045, now + idx * 0.14);
+          g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.14 + 0.18);
+          osc.connect(g).connect(ctx.destination);
+          osc.start(now + idx * 0.14);
+          osc.stop(now + idx * 0.14 + 0.2);
+        });
+      },
+      whoosh(ctx) {
+        const now = ctx.currentTime;
+        const len = Math.floor(ctx.sampleRate * 0.75);
+        const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.28));
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        const flt = ctx.createBiquadFilter();
+        flt.type = 'bandpass';
+        flt.frequency.setValueAtTime(380, now);
+        flt.frequency.exponentialRampToValueAtTime(1900, now + 0.32);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.24, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.75);
+        src.connect(flt).connect(g).connect(ctx.destination);
+        src.start(now);
+      },
+      sprintZoom(ctx) {
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(280, now);
+        osc.frequency.exponentialRampToValueAtTime(1150, now + 0.8);
+        osc.frequency.exponentialRampToValueAtTime(340, now + 1.6);
+        g.gain.setValueAtTime(0.06, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 1.65);
+        osc.connect(g).connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 1.7);
+      },
+      splash(ctx) {
+        const now = ctx.currentTime;
+        const len = Math.floor(ctx.sampleRate * 1.1);
+        const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.38));
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        const flt = ctx.createBiquadFilter();
+        flt.type = 'lowpass';
+        flt.frequency.setValueAtTime(2200, now);
+        flt.frequency.exponentialRampToValueAtTime(360, now + 0.95);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.32, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 1.1);
+        src.connect(flt).connect(g).connect(ctx.destination);
+        src.start(now);
+      },
+      wahWah(ctx) {
+        const now = ctx.currentTime;
+        const notes = [[349.23, 0], [329.63, 0.34], [311.13, 0.68], [293.66, 1.02]];
+        notes.forEach(([freq, delay], idx) => {
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = 'sawtooth';
+          const dur = idx === 3 ? 0.72 : 0.3;
+          osc.frequency.setValueAtTime(freq, now + delay);
+          if (idx === 3) osc.frequency.exponentialRampToValueAtTime(freq * 0.88, now + delay + dur);
+          const flt = ctx.createBiquadFilter();
+          flt.type = 'lowpass';
+          flt.frequency.setValueAtTime(920, now + delay);
+          g.gain.setValueAtTime(0.085, now + delay);
+          g.gain.exponentialRampToValueAtTime(0.001, now + delay + dur);
+          osc.connect(flt).connect(g).connect(ctx.destination);
+          osc.start(now + delay);
+          osc.stop(now + delay + dur + 0.02);
+        });
+      },
+    };
+
+    const el = {
+      cameraRig: document.getElementById('cameraRig'),
+      cloud1: document.getElementById('cloud1'),
+      cloud2: document.getElementById('cloud2'),
+      chimneySmoke1: document.getElementById('chimneySmoke1'),
+      chimneySmoke2: document.getElementById('chimneySmoke2'),
+      waterShimmers: document.getElementById('waterShimmers'),
+      lakeFrog: document.getElementById('lakeFrog'),
+      lakeSign: document.getElementById('lakeSign'),
+      boyShadow: document.getElementById('boyShadow'),
+      fireFloorGlow: document.getElementById('fireFloorGlow'),
+      sprintVfx: document.getElementById('sprintVfx'),
+
+      momHead: document.getElementById('momHead'),
+      momEarring: document.getElementById('momEarring'),
+      momTapFoot: document.getElementById('momTapFoot'),
+      momArmsListen: document.getElementById('momArmsListen'),
+      momArmsFolded: document.getElementById('momArmsFolded'),
+      momArmsGasp: document.getElementById('momArmsGasp'),
+      momPupilL: document.getElementById('momPupilL'),
+      momPupilR: document.getElementById('momPupilR'),
+      momLidL: document.getElementById('momLidL'),
+      momLidR: document.getElementById('momLidR'),
+      momBrowL: document.getElementById('momBrowL'),
+      momBrowR: document.getElementById('momBrowR'),
+      momMouth: document.getElementById('momMouth'),
+      momMouthO: document.getElementById('momMouthO'),
+      momShockBubble: document.getElementById('momShockBubble'),
+
+      boyGroup: document.getElementById('boyGroup'),
+      boyFlip: document.getElementById('boyFlip'),
+      boyLegBack: document.getElementById('boyLegBack'),
+      boyLegFront: document.getElementById('boyLegFront'),
+      boyArmBack: document.getElementById('boyArmBack'),
+      boyArmFront: document.getElementById('boyArmFront'),
+      boyCowlick: document.getElementById('boyCowlick'),
+      boyPupilL: document.getElementById('boyPupilL'),
+      boyPupilR: document.getElementById('boyPupilR'),
+      boyHalfLids: document.getElementById('boyHalfLids'),
+      boyBrowL: document.getElementById('boyBrowL'),
+      boyBrowR: document.getElementById('boyBrowR'),
+      boySweat: document.getElementById('boySweat'),
+      boyMouthLine: document.getElementById('boyMouthLine'),
+      boyMouthOpenGroup: document.getElementById('boyMouthOpenGroup'),
+      boyMouthCavity: document.getElementById('boyMouthCavity'),
+      wetHair: document.getElementById('wetHair'),
+      noseGroup: document.getElementById('noseGroup'),
+      noseShaft: document.getElementById('noseShaft'),
+      noseSheen: document.getElementById('noseSheen'),
+      noseRing1: document.getElementById('noseRing1'),
+      noseRing2: document.getElementById('noseRing2'),
+      noseRing3: document.getElementById('noseRing3'),
+      noseRing4: document.getElementById('noseRing4'),
+      noseSprout: document.getElementById('noseSprout'),
+      butterflyGroup: document.getElementById('butterflyGroup'),
+
+      scorchSpot: document.getElementById('scorchSpot'),
+      pantsSmokeGroup: document.getElementById('pantsSmokeGroup'),
+      pantsFireGlow: document.getElementById('pantsFireGlow'),
+      pantsFire: document.getElementById('pantsFire'),
+      fireEmbersGroup: document.getElementById('fireEmbersGroup'),
+
+      bubbleGibberish: document.getElementById('bubbleGibberish'),
+      gibberishRow1: document.getElementById('gibberishRow1'),
+      gibberishRow2: document.getElementById('gibberishRow2'),
+      bubbleNotLying: document.getElementById('bubbleNotLying'),
+      bubbleYowch: document.getElementById('bubbleYowch'),
+
+      lakeRipples: document.getElementById('lakeRipples'),
+      ripple1: document.getElementById('ripple1'),
+      ripple2: document.getElementById('ripple2'),
+      ripple3: document.getElementById('ripple3'),
+      splashGroup: document.getElementById('splashGroup'),
+      splashDropletsGroup: document.getElementById('splashDropletsGroup'),
+      steamGroup: document.getElementById('steamGroup'),
+      penaltyBanner: document.getElementById('penaltyBanner'),
+    };
+
+    function renderAtTime(t) {
+      // ---------------- 1. CINEMATIC CAMERA FRAMING & SHAKE ----------------
+      let camScale = 1.38;
+      let camCx = 436;
+      let camCy = 398;
+
+      if (t >= 8.55 && t < 10.65) {
+        const zp = easeInOutCubic(invLerp(8.55, 10.2, t));
+        camScale = lerp(1.38, 1.0, zp);
+        camCx = lerp(436, 600, zp);
+        camCy = lerp(398, 337.5, zp);
+      } else if (t >= 10.65) {
+        camScale = 1.0;
+        camCx = 600;
+        camCy = 337.5;
+      }
+
+      let shakeX = 0, shakeY = 0;
+      if (t >= 4.55 && t < 4.9) {
+        const amp = (1 - invLerp(4.55, 4.9, t)) * 6;
+        shakeX = Math.sin(t * 70) * amp;
+        shakeY = Math.cos(t * 62) * amp * 0.7;
+      } else if (t >= 6.8 && t < 7.35) {
+        const amp = (1 - invLerp(6.8, 7.35, t)) * 10;
+        shakeX = Math.sin(t * 85) * amp;
+        shakeY = Math.cos(t * 76) * amp;
+      } else if (t >= 11.2 && t < 11.75) {
+        const amp = (1 - invLerp(11.2, 11.75, t)) * 9;
+        shakeX = Math.sin(t * 68) * amp;
+        shakeY = Math.cos(t * 60) * amp;
+      }
+
+      const tx = 600 - camCx * camScale + shakeX;
+      const ty = 337.5 - camCy * camScale + shakeY;
+      setT(el.cameraRig, `translate(${tx.toFixed(1)}, ${ty.toFixed(1)}) scale(${camScale.toFixed(4)})`);
+
+      // ---------------- 2. AMBIENT SKY, WATER & COTTAGE SMOKE ----------------
+      setT(el.cloud1, `translate(${(124 + t * 2.4).toFixed(1)}, 96)`);
+      setT(el.cloud2, `translate(${(665 + t * 3.2).toFixed(1)}, 78)`);
+      setT(el.waterShimmers, `translate(${(Math.sin(t * 2.2) * 8).toFixed(1)}, 0)`);
+      el.chimneySmoke1.setAttribute('cy', (-24 - ((t * 14) % 28)).toFixed(1));
+      el.chimneySmoke1.setAttribute('cx', (127 + Math.sin(t * 2) * 5).toFixed(1));
+      el.chimneySmoke2.setAttribute('cy', (-34 - (((t + 0.9) * 14) % 30)).toFixed(1));
+
+      if (t >= 9.7 && t < 11.0) {
+        const wp = invLerp(9.7, 11.0, t);
+        const angle = Math.sin(wp * 26) * 22 * (1 - wp);
+        setT(el.lakeSign, `translate(662, 488) rotate(${angle.toFixed(1)})`);
+      } else {
+        setT(el.lakeSign, 'translate(662, 488)');
+      }
+
+      // ---------------- 3. BOY POSITION, LIMBS & ANTICIPATION SQUASH/STRETCH ----------------
+      let bx = 485;
+      let by = 520;
+      let facingRight = false;
+      let bodyRot = 0;
+      let sx = 1, sy = 1;
+      let legBackRot = 0;
+      let legFrontRot = 0;
+      let armBackRot = 0;
+      let armFrontRot = 0;
+
+      if (t < 2.5) {
+        const hop = Math.abs(Math.sin(t * 7.5));
+        by = 520 - hop * 4;
+        sx = 1 + (1 - hop) * 0.03;
+        sy = 1 - (1 - hop) * 0.03;
+        armBackRot = 42 + Math.sin(t * 11) * 26;
+        armFrontRot = -18 + Math.cos(t * 11) * 18;
+      } else if (t < 4.5) {
+        const recoil = easeOutCubic(invLerp(2.55, 3.05, t));
+        bx = 485 + recoil * 14;
+        bodyRot = recoil * 6;
+        armBackRot = 10;
+        armFrontRot = -14;
+      } else if (t < 6.5) {
+        bx = 499;
+        const stomp = invLerp(4.5, 4.95, t);
+        const hop = stomp < 1 ? Math.sin(stomp * Math.PI) * 18 : 0;
+        by = 520 - hop - Math.abs(Math.sin((t - 4.95) * 11)) * 5;
+        bodyRot = -4 + Math.sin(t * 16) * 2;
+        armBackRot = 38 + Math.sin(t * 14) * 20;
+        armFrontRot = -55 + Math.cos(t * 14) * 24;
+      } else if (t < 8.7) {
+        bx = 499;
+        // Brief anticipation crouch at 6.68-6.8s before explosion jump!
+        if (t >= 6.68 && t < 6.8) {
+          const sq = Math.sin(invLerp(6.68, 6.8, t) * Math.PI);
+          sx = 1 + sq * 0.14;
+          sy = 1 - sq * 0.14;
+        } else if (t >= 6.8) {
+          const jp = invLerp(6.8, 7.65, t);
+          const jumpArc = Math.sin(clamp(jp, 0, 1) * Math.PI) * 78;
+          by = 520 - jumpArc - (t > 7.65 ? Math.abs(Math.sin((t - 7.65) * 22)) * 18 : 0);
+          sy = jp < 0.22 ? 1.1 : jp > 0.85 ? 0.92 : 1.0;
+          sx = 2 - sy;
+          bodyRot = Math.sin(t * 30) * 8;
+          // Distinct kicked-up panicked legs & wide flailing arms!
+          legBackRot = 38 + Math.sin(t * 28) * 28;
+          legFrontRot = -42 + Math.cos(t * 28) * 28;
+          armBackRot = 68 + Math.sin(t * 28) * 24;
+          armFrontRot = -92 + Math.cos(t * 28) * 24;
+        }
+      } else if (t < 10.1) {
+        facingRight = true;
+        const sp = easeInQuad(invLerp(8.7, 10.1, t)) * 0.45 + invLerp(8.7, 10.1, t) * 0.55;
+        bx = lerp(505, 768, sp);
+        by = 516 - Math.abs(Math.sin(t * 26)) * 12;
+        bodyRot = 17;
+        // Crisp dynamic wide-stride sprint legs!
+        const stride = Math.sin(t * 26) * 52;
+        legBackRot = stride;
+        legFrontRot = -stride;
+        armBackRot = 78 + Math.sin(t * 26) * 22;
+        armFrontRot = -42 + Math.cos(t * 26) * 28;
+      } else if (t < 11.2) {
+        facingRight = true;
+        const dp = invLerp(10.1, 11.2, t);
+        bx = lerp(768, 955, dp);
+        const arc = 4 * dp * (1 - dp) * 198;
+        by = lerp(516, 558, dp) - arc;
+        bodyRot = lerp(22, 112, easeInQuad(dp));
+        legBackRot = -34;
+        legFrontRot = -48;
+        armBackRot = 58;
+        armFrontRot = -118;
+      } else {
+        facingRight = false;
+        bx = 955;
+        const rise = easeOutBack(invLerp(11.5, 12.15, t));
+        const bob = Math.sin((t - 12.15) * 3.2) * 3.8;
+        by = lerp(705, 644, rise) + (t > 12.15 ? bob : 0);
+        bodyRot = Math.sin((t - 12.15) * 2.2) * 2;
+      }
+
+      setT(el.boyGroup, `translate(${bx.toFixed(1)}, ${by.toFixed(1)}) rotate(${bodyRot.toFixed(1)}) scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`);
+      setT(el.boyFlip, `scale(${facingRight ? -1 : 1}, 1)`);
+      setT(el.boyLegBack, `translate(-7, -56) rotate(${legBackRot.toFixed(1)})`);
+      setT(el.boyLegFront, `translate(8, -56) rotate(${legFrontRot.toFixed(1)})`);
+      setT(el.boyArmBack, `translate(-14, -112) rotate(${armBackRot.toFixed(1)})`);
+      setT(el.boyArmFront, `translate(14, -112) rotate(${armFrontRot.toFixed(1)})`);
+      setT(el.boyCowlick, `rotate(${(Math.sin(t * 9) * 5).toFixed(1)} 2 -31)`);
+
+      if (t < 10.15) {
+        const air = Math.max(0, 520 - by);
+        const sh = clamp(1 - air / 220, 0.3, 1);
+        el.boyShadow.setAttribute('cx', bx.toFixed(1));
+        el.boyShadow.setAttribute('rx', (38 * sh).toFixed(1));
+        setO(el.boyShadow, 0.24 * sh);
+      } else {
+        setO(el.boyShadow, 0);
+      }
+
+      // ---------------- 4. SPRINT DUST PUFFS & TAPERED SPEED WEDGES ----------------
+      if (t >= 8.72 && t < 10.95) {
+        setO(el.sprintVfx, 0.95);
+        sprintPuffs.forEach((p) => {
+          const age = ((t - 8.72) * 2.2 + p.phase) % 1;
+          const px = bx - 28 - age * 95;
+          const py = (by - 18) + p.oy - age * 26;
+          p.el.setAttribute('cx', px.toFixed(1));
+          p.el.setAttribute('cy', py.toFixed(1));
+          p.el.setAttribute('r', (p.r * (0.4 + age * 1.1)).toFixed(1));
+          p.el.setAttribute('opacity', ((1 - age) * 0.72).toFixed(2));
+        });
+        speedWedges.forEach((sw, j) => {
+          const rx = bx - sw.gap - ((t * 190 + j * 29) % 42);
+          const lx = rx - sw.len;
+          const cy = by + sw.dy;
+          sw.el.setAttribute('points', `${lx.toFixed(1)},${cy.toFixed(1)} ${rx.toFixed(1)},${(cy - sw.halfH).toFixed(1)} ${rx.toFixed(1)},${(cy + sw.halfH).toFixed(1)}`);
+          sw.el.setAttribute('opacity', '0.88');
+        });
+      } else {
+        setO(el.sprintVfx, 0);
+      }
+
+      // ---------------- 5. PINOCCHIO NOSE SPRING GROWTH & BUTTERFLY ----------------
+      let noseLen = 11;
+      let noseWobble = 0;
+      if (t >= 2.55 && t < 4.9) {
+        const gp = invLerp(2.55, 3.35, t);
+        noseLen = lerp(11, 86, springOut(gp, 13, 5.5));
+        noseWobble = Math.exp(-Math.max(0, t - 2.65) * 3.8) * Math.sin((t - 2.65) * 28) * 5;
+        sfx.triggerOnce('boing1', (c) => sfx.boing(c, 1.0));
+      } else if (t >= 4.9) {
+        const gp2 = invLerp(4.9, 5.7, t);
+        noseLen = lerp(86, 148, springOut(gp2, 13, 5.5));
+        noseWobble = Math.exp(-Math.max(0, t - 5.0) * 3.8) * Math.sin((t - 5.0) * 28) * 4.5;
+        sfx.triggerOnce('boing2', (c) => sfx.boing(c, 1.25));
+      }
+
+      setT(el.noseGroup, `translate(-19, 5) rotate(${noseWobble.toFixed(2)})`);
+      el.noseShaft.setAttribute('x', (-noseLen + 3).toFixed(1));
+      el.noseShaft.setAttribute('width', noseLen.toFixed(1));
+      el.noseSheen.setAttribute('x1', (-noseLen + 8).toFixed(1));
+      el.noseSheen.setAttribute('x2', '-1');
+      setO(el.noseRing1, noseLen >= 34 ? 0.7 : 0);
+      setO(el.noseRing2, noseLen >= 66 ? 0.7 : 0);
+      setO(el.noseRing3, noseLen >= 98 ? 0.7 : 0);
+      setO(el.noseRing4, noseLen >= 130 ? 0.7 : 0);
+
+      const sproutP = easeOutBack(invLerp(5.35, 5.8, t));
+      setO(el.noseSprout, t >= 5.35 ? 1 : 0);
+      setT(el.noseSprout, `translate(${(-noseLen + 7).toFixed(1)}, 0) scale(${Math.max(0, sproutP).toFixed(2)})`);
+
+      if (t >= 5.5 && t < 7.4) {
+        const perchX = bx - noseLen - 28;
+        const perchY = by - 148 - 18;
+        let bfx = perchX, bfy = perchY;
+        if (t < 5.9) {
+          const ap = easeOutCubic(invLerp(5.5, 5.9, t));
+          bfx = lerp(perchX - 90, perchX, ap);
+          bfy = lerp(perchY - 65, perchY, ap) + Math.sin(t * 20) * 4;
+        } else if (t >= 6.82) {
+          const fp = invLerp(6.82, 7.4, t);
+          bfx = perchX - fp * 160;
+          bfy = perchY - fp * 150 + Math.sin(t * 32) * 6;
+        }
+        const flap = (t < 5.9 || t >= 6.82) ? Math.sin(t * 42) * 0.45 : Math.sin(t * 5) * 0.15;
+        setO(el.butterflyGroup, t > 7.25 ? 1 - invLerp(7.25, 7.4, t) : 1);
+        setT(el.butterflyGroup, `translate(${bfx.toFixed(1)}, ${bfy.toFixed(1)}) scale(1, ${(1 - Math.abs(flap) * 0.45).toFixed(2)})`);
+      } else {
+        setO(el.butterflyGroup, 0);
+      }
+
+      // ---------------- 6. BOY EXPRESSIONS & BLINKING ----------------
+      if (t < 2.5) {
+        el.boyPupilL.setAttribute('cx', (-17.6 + Math.sin(t * 6) * 1.5).toFixed(1));
+        el.boyPupilL.setAttribute('cy', '-4');
+        el.boyPupilR.setAttribute('cx', (-3.6 + Math.sin(t * 6) * 1.5).toFixed(1));
+        el.boyPupilR.setAttribute('cy', '-4');
+        const talkOpen = Math.sin(t * 24) > 0;
+        setO(el.boyMouthLine, talkOpen ? 0 : 1);
+        setO(el.boyMouthOpenGroup, talkOpen ? 1 : 0);
+        el.boyMouthCavity.setAttribute('ry', '5.5');
+        setO(el.boySweat, 0);
+      } else if (t < 4.5) {
+        el.boyPupilL.setAttribute('cx', '-19.5');
+        el.boyPupilL.setAttribute('cy', '-0.5');
+        el.boyPupilR.setAttribute('cx', '-5.2');
+        el.boyPupilR.setAttribute('cy', '-0.5');
+        setO(el.boyMouthLine, 1);
+        el.boyMouthLine.setAttribute('d', 'M -16,17 Q -13,14 -10,17 Q -6,20 -3,17');
+        setO(el.boyMouthOpenGroup, 0);
+        setO(el.boySweat, invLerp(2.9, 3.3, t));
+        setT(el.boySweat, `translate(0, ${((t - 2.9) * 5).toFixed(1)})`);
+      } else if (t < 6.8) {
+        el.boyPupilL.setAttribute('cx', '-17.8');
+        el.boyPupilL.setAttribute('cy', '-4');
+        el.boyPupilR.setAttribute('cx', '-3.8');
+        el.boyPupilR.setAttribute('cy', '-4');
+        const shouting = t < 6.2;
+        setO(el.boyMouthLine, shouting ? 0 : 1);
+        setO(el.boyMouthOpenGroup, shouting ? 1 : 0);
+        el.boyMouthCavity.setAttribute('ry', (6.4 + Math.sin(t * 20) * 1.6).toFixed(1));
+        el.boyBrowL.setAttribute('d', 'M -22,-15 Q -16,-11 -11,-11');
+        el.boyBrowR.setAttribute('d', 'M -8,-11 Q -2,-11 3,-15');
+        setO(el.boySweat, 0.9);
+      } else if (t < 11.2) {
+        el.boyPupilL.setAttribute('cx', '-16.5');
+        el.boyPupilL.setAttribute('cy', '-4');
+        el.boyPupilR.setAttribute('cx', '-2.5');
+        el.boyPupilR.setAttribute('cy', '-4');
+        setO(el.boyMouthLine, 0);
+        setO(el.boyMouthOpenGroup, 1);
+        el.boyMouthCavity.setAttribute('ry', '9.2');
+        el.boyBrowL.setAttribute('d', 'M -23,-17 Q -16,-22 -11,-15');
+        el.boyBrowR.setAttribute('d', 'M -8,-15 Q -2,-22 4,-17');
+        setO(el.boySweat, 0);
+      } else {
+        el.boyPupilL.setAttribute('cx', '-17.6');
+        el.boyPupilL.setAttribute('cy', '-2');
+        el.boyPupilR.setAttribute('cx', '-3.6');
+        el.boyPupilR.setAttribute('cy', '-2');
+        setO(el.boyMouthLine, 1);
+        el.boyMouthLine.setAttribute('d', 'M -16,18 Q -10,13 -3,18');
+        setO(el.boyMouthOpenGroup, 0);
+        el.boyBrowL.setAttribute('d', 'M -22,-11 Q -16,-13 -11,-10');
+        el.boyBrowR.setAttribute('d', 'M -8,-10 Q -2,-13 3,-11');
+      }
+      setO(el.wetHair, t >= 11.25 ? 1 : 0);
+      setO(el.boyHalfLids, t >= 11.35 ? 1 : 0);
+
+      // ---------------- 7. SCORCH, BILLOWING SMOKE & ROARING FIRE ----------------
+      setO(el.scorchSpot, t >= 6.35 && t < 11.2 ? invLerp(6.35, 6.75, t) : 0);
+
+      if (t >= 6.2 && t < 11.2) {
+        setO(el.pantsSmokeGroup, 0.95);
+        smokePuffs.forEach((p) => {
+          const age = ((t - 6.2) * 1.35 + p.phase) % 1;
+          const sxp = 20 + p.drift * age;
+          const syp = -82 - age * 78;
+          p.el.setAttribute('cx', sxp.toFixed(1));
+          p.el.setAttribute('cy', syp.toFixed(1));
+          p.el.setAttribute('r', (6.5 + age * 15).toFixed(1));
+          p.el.setAttribute('opacity', ((1 - age) * 0.68).toFixed(2));
+        });
+      } else {
+        setO(el.pantsSmokeGroup, 0);
+      }
+
+      if (t >= 6.78 && t < 11.2) {
+        const fp = easeOutBack(invLerp(6.78, 7.1, t));
+        const fx = 1 + Math.sin(t * 36) * 0.14;
+        const fy = 1 + Math.cos(t * 31) * 0.18;
+        const fScale = fp * (t >= 8.7 ? 1.3 : 1.02);
+        setO(el.pantsFire, 1);
+        setT(el.pantsFire, `translate(18, -58) scale(${(fScale * fx).toFixed(2)}, ${(fScale * fy).toFixed(2)})`);
+        setO(el.pantsFireGlow, 0.85);
+        setO(el.fireFloorGlow, t < 10.1 ? 0.68 : 0);
+        el.fireFloorGlow.setAttribute('cx', bx.toFixed(1));
+
+        setO(el.fireEmbersGroup, 1);
+        fireEmbers.forEach((em) => {
+          const age = ((t - 6.78) * 1.9 + em.phase) % 1;
+          em.el.setAttribute('cx', (22 + em.spreadX * age).toFixed(1));
+          em.el.setAttribute('cy', (-62 - age * 82).toFixed(1));
+          em.el.setAttribute('r', (em.r * (1 - age * 0.6)).toFixed(1));
+          em.el.setAttribute('opacity', (1 - age).toFixed(2));
+        });
+        sfx.triggerOnce('whoosh', (c) => sfx.whoosh(c));
+      } else {
+        setO(el.pantsFire, 0);
+        setO(el.pantsFireGlow, 0);
+        setO(el.fireFloorGlow, 0);
+        setO(el.fireEmbersGroup, 0);
+      }
+
+      // ---------------- 8. MOTHER ANIMATION, ARMS, EYES & EXPRESSIONS ----------------
+      const momBlink = (t % 3.7) > 3.55 && (t % 3.7) < 3.67;
+      el.momLidL.setAttribute('stroke-width', momBlink ? '6' : '0');
+      el.momLidR.setAttribute('stroke-width', momBlink ? '6' : '0');
+
+      if (t < 2.5) {
+        setT(el.momHead, `translate(0, -178) rotate(${(Math.sin(t * 2.5) * 3).toFixed(1)})`);
+        setT(el.momTapFoot, `translate(14, -2) rotate(${(Math.abs(Math.sin(t * 9)) * -10).toFixed(1)})`);
+        setO(el.momArmsListen, 1);
+        setO(el.momArmsFolded, 0);
+        setO(el.momArmsGasp, 0);
+        el.momBrowL.setAttribute('d', 'M 0,-11 Q 5,-16 10,-11');
+        el.momBrowR.setAttribute('d', 'M 14,-10 Q 19,-11 24,-9');
+        setO(el.momMouth, 1);
+        setO(el.momMouthO, 0);
+        el.momMouth.setAttribute('d', 'M 7,14 Q 13,14 19,12');
+      } else if (t < 6.75) {
+        setT(el.momHead, 'translate(0, -178) rotate(-4)');
+        setT(el.momTapFoot, `translate(14, -2) rotate(${(Math.abs(Math.sin(t * 11)) * -12).toFixed(1)})`);
+        setO(el.momArmsListen, 0);
+        setO(el.momArmsFolded, 1);
+        setO(el.momArmsGasp, 0);
+        el.momBrowL.setAttribute('d', 'M 0,-14 Q 5,-18 10,-12');
+        el.momBrowR.setAttribute('d', 'M 14,-9 Q 19,-10 24,-9');
+        setO(el.momMouth, 1);
+        setO(el.momMouthO, 0);
+        el.momMouth.setAttribute('d', 'M 7,15 Q 13,11 19,15');
+      } else if (t < 11.4) {
+        setT(el.momHead, `translate(0, -178) rotate(${(Math.sin(t * 11) * 3.5).toFixed(1)})`);
+        setT(el.momTapFoot, 'translate(14, -2) rotate(0)');
+        setO(el.momArmsListen, 0);
+        setO(el.momArmsFolded, 0);
+        setO(el.momArmsGasp, 1);
+        el.momBrowL.setAttribute('d', 'M 0,-15 Q 5,-20 10,-15');
+        el.momBrowR.setAttribute('d', 'M 14,-15 Q 19,-20 24,-15');
+        setO(el.momMouth, 0);
+        setO(el.momMouthO, 1);
+        const lookRight = t >= 8.7 ? invLerp(8.7, 10.2, t) * 2.2 : 0;
+        el.momPupilL.setAttribute('cx', (6.2 + lookRight).toFixed(1));
+        el.momPupilR.setAttribute('cx', (20 + lookRight).toFixed(1));
+      } else {
+        setT(el.momHead, `translate(0, -178) rotate(${(Math.sin((t - 11.4) * 5) * 6).toFixed(1)})`);
+        setO(el.momArmsListen, 0);
+        setO(el.momArmsFolded, 1);
+        setO(el.momArmsGasp, 0);
+        el.momBrowL.setAttribute('d', 'M 0,-11 Q 5,-13 10,-11');
+        el.momBrowR.setAttribute('d', 'M 14,-11 Q 19,-13 24,-11');
+        setO(el.momMouth, 1);
+        setO(el.momMouthO, 0);
+        el.momMouth.setAttribute('d', 'M 7,15 Q 13,12 19,15');
+        el.momPupilL.setAttribute('cx', '7.6');
+        el.momPupilR.setAttribute('cx', '21.4');
+      }
+      setT(el.momEarring, `translate(-14, 9) rotate(${(Math.sin(t * 8) * 6).toFixed(1)})`);
+
+      // ---------------- 9. SPEECH BUBBLES ----------------
+      const gib = popAlpha(t, 0.35, 2.45);
+      setO(el.bubbleGibberish, gib.o);
+      setT(el.bubbleGibberish, `translate(510, 290) scale(${gib.s.toFixed(2)})`);
+      setT(el.gibberishRow1, `translate(0, ${(Math.sin(t * 22) * 2.2).toFixed(1)})`);
+      setT(el.gibberishRow2, `translate(0, ${(Math.cos(t * 22) * 2.2).toFixed(1)})`);
+      if (t >= 0.45) sfx.triggerOnce('chatter', (c) => sfx.chatter(c));
+
+      const lie = popAlpha(t, 4.5, 6.45);
+      setO(el.bubbleNotLying, lie.o);
+      const vib = t >= 4.55 && t < 5.4 ? Math.sin(t * 60) * 2.5 : 0;
+      setT(el.bubbleNotLying, `translate(${(525 + vib).toFixed(1)}, 272) scale(${lie.s.toFixed(2)})`);
+      if (t >= 4.55) sfx.triggerOnce('shout', (c) => sfx.shout(c));
+      if (t >= 8.75) sfx.triggerOnce('sprintZoom', (c) => sfx.sprintZoom(c));
+
+      const yow = popAlpha(t, 6.85, 8.6);
+      setO(el.bubbleYowch, yow.o);
+      setT(el.bubbleYowch, `translate(${(bx + 35).toFixed(1)}, ${(by - 232).toFixed(1)}) scale(${yow.s.toFixed(2)})`);
+
+      const msh = popAlpha(t, 6.82, 8.85);
+      setO(el.momShockBubble, msh.o);
+      setT(el.momShockBubble, `translate(274, 278) scale(${msh.s.toFixed(2)})`);
+
+      // ---------------- 10. LAKE SPLASH, DROPLETS, FROG & STEAM ----------------
+      if (t >= 11.18) {
+        sfx.triggerOnce('splash', (c) => sfx.splash(c));
+        const sp = invLerp(11.18, 12.05, t);
+        const splashScale = sp < 0.36 ? easeOutBack(sp / 0.36) : 1 - easeInQuad((sp - 0.36) / 0.64);
+        setO(el.splashGroup, sp < 1 ? clamp(splashScale, 0, 1) : 0);
+        setT(el.splashGroup, `translate(955, 526) scale(${clamp(splashScale, 0.01, 1.18).toFixed(2)})`);
+
+        const dt = t - 11.18;
+        if (dt < 1.1) {
+          setO(el.splashDropletsGroup, 1);
+          splashDroplets.forEach((d) => {
+            const x = 955 + d.vx * dt;
+            const y = 520 + d.vy * dt + 0.5 * 540 * dt * dt;
+            d.el.setAttribute('cx', x.toFixed(1));
+            d.el.setAttribute('cy', y.toFixed(1));
+            d.el.setAttribute('r', d.r.toFixed(1));
+            d.el.setAttribute('opacity', (y < 540 ? 1 - invLerp(0.75, 1.1, dt) : 0).toFixed(2));
+          });
+        } else {
+          setO(el.splashDropletsGroup, 0);
+        }
+
+        if (t >= 11.25 && t < 12.1) {
+          const fp = invLerp(11.25, 12.1, t);
+          setT(el.lakeFrog, `translate(-4, ${(-8 - Math.sin(fp * Math.PI) * 32).toFixed(1)}) rotate(${(Math.sin(fp * Math.PI) * -14).toFixed(1)})`);
+        } else {
+          setT(el.lakeFrog, 'translate(-4, -8)');
+        }
+
+        setO(el.lakeRipples, 0.92);
+        const rPulse = (t - 11.2) * 24;
+        el.ripple1.setAttribute('rx', (30 + (rPulse % 42)).toFixed(1));
+        el.ripple1.setAttribute('ry', (7 + (rPulse % 42) * 0.22).toFixed(1));
+        el.ripple2.setAttribute('rx', (50 + ((rPulse + 16) % 52)).toFixed(1));
+        el.ripple2.setAttribute('ry', (11 + ((rPulse + 16) % 52) * 0.22).toFixed(1));
+        el.ripple3.setAttribute('rx', (72 + ((rPulse + 32) % 58)).toFixed(1));
+        el.ripple3.setAttribute('ry', (16 + ((rPulse + 32) % 58) * 0.22).toFixed(1));
+
+        const st = invLerp(11.55, 14.8, t);
+        const stOp = st < 0.2 ? st / 0.2 : st < 0.78 ? 1 : 1 - (st - 0.78) / 0.22;
+        setO(el.steamGroup, stOp * 0.92);
+        setT(el.steamGroup, `translate(955, ${(456 - st * 42).toFixed(1)}) scale(${(0.92 + st * 0.25).toFixed(2)})`);
+      } else {
+        setO(el.splashGroup, 0);
+        setO(el.splashDropletsGroup, 0);
+        setO(el.lakeRipples, 0);
+        setO(el.steamGroup, 0);
+        setT(el.lakeFrog, 'translate(-4, -8)');
+      }
+
+      // ---------------- 11. SCREEN-SPACE PENALTY BANNER ----------------
+      if (t >= 12.2) {
+        const bp = springOut(invLerp(12.2, 12.85, t), 12, 4.8);
+        setT(el.penaltyBanner, `translate(600, ${lerp(-110, 74, bp).toFixed(1)})`);
+        sfx.triggerOnce('wah', (c) => sfx.wahWah(c));
+      } else {
+        setT(el.penaltyBanner, 'translate(600, -110)');
+      }
+
+      if (hudVisible) {
+        scrubRange.value = t.toFixed(2);
+        timeLabel.textContent = `${t.toFixed(1)}s / ${TOTAL_DURATION.toFixed(1)}s`;
+      }
+    }
+
+    const previewHud = document.getElementById('previewHud');
+    const replayBtn = document.getElementById('replayBtn');
+    const playPauseBtn = document.getElementById('playPauseBtn');
+    const scrubRange = document.getElementById('scrubRange');
+    const timeLabel = document.getElementById('timeLabel');
+    const freezeAt = parseFloat(urlParams.get('at'));
+    const hudVisible = !isEmbed && Number.isNaN(freezeAt);
+
+    if (hudVisible) previewHud.style.display = 'flex';
+
+    let rafId = null;
+    let startTs = null;
+    let currentT = 0;
+    let paused = false;
+
+    function stopLoop() {
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    }
+
+    function step(ts) {
+      if (paused) return;
+      if (startTs === null) startTs = ts - currentT * 1000;
+      const elapsed = Math.min(TOTAL_DURATION, (ts - startTs) / 1000);
+      currentT = elapsed;
+      renderAtTime(elapsed);
+      if (elapsed < TOTAL_DURATION) {
+        rafId = requestAnimationFrame(step);
+      } else {
+        rafId = null;
+        if (hudVisible) playPauseBtn.textContent = 'Play';
+      }
+    }
+
+    function startPlayback(fromTime = 0) {
+      stopLoop();
+      paused = false;
+      currentT = fromTime;
+      startTs = null;
+      if (fromTime === 0) sfx.resetTriggers();
+      if (hudVisible) playPauseBtn.textContent = 'Pause';
+      renderAtTime(currentT);
+      rafId = requestAnimationFrame(step);
+    }
+
+    replayBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      sfx.init();
+      startPlayback(0);
+    });
+
+    playPauseBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (paused || currentT >= TOTAL_DURATION) {
+        sfx.init();
+        startPlayback(currentT >= TOTAL_DURATION ? 0 : currentT);
+      } else {
+        paused = true;
+        stopLoop();
+        playPauseBtn.textContent = 'Play';
+      }
+    });
+
+    scrubRange.addEventListener('input', (e) => {
+      e.stopPropagation();
+      paused = true;
+      stopLoop();
+      if (hudVisible) playPauseBtn.textContent = 'Play';
+      currentT = parseFloat(scrubRange.value) || 0;
+      renderAtTime(currentT);
+    });
+
+    if (!isEmbed) {
+      document.body.addEventListener('click', (e) => {
+        if (e.target.closest('#previewHud')) return;
+        sfx.init();
+        startPlayback(0);
+      });
+    }
+
+    window.renderAtTime = renderAtTime;
+    window.startAnimation = () => startPlayback(0);
+    window.stopAnimation = stopLoop;
+
+    if (!Number.isNaN(freezeAt)) {
+      renderAtTime(clamp(freezeAt, 0, TOTAL_DURATION));
+    } else {
+      startPlayback(0);
+    }
+  </script>
+</body>
+</html>

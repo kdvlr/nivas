@@ -113,6 +113,7 @@ export function CelebrationProvider({ children }: { children: ReactNode }) {
         'bicycle-rain',
         'trick-or-treat',
         'banana-monkey',
+        'pants-on-fire',
       ]
       let chosenAnim = options?.animation
 
@@ -174,7 +175,20 @@ export function CelebrationProvider({ children }: { children: ReactNode }) {
     const isBike = sadOptions.animation === 'bicycle-rain'
     const isHalloween = sadOptions.animation === 'trick-or-treat'
     const isBanana = sadOptions.animation === 'banana-monkey'
-    const duration = isStorm ? 4400 : isBeam ? 9400 : isBike ? 13000 : isHalloween ? 19000 : isBanana ? 12000 : 9800
+    const isPantsOnFire = sadOptions.animation === 'pants-on-fire'
+    const duration = isStorm
+      ? 4400
+      : isBeam
+        ? 9400
+        : isBike
+          ? 13000
+          : isHalloween
+            ? 19000
+            : isBanana
+              ? 12000
+              : isPantsOnFire
+                ? 15600
+                : 9800
 
     if (isStorm && canvasRef.current) {
       const runner = runSadAnimation(canvasRef.current, sadOptions)
@@ -238,6 +252,12 @@ export function CelebrationProvider({ children }: { children: ReactNode }) {
               key={`sad-banana-${runId}`}
               url={`/celebrations/banana_peel_monkey.html?embed=1&points=${Math.abs(sadOptions.coinsLost ?? 10)}&sound=${soundFlag}`}
               title="Banana Peel & Cheeky Monkey"
+            />
+          ) : sadOptions && sadOptions.animation === 'pants-on-fire' ? (
+            <StoryboardStage
+              key={`sad-pants-fire-${runId}`}
+              url={`/celebrations/pants_on_fire.html?embed=1&points=${Math.abs(sadOptions.coinsLost ?? 10)}&sound=${soundFlag}`}
+              title="Liar, Liar, Pants on Fire!"
             />
           ) : sadOptions && sadOptions.animation !== 'storm' ? (
             <StoryboardStage

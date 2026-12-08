@@ -1172,6 +1172,12 @@ function SetupInner() {
               >
                 🍌 Banana Peel &amp; Cheeky Monkey (-10)
               </button>
+              <button
+                onClick={() => celebrateSad({ coinsLost: 10, animation: 'pants-on-fire' })}
+                className="btn-glass px-4 py-2 text-sm border-rose-500/30 text-rose-500 hover:bg-rose-500/10 active:scale-95 transition-all"
+              >
+                🔥 Liar, Liar, Pants on Fire! (-10)
+              </button>
             </div>
           </div>
         </Card>

@@ -14,6 +14,7 @@ export type SadAnimationName =
   | 'bicycle-rain'
   | 'trick-or-treat'
   | 'banana-monkey'
+  | 'pants-on-fire'
   | 'storm'
 
 export interface SadAnimationOptions {
