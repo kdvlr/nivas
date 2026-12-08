@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   formatFullScreenClockParts,
+  getClockHandAngles,
   isSchoolMorningHours,
   resolveIdleScreenMode,
   toLocalDateKey,
@@ -93,4 +94,16 @@ test('formatFullScreenClockParts formats clean time, period, and full date', () 
   assert.equal(parts.timeText, '7:42')
   assert.equal(parts.periodText, 'AM')
   assert.equal(parts.dateText, 'Tuesday, December 8, 2026')
+})
+
+test('getClockHandAngles computes accurate hour, minute, and second angles', () => {
+  const exactTenThirty = getClockHandAngles(new Date(2026, 11, 8, 10, 30, 0))
+  assert.equal(exactTenThirty.hourDeg, 315)
+  assert.equal(exactTenThirty.minuteDeg, 180)
+  assert.equal(exactTenThirty.secondDeg, 0)
+
+  const withSeconds = getClockHandAngles(new Date(2026, 11, 8, 3, 15, 30))
+  assert.equal(withSeconds.secondDeg, 180)
+  assert.equal(withSeconds.minuteDeg, 93)
+  assert.ok(Math.abs(withSeconds.hourDeg - (90 + 7.5 + 0.25)) < 1e-9)
 })

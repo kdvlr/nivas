@@ -97,3 +97,22 @@ export function formatFullScreenClockParts(now: Date, locale = 'en-US'): FullScr
 
   return { timeText, periodText, dateText }
 }
+
+export interface ClockHandAngles {
+  hourDeg: number
+  minuteDeg: number
+  secondDeg: number
+}
+
+/** Computes clockwise degrees from 12 o'clock for hour, minute, and second hands. */
+export function getClockHandAngles(now: Date): ClockHandAngles {
+  const hours = now.getHours() % 12
+  const minutes = now.getMinutes()
+  const seconds = now.getSeconds()
+
+  const secondDeg = seconds * 6
+  const minuteDeg = minutes * 6 + seconds * 0.1
+  const hourDeg = hours * 30 + minutes * 0.5 + seconds * (0.5 / 60)
+
+  return { hourDeg, minuteDeg, secondDeg }
+}
