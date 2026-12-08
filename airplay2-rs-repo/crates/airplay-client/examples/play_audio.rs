@@ -347,14 +347,23 @@ async fn start_dacp_server(
     Ok((mdns, command_rx))
 }
 
-fn main() -> Result<(), Box<dyn std::error::Error>> {
+fn main() {
     // Configure Tokio runtime with 4 worker threads for Pi's 4 cores
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(4)
         .enable_all()
-        .build()?;
+        .build()
+        .expect("failed to build Tokio runtime");
 
-    runtime.block_on(async_main())
+    let result = runtime.block_on(async_main());
+    // Avoid hanging in Runtime::drop waiting on tokio::io::stdin()'s blocking thread
+    // when the parent process still holds stdin open.
+    runtime.shutdown_background();
+    if let Err(e) = result {
+        eprintln!("Error: {:?}", e);
+        std::process::exit(1);
+    }
+    std::process::exit(0);
 }
 
 async fn async_main() -> Result<(), Box<dyn std::error::Error>> {

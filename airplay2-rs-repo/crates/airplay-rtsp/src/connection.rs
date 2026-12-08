@@ -40,7 +40,7 @@ impl RtspConnection {
     /// Connect to the receiver, retrying briefly on transient ConnectionRefused
     /// (common on embedded AirPlay receivers like WiiM/Sonos right after TEARDOWN).
     pub async fn connect(&mut self) -> Result<()> {
-        const RETRY_DELAYS_MS: [u64; 4] = [250, 500, 750, 1000];
+        const RETRY_DELAYS_MS: [u64; 9] = [250, 500, 500, 750, 1000, 1000, 1000, 1500, 1500];
         let mut last_err = None;
         for attempt in 0..=RETRY_DELAYS_MS.len() {
             match TcpStream::connect(self.addr).await {
