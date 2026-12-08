@@ -99,7 +99,7 @@ export default function FullScreenClock({ now, onDismiss }: FullScreenClockProps
       tabIndex={0}
       aria-label={`Current time ${timeText} ${periodText}, ${dateText}. Tap clock or time to set a timer, or tap background to return to dashboard.`}
       onClick={onDismiss}
-      className="fixed inset-0 z-[90] flex flex-col md:flex-row items-center justify-center md:justify-evenly gap-7 md:gap-8 bg-[#f6f8f7] dark:bg-[#090e14] text-[#073b42] dark:text-[#e6f4f5] select-none px-5 py-8 md:px-10 overflow-hidden transition-colors duration-300"
+      className="fixed inset-0 z-[90] flex flex-col md:flex-row items-center justify-center md:justify-evenly gap-7 md:gap-8 bg-transparent text-[var(--on-surface)] select-none px-5 py-8 md:px-10 overflow-hidden transition-colors duration-300"
     >
       {/* Left: Crisp Minimalist Analog Clock (tap to set a timer) */}
       <button
@@ -108,6 +108,7 @@ export default function FullScreenClock({ now, onDismiss }: FullScreenClockProps
         title="Click to set a timer"
         aria-label="Open timer"
         className="shrink-0 flex items-center justify-center w-[min(76vw,44vh)] h-[min(76vw,44vh)] md:w-[min(44vw,85vh)] md:h-[min(44vw,85vh)] rounded-full cursor-pointer transition-transform duration-200 hover:scale-[1.015] active:scale-[0.985] focus:outline-none"
+        style={{ boxShadow: 'var(--shadow-1)' }}
       >
         <svg viewBox="0 0 440 440" className="w-full h-full" aria-hidden="true">
           <ClockFace hourDeg={hourDeg} minuteDeg={minuteDeg} secondDeg={secondDeg} />
@@ -124,14 +125,14 @@ export default function FullScreenClock({ now, onDismiss }: FullScreenClockProps
           className="flex items-baseline justify-center gap-2 sm:gap-3.5 whitespace-nowrap cursor-pointer rounded-3xl px-3 py-1 transition-transform duration-200 hover:scale-[1.02] active:scale-[0.98] focus:outline-none"
         >
           <span
-            className="font-extrabold tabular-nums tracking-[-0.03em] leading-[0.95] text-[#073b42] dark:text-[#e6f4f5]"
+            className="font-extrabold tabular-nums tracking-[-0.03em] leading-[0.95] text-[var(--on-surface)]"
             style={{ fontSize: 'clamp(4rem, min(13.5vw, 25vh), 18rem)' }}
           >
             {timeText}
           </span>
           {periodText && (
             <span
-              className="font-extrabold tracking-[0.04em] text-[#d46421] dark:text-[#f5823b] uppercase leading-none"
+              className="font-extrabold tracking-[0.04em] text-[var(--primary)] uppercase leading-none"
               style={{ fontSize: 'clamp(1.6rem, min(4vw, 7.5vh), 5.25rem)' }}
             >
               {periodText}
@@ -140,7 +141,7 @@ export default function FullScreenClock({ now, onDismiss }: FullScreenClockProps
         </button>
 
         <div
-          className="mt-5 md:mt-8 font-semibold tracking-tight leading-tight text-[#3d5a5f] dark:text-[#9cb4be] max-w-full"
+          className="mt-5 md:mt-8 font-semibold tracking-tight leading-tight text-[var(--on-surface-var)] max-w-full"
           style={{ fontSize: 'clamp(1.45rem, min(3.4vw, 6.4vh), 4.5rem)' }}
         >
           {dateText}
@@ -166,7 +167,10 @@ function ClockFace({
         cx="220"
         cy="220"
         r="214"
-        className="fill-white dark:fill-[#111a24] stroke-[#b8c4c2] dark:stroke-[#2a394a]"
+        style={{
+          fill: 'var(--sc-lowest)',
+          stroke: 'var(--outline-var)',
+        }}
         strokeWidth="2.5"
       />
 
@@ -181,7 +185,7 @@ function ClockFace({
             dominantBaseline="central"
             fontSize="26"
             fontWeight="800"
-            className="fill-[#073b42] dark:fill-[#e6f4f5]"
+            style={{ fill: 'var(--on-surface)' }}
           >
             {hour}
           </text>
@@ -197,11 +201,7 @@ function ClockFace({
             y1={isHour ? 54 : 56}
             x2="220"
             y2={isHour ? 72 : 66}
-            className={
-              isHour
-                ? 'stroke-[#073b42] dark:stroke-[#e6f4f5]'
-                : 'stroke-[#7a8a8c] dark:stroke-[#52667a]'
-            }
+            style={{ stroke: isHour ? 'var(--on-surface)' : 'var(--outline)' }}
             strokeWidth={isHour ? 5.5 : 2.2}
             strokeLinecap="round"
             transform={`rotate(${angle} 220 220)`}
@@ -220,7 +220,7 @@ function ClockFace({
             dominantBaseline="central"
             fontSize="16.5"
             fontWeight="700"
-            className="fill-[#d46421] dark:fill-[#f5823b]"
+            style={{ fill: 'var(--primary)' }}
           >
             {minute}
           </text>
@@ -233,27 +233,27 @@ function ClockFace({
         y1="244"
         x2="220"
         y2="124"
-        className="stroke-[#073b42] dark:stroke-[#e6f4f5]"
+        style={{ stroke: 'var(--on-surface)' }}
         strokeWidth="13"
         strokeLinecap="round"
         transform={`rotate(${hourDeg} 220 220)`}
       />
 
-      {/* Minute Hand: sleek burnt orange reaching the tick ring */}
+      {/* Minute Hand: sleek accent reaching the tick ring */}
       <line
         x1="220"
         y1="248"
         x2="220"
         y2="68"
-        className="stroke-[#d46421] dark:stroke-[#f5823b]"
+        style={{ stroke: 'var(--primary)' }}
         strokeWidth="8"
         strokeLinecap="round"
         transform={`rotate(${minuteDeg} 220 220)`}
       />
 
       {/* Center Cap */}
-      <circle cx="220" cy="220" r="14" className="fill-[#d46421] dark:fill-[#f5823b]" />
-      <circle cx="220" cy="220" r="6.5" className="fill-[#073b42] dark:fill-[#0e1720]" />
+      <circle cx="220" cy="220" r="14" style={{ fill: 'var(--primary)' }} />
+      <circle cx="220" cy="220" r="6.5" style={{ fill: 'var(--on-primary)' }} />
 
       {/* Second Hand: crisp slender red with counterweight tail & pin */}
       <g transform={`rotate(${secondDeg} 220 220)`}>
