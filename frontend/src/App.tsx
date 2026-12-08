@@ -173,6 +173,7 @@ function AppContent() {
   const [style, setStyleState] = useState<ThemeStyle>(getStyle)
   const [moreOpen, setMoreOpen] = useState(false)
   const [slideshowActive, setSlideshowActive] = useState(false)
+  const [schoolClockForcedDismissed, setSchoolClockForcedDismissed] = useState(false)
   const slideshowActiveRef = useRef(false)
   slideshowActiveRef.current = slideshowActive
 
@@ -823,6 +824,20 @@ function AppContent() {
   const View = route === 'rewards' ? Rewards : (NAV.find((n) => n.id === route)?.view ?? Home)
   const activeNav = route === 'rewards' ? 'chores' : route
 
+  const handleDismissSchoolClock = useCallback(() => {
+    setSlideshowActive(false)
+    setSchoolClockForcedDismissed(true)
+    if (currentRoute() !== 'home') {
+      location.hash = '#/home'
+    }
+    if (getQueryParam('schoolclock') === '1') {
+      const url = new URL(window.location.href)
+      url.searchParams.delete('schoolclock')
+      const cleanedHash = url.hash.replace(/([?&])schoolclock=1(&|$)/, (_, p1, p2) => (p2 === '&' ? p1 : ''))
+      window.history.replaceState(null, '', url.pathname + url.search + cleanedHash)
+    }
+  }, [])
+
   const explicitSlideshowPreview =
     hasSkyOverride() ||
     getQueryParam('slideshow') === '1' ||
@@ -832,7 +847,7 @@ function AppContent() {
     getQueryParam('birthday') === '1' ||
     getQueryParam('zombie') !== null ||
     getQueryParam('cake') !== null
-  const forceSchoolClock = getQueryParam('schoolclock') === '1'
+  const forceSchoolClock = !schoolClockForcedDismissed && getQueryParam('schoolclock') === '1'
   const idleScreenMode = resolveIdleScreenMode({
     now,
     isSchoolDay: Boolean(schoolDayInfo?.is_school_day),
@@ -1174,7 +1189,7 @@ function AppContent() {
           </div>
         </motion.div>
         {idleScreenMode === 'school-clock' && (
-          <FullScreenClock now={now} onDismiss={() => setSlideshowActive(false)} />
+          <FullScreenClock now={now} onDismiss={handleDismissSchoolClock} />
         )}
         {idleScreenMode === 'slideshow' && (photosList.length > 0 || hasSkyOverride() || getQueryParam('slideshow') === '1' || getQueryParam('peacock') !== null) && (
           <Suspense fallback={null}>
