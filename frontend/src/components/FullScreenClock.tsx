@@ -14,6 +14,19 @@ const DIAL_TICKS = Array.from({ length: 60 }, (_, idx) => {
   return { idx, angle: idx * 6, isHour }
 })
 
+const DIAL_NUMBERS = Array.from({ length: 12 }, (_, idx) => {
+  const hour = idx === 0 ? 12 : idx
+  const minute = idx * 5
+  const angleRad = ((idx * 30 - 90) * Math.PI) / 180
+  const radius = 134
+  return {
+    hour,
+    minute,
+    x: +(200 + radius * Math.cos(angleRad)).toFixed(2),
+    y: +(200 + radius * Math.sin(angleRad)).toFixed(2),
+  }
+})
+
 /**
  * Clean full-screen analog + digital clock & today's date shown on school
  * mornings (6:00 AM - 8:00 AM) when no timer is active. Follows the app's
@@ -117,7 +130,7 @@ function ClockFace({
       <circle
         cx="200"
         cy="200"
-        r="192"
+        r="194"
         className="fill-white dark:fill-[#111a24] stroke-[#b8c4c2] dark:stroke-[#2a394a]"
         strokeWidth="2.5"
       />
@@ -128,29 +141,59 @@ function ClockFace({
           <line
             key={idx}
             x1="200"
-            y1={isHour ? 24 : 26}
+            y1={isHour ? 16 : 18}
             x2="200"
-            y2={isHour ? 48 : 37}
+            y2={isHour ? 34 : 28}
             className={
               isHour
                 ? 'stroke-[#073b42] dark:stroke-[#e6f4f5]'
                 : 'stroke-[#7a8a8c] dark:stroke-[#52667a]'
             }
-            strokeWidth={isHour ? 6.5 : 2.4}
+            strokeWidth={isHour ? 5.5 : 2.2}
             strokeLinecap="round"
             transform={`rotate(${angle} 200 200)`}
           />
         ))}
       </g>
 
+      {/* Teaching Numbers: 1-12 (hour hand color) on top, 0-55 (minute hand color) below */}
+      <g className="tabular-nums">
+        {DIAL_NUMBERS.map(({ hour, minute, x, y }) => (
+          <g key={hour}>
+            <text
+              x={x}
+              y={y - 6}
+              textAnchor="middle"
+              dominantBaseline="central"
+              fontSize="24"
+              fontWeight="800"
+              className="fill-[#073b42] dark:fill-[#e6f4f5]"
+            >
+              {hour}
+            </text>
+            <text
+              x={x}
+              y={y + 13}
+              textAnchor="middle"
+              dominantBaseline="central"
+              fontSize="13.5"
+              fontWeight="700"
+              className="fill-[#d46421] dark:fill-[#f5823b]"
+            >
+              {minute}
+            </text>
+          </g>
+        ))}
+      </g>
+
       {/* Hour Hand: thick rounded */}
       <line
         x1="200"
-        y1="224"
+        y1="222"
         x2="200"
-        y2="98"
+        y2="108"
         className="stroke-[#073b42] dark:stroke-[#e6f4f5]"
-        strokeWidth="13.5"
+        strokeWidth="13"
         strokeLinecap="round"
         transform={`rotate(${hourDeg} 200 200)`}
       />
@@ -158,11 +201,11 @@ function ClockFace({
       {/* Minute Hand: sleek burnt orange */}
       <line
         x1="200"
-        y1="228"
+        y1="226"
         x2="200"
-        y2="56"
+        y2="52"
         className="stroke-[#d46421] dark:stroke-[#f5823b]"
-        strokeWidth="8.5"
+        strokeWidth="8"
         strokeLinecap="round"
         transform={`rotate(${minuteDeg} 200 200)`}
       />
