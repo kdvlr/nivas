@@ -139,9 +139,15 @@ function SegmentedRow<T extends string>({
 
 import { playChime } from './lib/useAudioChime'
 import TopClockHeader from './components/TopClockHeader'
+import FullScreenClock from './components/FullScreenClock'
 import AmbientCalendarOverlay, { type ReminderPayload } from './components/AmbientCalendarOverlay'
 import BirthdayFanfareOverlay from './components/BirthdayFanfareOverlay'
 import { setPlayerElapsed } from './lib/playerProgress'
+import {
+  resolveIdleScreenMode,
+  toLocalDateKey,
+  type SchoolDayResponse,
+} from './lib/schoolMorningClock'
 
 /** Structural equality for small JSON payloads (track, queue). */
 function sameJson(a: unknown, b: unknown): boolean {
@@ -469,6 +475,14 @@ function AppContent() {
     ['setup'],
   )
 
+  const now = useClock()
+  const todayDateKey = toLocalDateKey(now)
+  const { data: schoolDayInfo, reload: reloadSchoolDay } = useData<SchoolDayResponse>(
+    `/api/timer/school-day?date=${todayDateKey}`,
+    ['calendar', 'setup'],
+    15 * 60 * 1000,
+  )
+
   useEffect(() => {
     if (config?.appearance) {
       const current = localStorage.getItem('appearance') ?? 'auto'
@@ -485,6 +499,7 @@ function AppContent() {
     const reconcile = () => {
       if (document.visibilityState === 'visible') {
         reloadConfig()
+        reloadSchoolDay()
         syncPlayerState()
         ensureWsConnected()
       }
@@ -503,7 +518,7 @@ function AppContent() {
       window.removeEventListener('focus', onFocusOrPageShow)
       window.removeEventListener('online', onFocusOrPageShow)
     }
-  }, [reloadConfig, syncPlayerState])
+  }, [reloadConfig, reloadSchoolDay, syncPlayerState])
 
   useEffect(() => {
     applyTheme()
@@ -808,7 +823,31 @@ function AppContent() {
   const View = route === 'rewards' ? Rewards : (NAV.find((n) => n.id === route)?.view ?? Home)
   const activeNav = route === 'rewards' ? 'chores' : route
 
-  const now = useClock()
+  const explicitSlideshowPreview =
+    hasSkyOverride() ||
+    getQueryParam('slideshow') === '1' ||
+    getQueryParam('scene') !== null ||
+    getQueryParam('peacock') !== null ||
+    getQueryParam('bday') === '1' ||
+    getQueryParam('birthday') === '1' ||
+    getQueryParam('zombie') !== null ||
+    getQueryParam('cake') !== null
+  const forceSchoolClock = getQueryParam('schoolclock') === '1'
+  const idleScreenMode = resolveIdleScreenMode({
+    now,
+    isSchoolDay: Boolean(schoolDayInfo?.is_school_day),
+    schoolDayDate: schoolDayInfo?.date,
+    isTimerActive,
+    kidsNuggetsDisplayed,
+    lyricsFullscreen,
+    slideshowActive,
+    forceSlideshowPreview: explicitSlideshowPreview,
+    forceSchoolClock,
+  })
+  const idleOverlayVisible =
+    idleScreenMode === 'school-clock' ||
+    (idleScreenMode === 'slideshow' &&
+      (photosList.length > 0 || hasSkyOverride() || getQueryParam('slideshow') === '1' || getQueryParam('peacock') !== null))
 
   const onTouchStart = (e: React.TouchEvent) => {
     touchStartRef.current = { x: e.targetTouches[0].clientX, y: e.targetTouches[0].clientY }
@@ -846,7 +885,7 @@ function AppContent() {
         <div
           className="flex h-full max-h-full flex-col lg:flex-row gap-0 p-0 pt-[env(safe-area-inset-top,0px)] lg:gap-4 lg:p-4 lg:pt-[max(1rem,env(safe-area-inset-top,0px))] lg:pb-[max(1rem,env(safe-area-inset-bottom,0px))] lg:pl-[max(1rem,env(safe-area-inset-left,0px))] lg:pr-[max(1rem,env(safe-area-inset-right,0px))] overflow-hidden"
           ref={dashboardRef}
-          style={slideshowActive ? { visibility: 'hidden' } : undefined}
+          style={idleOverlayVisible ? { visibility: 'hidden' } : undefined}
         >
           <nav className="glass group/nav order-last lg:order-first flex flex-col w-full lg:w-16 hover:lg:w-48 transition-[width] duration-300 ease-in-out lg:h-full shrink-0 lg:items-start lg:justify-start lg:gap-4 !rounded-none lg:!rounded-[var(--shape-card)] border-t border-[var(--outline-var)]/60 lg:border-t-0 pb-[max(0.25rem,env(safe-area-inset-bottom,0px))] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] lg:py-4 lg:px-2 z-20">
 
@@ -1134,7 +1173,10 @@ function AppContent() {
             </div>
           </div>
         </motion.div>
-        {slideshowActive && (photosList.length > 0 || hasSkyOverride() || getQueryParam('slideshow') === '1' || getQueryParam('peacock') !== null) && !isTimerActive && !kidsNuggetsDisplayed && (
+        {idleScreenMode === 'school-clock' && (
+          <FullScreenClock now={now} onDismiss={() => setSlideshowActive(false)} />
+        )}
+        {idleScreenMode === 'slideshow' && (photosList.length > 0 || hasSkyOverride() || getQueryParam('slideshow') === '1' || getQueryParam('peacock') !== null) && (
           <Suspense fallback={null}>
           <Slideshow
             photos={photosList}
