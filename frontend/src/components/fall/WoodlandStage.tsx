@@ -35,6 +35,9 @@ export interface GratitudeNote {
 }
 
 const WOODLAND_CSS = `
+.wd-static * {
+  animation-play-state: paused !important;
+}
 @keyframes wdBreathe {
   0%, 100% { transform: scale(1, 1); }
   50% { transform: scale(1.02, 0.975); }
@@ -553,10 +556,18 @@ export const WoodlandStage = React.memo(function WoodlandStage({
         ? ['#8c3b2b', '#a85528', '#b87435', '#cbd5e1']
         : ['#7c2d12', '#9a3412', '#c2591b', '#d97706']
 
+  useEffect(() => {
+    const id = 'nivas-woodland-stage-css'
+    if (!document.getElementById(id)) {
+      const style = document.createElement('style')
+      style.id = id
+      style.textContent = WOODLAND_CSS
+      document.head.appendChild(style)
+    }
+  }, [])
+
   return (
     <>
-      <style>{WOODLAND_CSS}</style>
-
       {/* Main Framing Woodland Stage SVG */}
       <div
         className={`absolute inset-0 z-[25] pointer-events-none select-none overflow-hidden ${isStatic ? 'wd-static' : ''}`}

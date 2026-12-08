@@ -287,20 +287,21 @@ const gandalfRun = (canvas: HTMLCanvasElement) => {
       ctx.stroke()
     }
 
-    // Glowing fissures in the bridge
+    // Glowing fissures in the bridge (layered glow stroke instead of Mali-G52 shadowBlur)
     if (slammed) {
-      ctx.strokeStyle = '#93c5fd'
-      ctx.lineWidth = 3
-      ctx.shadowColor = '#60a5fa'
-      ctx.shadowBlur = 12
+      ctx.strokeStyle = 'rgba(96, 165, 250, 0.35)'
+      ctx.lineWidth = 9
+      ctx.beginPath()
       for (let i = 0; i < 7; i++) {
         const ang = -0.6 + i * 0.2
-        ctx.beginPath()
         ctx.moveTo(staffImpactX, staffImpactY)
         ctx.lineTo(staffImpactX + Math.cos(ang) * 160, staffImpactY + Math.abs(Math.sin(ang)) * 75)
-        ctx.stroke()
       }
-      ctx.shadowBlur = 0
+      ctx.stroke()
+
+      ctx.strokeStyle = '#93c5fd'
+      ctx.lineWidth = 3
+      ctx.stroke()
     }
 
     // Draw rocks
@@ -346,15 +347,18 @@ const gandalfRun = (canvas: HTMLCanvasElement) => {
     ctx.lineTo(W / 2 + 50, wy - 70 - staffLift * 0.4)
     ctx.stroke()
 
-    // Blinding crystal orb on top
+    // Blinding crystal orb on top (dual-ring glow instead of expensive shadowBlur)
     const crystalGlow = slammed ? 1.0 : 0.6 + 0.35 * Math.sin(t * 8)
-    ctx.fillStyle = `rgba(191, 219, 254, ${crystalGlow})`
-    ctx.shadowColor = '#60a5fa'
-    ctx.shadowBlur = 25
+    const orbX = W / 2 + 50
+    const orbY = wy - 74 - staffLift * 0.4
+    ctx.fillStyle = `rgba(96, 165, 250, ${(crystalGlow * 0.35).toFixed(2)})`
     ctx.beginPath()
-    ctx.arc(W / 2 + 50, wy - 74 - staffLift * 0.4, 18, 0, Math.PI * 2)
+    ctx.arc(orbX, orbY, 32, 0, Math.PI * 2)
     ctx.fill()
-    ctx.shadowBlur = 0
+    ctx.fillStyle = `rgba(191, 219, 254, ${crystalGlow})`
+    ctx.beginPath()
+    ctx.arc(orbX, orbY, 18, 0, Math.PI * 2)
+    ctx.fill()
 
     // Gandalf the Grey
     emoji(ctx, '🧙', W / 2, wy, 160)

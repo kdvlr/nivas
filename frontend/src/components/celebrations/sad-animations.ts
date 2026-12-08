@@ -8,6 +8,8 @@
  * - Pauses background frame loops on document.visibilitychange.
  */
 
+import { IS_TABLET_KIOSK } from '../../lib/confettiEngine'
+
 export type SadAnimationName =
   | 'icecream'
   | 'balance-beam'
@@ -110,7 +112,7 @@ export function runSadStormAnimation(
   playSadTrombone()
 
   // Raindrop particles
-  const RAIN_COUNT = 90
+  const RAIN_COUNT = IS_TABLET_KIOSK ? 44 : 90
   const raindrops = Array.from({ length: RAIN_COUNT }, () => ({
     x: Math.random() * width * 1.2 - width * 0.1,
     y: Math.random() * height,
@@ -407,15 +409,16 @@ export function runSadStormAnimation(
       ctx.translate(cx, coinY)
       ctx.scale(scaleBadge, scaleBadge)
 
-      // Rose Badge Background
+      // Rose Badge Outer Halo + Background (no expensive Mali-G52 shadowBlur)
+      ctx.fillStyle = 'rgba(244, 63, 94, 0.24)'
+      roundRect(ctx, -118, -34, 236, 68, 34)
+      ctx.fill()
+
       ctx.fillStyle = '#f43f5e'
-      ctx.shadowColor = 'rgba(244, 63, 94, 0.65)'
-      ctx.shadowBlur = 24
       roundRect(ctx, -110, -26, 220, 52, 26)
       ctx.fill()
 
       // Pill Text
-      ctx.shadowBlur = 0
       ctx.font = '900 24px Outfit, sans-serif'
       ctx.fillStyle = '#ffffff'
       ctx.textAlign = 'center'
@@ -431,17 +434,22 @@ export function runSadStormAnimation(
       ctx.save()
       ctx.globalAlpha = textAlpha
 
-      // Chore Title
+      // Chore Title (fast 2-pass drop shadow instead of Gaussian shadowBlur)
       ctx.font = '900 36px Outfit, sans-serif'
-      ctx.fillStyle = '#ffffff'
       ctx.textAlign = 'center'
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.7)'
-      ctx.shadowBlur = 18
-      ctx.shadowOffsetY = 3
-      if (choreTitle) ctx.fillText(choreTitle.toUpperCase(), cx, Math.max(cy - 120, 60))
+      if (choreTitle) {
+        const titleUpper = choreTitle.toUpperCase()
+        const ty = Math.max(cy - 120, 60)
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.65)'
+        ctx.fillText(titleUpper, cx, ty + 3)
+        ctx.fillStyle = '#ffffff'
+        ctx.fillText(titleUpper, cx, ty)
+      }
 
       // Removed points text
       ctx.font = '700 22px Outfit, sans-serif'
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.6)'
+      ctx.fillText(`Removed ${coinsLost} points from your account`, cx, height - 68)
       ctx.fillStyle = '#fca5a5'
       ctx.fillText(`Removed ${coinsLost} points from your account`, cx, height - 70)
 
@@ -453,14 +461,24 @@ export function runSadStormAnimation(
       ctx.restore()
     }
 
-    raf = requestAnimationFrame(loop)
+    if (!document.hidden) {
+      raf = requestAnimationFrame(loop)
+    }
   }
 
+  const onVis = () => {
+    if (!document.hidden) {
+      lastTime = performance.now()
+      raf = requestAnimationFrame(loop)
+    }
+  }
+  document.addEventListener('visibilitychange', onVis)
   raf = requestAnimationFrame(loop)
 
   return () => {
     cancelAnimationFrame(raf)
     window.removeEventListener('resize', handleResize)
+    document.removeEventListener('visibilitychange', onVis)
   }
 }
 

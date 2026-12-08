@@ -41,6 +41,10 @@ export function mountHarvestExpress(
   const byId = (id: string) => svg.querySelector('#' + id) as any
 
   const SVG_NS = 'http://www.w3.org/2000/svg';
+  const isAndroid = typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent);
+  if (isAndroid) {
+    svg.setAttribute('shape-rendering', 'optimizeSpeed');
+  }
   const elSVG = (tag, attrs = {}) => {
     const n = document.createElementNS(SVG_NS, tag);
     for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
@@ -1666,13 +1670,20 @@ export function mountHarvestExpress(
   renderWorldAtCamera(cameraX, 0.016, 1.2);
 
   let lastT = performance.now();
+  let lastDrawMs = lastT;
   let simTime = 1.2;
+  const minFrameMs = isAndroid ? 32 : 0; // Locked 30fps on Mali-G52 halves SVG DOM attribute invalidations
 
   function tick(now: number) {
     if (destroyed || isPaused) {
       rafId = 0;
       return;
     }
+    rafId = requestAnimationFrame(tick);
+    if (document.hidden || (minFrameMs > 0 && now - lastDrawMs < minFrameMs)) {
+      return;
+    }
+    lastDrawMs = now;
     const dt = Math.min(0.05, Math.max(0, (now - lastT) / 1000));
     lastT = now;
     simTime += dt;
@@ -1693,7 +1704,6 @@ export function mountHarvestExpress(
     }
 
     renderWorldAtCamera(cameraX, dt, simTime);
-    rafId = requestAnimationFrame(tick);
   }
 
   if (!isPaused && !isStatic) {

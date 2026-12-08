@@ -3,6 +3,10 @@ import ReactDOM from 'react-dom/client'
 import App from './App'
 import './index.css'
 
+if (typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent)) {
+  document.documentElement.dataset.android = '1'
+}
+
 if ('serviceWorker' in navigator) {
   const registerSw = () => {
     navigator.serviceWorker.register('/sw.js').catch((err) => {

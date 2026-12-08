@@ -812,8 +812,9 @@ const fairyRun = (canvas: HTMLCanvasElement) => {
       ctx.font = '900 clamp(32px, 5vw, 56px) system-ui, sans-serif'
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
-      ctx.shadowColor = '#ffd700'
-      ctx.shadowBlur = 28
+      ctx.strokeStyle = 'rgba(255, 215, 0, 0.35)'
+      ctx.lineWidth = 8
+      ctx.strokeText('✨ WISH GRANTED! ✨', 0, 0)
       ctx.fillStyle = '#ffd700'
       ctx.fillText('✨ WISH GRANTED! ✨', 0, 0)
       ctx.restore()

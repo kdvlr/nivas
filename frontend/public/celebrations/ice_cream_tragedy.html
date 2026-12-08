@@ -67,9 +67,8 @@
       display: flex;
       align-items: center;
       gap: 14px;
-      background: rgba(15, 23, 42, 0.88);
+      background: rgba(15, 23, 42, 0.94);
       border: 1px solid rgba(255, 255, 255, 0.18);
-      backdrop-filter: blur(14px);
       padding: 8px 22px;
       border-radius: 9999px;
       z-index: 50;
@@ -566,7 +565,7 @@
 
         <!-- 8. DETAILED CARTOON SEAGULL RIG -->
         <!-- Natural bird anatomy: facing LEFT into flight, wings swept back, authentic plumage -->
-        <g id="seagullBird" opacity="0" transform="translate(1300, 100)" filter="url(#dropShadow)">
+        <g id="seagullBird" opacity="0" transform="translate(1300, 100)">
           <!-- Far Wing (Behind body, sweeps up and back) -->
           <g id="gullFarWing" transform="translate(5, -12)">
             <path d="M -10 -15 C 5 -45, 30 -75, 55 -95 C 40 -80, 25 -55, 10 -25 Z" fill="#64748b" stroke="#334155" stroke-width="1.5" />
@@ -645,7 +644,8 @@
         <!-- 9. GAME-SHOW PENALTY BANNER (Act 5 & 6) -->
         <!-- Only: "Removed x points from your account" -->
         <g id="penaltyBanner" opacity="0" transform="translate(600, -180)">
-          <rect x="-320" y="-46" width="640" height="92" rx="28" fill="var(--card-bg)" stroke="#f43f5e" stroke-width="3.5" filter="url(#softGlow)" />
+          <rect x="-325" y="-44" width="650" height="96" rx="30" fill="#f43f5e" opacity="0.2" />
+          <rect x="-320" y="-46" width="640" height="92" rx="28" fill="var(--card-bg)" stroke="#f43f5e" stroke-width="3.5" />
           <rect x="-318" y="-44" width="636" height="88" rx="26" fill="none" stroke="rgba(255, 255, 255, 0.22)" stroke-width="1.5" />
 
           <!-- EXACT USER PHRASE: "Removed x points from your account" -->
@@ -1260,6 +1260,9 @@
     // ---------------------------------------------------------
     // ANIMATION LOOP RUNNER
     // ---------------------------------------------------------
+    const isAndroid = /Android/i.test(navigator.userAgent);
+    let lastPaintTime = 0;
+
     function tick(now) {
       if (!startTime) startTime = now;
       const elapsed = (now - startTime) / 1000;
@@ -1269,7 +1272,10 @@
       }
 
       if (elapsed <= DURATION) {
-        render(elapsed);
+        if (!document.hidden && (!isAndroid || now - lastPaintTime >= 30)) {
+          lastPaintTime = now;
+          render(elapsed);
+        }
         animFrame = requestAnimationFrame(tick);
       } else {
         render(DURATION);

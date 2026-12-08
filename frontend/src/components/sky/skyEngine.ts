@@ -34,9 +34,9 @@ import { isChristmasEveEvening } from '../../lib/decemberMagic'
 
 // Cap the frame rate: full-screen 60fps canvas work is wasted on ambient
 // weather. rAF still schedules, we just skip paints.
-const FRAME_MS = 34
-const FRAME_MS_LOW = 50
-const FRAME_MS_MIN = 66 // ~15fps: enough for drifting ambience on weak devices
+const FRAME_MS = 33
+const FRAME_MS_LOW = 34 // ~30fps locked with cheap pre-baked sprites (far smoother than 15fps!)
+const FRAME_MS_MIN = 38 // ~26fps floor on weak tablets
 
 // 'low' still paints — just fewer particles, at a lower resolution and frame
 // rate. An empty sky is a worse outcome than a cheap one.
@@ -45,7 +45,9 @@ const frameBudget = (s: SkyState) =>
 const dprFor = (s: SkyState) =>
   Math.min(window.devicePixelRatio || 1, s.quality === 'high' ? 1.5 : 1)
 const densityFor = (s: SkyState) =>
-  s.quality === 'low' ? 0.28 : s.quality === 'medium' ? 0.5 : 1
+  s.quality === 'low' ? 0.34 : s.quality === 'medium' ? 0.55 : 1
+
+const IS_ANDROID_SKY = typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent)
 
 // Pre-rendered radial glow sprite (avoids per-frame gradient allocations).
 function makeGlowSprite(r: number, g: number, b: number): HTMLCanvasElement {
@@ -58,6 +60,39 @@ function makeGlowSprite(r: number, g: number, b: number): HTMLCanvasElement {
   grad.addColorStop(1, `rgba(${r},${g},${b},0)`)
   ctx.fillStyle = grad
   ctx.fillRect(0, 0, 32, 32)
+  return c
+}
+
+const flashSpriteCache = new Map<string, HTMLCanvasElement>()
+function getFlashSprite(hexColor: string): HTMLCanvasElement {
+  const cached = flashSpriteCache.get(hexColor)
+  if (cached) return cached
+  const c = document.createElement('canvas')
+  c.width = c.height = 64
+  const ctx = c.getContext('2d')!
+  const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32)
+  grad.addColorStop(0, 'rgba(255, 255, 255, 0.95)')
+  grad.addColorStop(0.35, `${hexColor}bf`)
+  grad.addColorStop(1, 'rgba(0, 0, 0, 0)')
+  ctx.fillStyle = grad
+  ctx.fillRect(0, 0, 64, 64)
+  if (flashSpriteCache.size < 32) flashSpriteCache.set(hexColor, c)
+  return c
+}
+
+let cachedFlakeSprite: HTMLCanvasElement | null = null
+function getFlakeSprite(): HTMLCanvasElement {
+  if (cachedFlakeSprite) return cachedFlakeSprite
+  const c = document.createElement('canvas')
+  c.width = c.height = 16
+  const ctx = c.getContext('2d')!
+  const grad = ctx.createRadialGradient(8, 8, 1, 8, 8, 7.5)
+  grad.addColorStop(0, 'rgba(255, 255, 255, 0.95)')
+  grad.addColorStop(0.6, 'rgba(255, 255, 255, 0.72)')
+  grad.addColorStop(1, 'rgba(255, 255, 255, 0)')
+  ctx.fillStyle = grad
+  ctx.fillRect(0, 0, 16, 16)
+  cachedFlakeSprite = c
   return c
 }
 
@@ -113,7 +148,7 @@ export function startStarCanvas(canvas: HTMLCanvasElement, get: () => SkyState):
   const frame = (t: number) => {
     raf = requestAnimationFrame(frame)
     const state = get()
-    if (state.paused) return
+    if (state.paused || document.hidden) return
     if (dpr !== dprFor(state)) resize()
 
     if (t - lastDraw < frameBudget(state)) return
@@ -874,16 +909,24 @@ export function startFxCanvas(
 
     // 5. DEMONIC RED EYES
     if (isAlpha) {
-      // Full demonic glow for alpha leaders
-      targetCtx.save()
-      targetCtx.shadowColor = '#ff1111'
-      targetCtx.shadowBlur = 10
-      targetCtx.fillStyle = '#ff2222'
-      targetCtx.beginPath()
-      targetCtx.arc(-2.0, -7.0, 1.5, 0, Math.PI * 2)
-      targetCtx.arc(2.0, -7.0, 1.5, 0, Math.PI * 2)
-      targetCtx.fill()
-      targetCtx.restore()
+      if (IS_ANDROID_SKY) {
+        // Additive red eye aura on Android instead of expensive per-eye shadowBlur Gaussian pass
+        targetCtx.fillStyle = 'rgba(255, 24, 24, 0.34)'
+        targetCtx.beginPath()
+        targetCtx.arc(-2.0, -7.0, 4.2, 0, Math.PI * 2)
+        targetCtx.arc(2.0, -7.0, 4.2, 0, Math.PI * 2)
+        targetCtx.fill()
+      } else {
+        targetCtx.save()
+        targetCtx.shadowColor = '#ff1111'
+        targetCtx.shadowBlur = 10
+        targetCtx.fillStyle = '#ff2222'
+        targetCtx.beginPath()
+        targetCtx.arc(-2.0, -7.0, 1.5, 0, Math.PI * 2)
+        targetCtx.arc(2.0, -7.0, 1.5, 0, Math.PI * 2)
+        targetCtx.fill()
+        targetCtx.restore()
+      }
 
       // Bright eye core
       targetCtx.fillStyle = '#fff5f5'
@@ -2312,7 +2355,7 @@ export function startFxCanvas(
   const frame = (t: number) => {
     raf = requestAnimationFrame(frame)
     const state = get()
-    if (state.paused) return
+    if (state.paused || document.hidden) return
     if (dpr !== dprFor(state)) resize()
 
     // Give moving rockets a smoother cadence while keeping idle ambience cheap.
@@ -3941,23 +3984,18 @@ export function startFxCanvas(
         flashes.splice(0, flashes.length - 8)
       }
 
-      // Explosions / Flashes
+      // Explosions / Flashes (cached radial glow sprite — zero per-frame gradient alloc!)
       for (let i = flashes.length - 1; i >= 0; i--) {
         const fl = flashes[i]
         fl.alpha -= dt * 4.2
         if (fl.alpha <= 0) {
           flashes.splice(i, 1)
         } else {
-          const grad = ctx.createRadialGradient(fl.x, fl.y, 0, fl.x, fl.y, fl.radius)
-          grad.addColorStop(0, `rgba(255, 255, 255, ${fl.alpha * 0.95})`)
-          grad.addColorStop(0.35, `${fl.color}${Math.floor(fl.alpha * 190).toString(16).padStart(2, '0')}`)
-          grad.addColorStop(1, 'transparent')
-          ctx.fillStyle = grad
-          ctx.beginPath()
-          ctx.arc(fl.x, fl.y, fl.radius, 0, Math.PI * 2)
-          ctx.fill()
+          ctx.globalAlpha = Math.max(0, Math.min(1, fl.alpha))
+          ctx.drawImage(getFlashSprite(fl.color), fl.x - fl.radius, fl.y - fl.radius, fl.radius * 2, fl.radius * 2)
         }
       }
+      ctx.globalAlpha = 1
 
       // Exploding Sparks
       for (let i = sparks.length - 1; i >= 0; i--) {
@@ -4109,7 +4147,8 @@ export function startFxCanvas(
     if (kind === 'snowy' || wantsAmbientDecSnow) {
       const gentle = kind !== 'snowy'
       const count = gentle ? Math.min(flakes.length, 28) : flakes.length
-      ctx.fillStyle = gentle ? 'rgba(255,255,255,0.72)' : 'rgba(255,255,255,0.85)'
+      const flakeSprite = getFlakeSprite()
+      const baseAlpha = gentle ? 0.72 : 0.88
       for (let i = 0; i < count; i++) {
         const f = flakes[i]
         f.y += f.speed * (gentle ? 0.55 : 1) * dt
@@ -4118,10 +4157,9 @@ export function startFxCanvas(
           f.x = Math.random() * w
         }
         const x = f.x + Math.sin(t / 1400 + f.offset) * f.sway * 0.4
-        ctx.globalAlpha = (0.4 + (f.r - 1.2) / 2.2 * 0.5) * (gentle ? 0.8 : 1)
-        ctx.beginPath()
-        ctx.arc(x, f.y, gentle ? f.r * 0.85 : f.r, 0, Math.PI * 2)
-        ctx.fill()
+        const rad = gentle ? f.r * 1.15 : f.r * 1.35
+        ctx.globalAlpha = (0.45 + ((f.r - 1.2) / 2.2) * 0.45) * baseAlpha
+        ctx.drawImage(flakeSprite, x - rad, f.y - rad, rad * 2, rad * 2)
       }
       ctx.globalAlpha = 1
     }

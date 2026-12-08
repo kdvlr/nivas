@@ -81,7 +81,6 @@
       max-width: 100%;
       max-height: 100%;
       display: block;
-      filter: drop-shadow(0 0 35px rgba(0, 0, 0, 0.8));
     }
   </style>
 </head>
@@ -801,8 +800,9 @@
 
         <!-- THE "BOO!!" COMIC BURST -->
         <g id="booBurst" opacity="0" transform="translate(600, 270)">
-          <!-- Outer Jagged Blast Star -->
-          <polygon points="0,-75 22,-45 65,-68 45,-25 90,-20 58,15 95,48 50,45 65,85 20,62 -10,95 -25,58 -70,80 -52,38 -95,28 -60,-8 -90,-45 -45,-38 -55,-78 -15,-52" fill="#ef4444" stroke="#fbbf24" stroke-width="4" filter="url(#booBurstGlow)" />
+          <!-- Outer Fire Glow + Jagged Blast Star (layer vector glow instead of feDropShadow) -->
+          <polygon points="0,-82 24,-49 71,-74 49,-27 98,-22 63,16 104,52 54,49 71,92 22,67 -11,103 -27,63 -76,87 -57,41 -103,30 -65,-9 -98,-49 -49,-41 -60,-85 -16,-57" fill="#ef4444" opacity="0.34" />
+          <polygon points="0,-75 22,-45 65,-68 45,-25 90,-20 58,15 95,48 50,45 65,85 20,62 -10,95 -25,58 -70,80 -52,38 -95,28 -60,-8 -90,-45 -45,-38 -55,-78 -15,-52" fill="#ef4444" stroke="#fbbf24" stroke-width="4" />
           <!-- Inner Yellow Burst -->
           <polygon points="0,-58 17,-35 50,-52 35,-19 70,-15 45,12 74,37 39,35 50,66 15,48 -8,74 -19,45 -54,62 -40,30 -74,22 -46,-6 -70,-35 -35,-30 -42,-60 -12,-40" fill="#fef08a" />
           <!-- Comic Text: BOO! -->
@@ -866,8 +866,9 @@
         <!-- ================= 7. THE PENALTY BANNER ================= -->
         <!-- Descends from above with smooth spring bounce: "Removed X coins" -->
         <g id="penaltyBanner" transform="translate(480, -90)">
-          <!-- Banner Card Shadow / Glow -->
-          <rect x="-240" y="-36" width="480" height="72" rx="36" fill="var(--card-bg)" stroke="#f97316" stroke-width="3" filter="url(#penaltyGlow)" />
+          <!-- Banner Card Shadow / Glow (vector layers instead of expensive SVG blur filters) -->
+          <rect x="-245" y="-33" width="490" height="78" rx="39" fill="#f97316" opacity="0.22" />
+          <rect x="-240" y="-36" width="480" height="72" rx="36" fill="var(--card-bg)" stroke="#f97316" stroke-width="3" />
           <!-- Inner Glass Border -->
           <rect x="-237" y="-33" width="474" height="66" rx="33" fill="none" stroke="rgba(255, 255, 255, 0.2)" stroke-width="1.5" />
 
@@ -2175,11 +2176,18 @@
     let animPaused = false;
     let pauseTimestamp = 0;
     let manualTime = null;
+    let lastPaintTime = 0;
+    const isAndroid = /Android/i.test(navigator.userAgent);
 
     function animLoop(timestamp) {
       if (!startTime) startTime = timestamp;
 
       if (!animPaused) {
+        if (document.hidden || (isAndroid && timestamp - lastPaintTime < 30)) {
+          requestAnimationFrame(animLoop);
+          return;
+        }
+        lastPaintTime = timestamp;
         const elapsedSec = (timestamp - startTime) / 1000;
         renderAtTime(elapsedSec);
 

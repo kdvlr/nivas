@@ -11,7 +11,7 @@
  *    "CHORES ARE BLOWN AWAY!"
  */
 
-import { getOptimalDpr } from '../../lib/confettiEngine'
+import { IS_TABLET_KIOSK, getOptimalDpr } from '../../lib/confettiEngine'
 
 export const V_W = 1280
 export const V_H = 720
@@ -150,15 +150,15 @@ function drawBackground(ctx: CanvasRenderingContext2D, t: number) {
   }
   ctx.restore()
 
-  // Sun circle
-  ctx.save()
+  // Sun circle + cheap radial halo
+  ctx.fillStyle = 'rgba(253, 224, 71, 0.28)'
+  ctx.beginPath()
+  ctx.arc(140, 100, 82, 0, Math.PI * 2)
+  ctx.fill()
   ctx.beginPath()
   ctx.arc(140, 100, 55, 0, Math.PI * 2)
   ctx.fillStyle = '#fef08a'
-  ctx.shadowColor = '#fde047'
-  ctx.shadowBlur = 35
   ctx.fill()
-  ctx.restore()
 
   // Drifting clouds
   for (const cl of CLOUDS) {
@@ -396,9 +396,16 @@ function drawMuzzleBlast(ctx: CanvasRenderingContext2D, mx: number, my: number, 
     const scale = (1 - fp) * 1.5
     ctx.save()
     ctx.scale(scale, scale)
+    ctx.fillStyle = 'rgba(245, 158, 11, 0.4)'
+    ctx.beginPath()
+    for (let i = 0; i < 12; i++) {
+      const r = i % 2 === 0 ? 74 : 31
+      const a = (i * Math.PI) / 6
+      ctx.lineTo(Math.cos(a) * r + 30, Math.sin(a) * r)
+    }
+    ctx.closePath()
+    ctx.fill()
     ctx.fillStyle = '#fef08a'
-    ctx.shadowColor = '#f59e0b'
-    ctx.shadowBlur = 40
     ctx.beginPath()
     for (let i = 0; i < 12; i++) {
       const r = i % 2 === 0 ? 60 : 25
@@ -534,14 +541,13 @@ function drawClotheslineAndHeader(ctx: CanvasRenderingContext2D) {
   ctx.fill()
 
   // Plaque text
-  ctx.fillStyle = '#fef3c7'
   ctx.font = '900 22px ui-rounded, -apple-system, sans-serif'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  ctx.shadowColor = 'rgba(0,0,0,0.6)'
-  ctx.shadowBlur = 4
+  ctx.fillStyle = 'rgba(0,0,0,0.55)'
+  ctx.fillText("📋 TODAY'S TO-DO CHORES", boardX + boardW / 2, boardY + boardH / 2 + 3)
+  ctx.fillStyle = '#fef3c7'
   ctx.fillText("📋 TODAY'S TO-DO CHORES", boardX + boardW / 2, boardY + boardH / 2 + 1)
-  ctx.shadowBlur = 0
 
   // Hanging ropes holding the line
   ctx.strokeStyle = '#92400e'
@@ -823,22 +829,22 @@ function drawCelebrationBanner(ctx: CanvasRenderingContext2D, t: number) {
   ctx.fillText('🎈', 385, 20)
 
   // Main Pun Headline: "CHORES ARE BLOWN AWAY!"
-  ctx.fillStyle = '#1e1b4b'
   ctx.font = '900 56px ui-rounded, "Arial Rounded MT Bold", sans-serif'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  ctx.shadowColor = 'rgba(245, 158, 11, 0.45)'
-  ctx.shadowBlur = 14
+  ctx.fillStyle = 'rgba(245, 158, 11, 0.45)'
+  ctx.fillText('CHORES ARE BLOWN AWAY!', 0, 7)
+  ctx.fillStyle = '#1e1b4b'
   ctx.fillText('CHORES ARE BLOWN AWAY!', 0, 4)
-  ctx.shadowBlur = 0
 
   ctx.restore()
 }
 
 function drawConfettiShower(ctx: CanvasRenderingContext2D, t: number, startTime: number) {
   const dt = t - startTime
+  const total = IS_TABLET_KIOSK ? 36 : 75
   ctx.save()
-  for (let i = 0; i < 75; i++) {
+  for (let i = 0; i < total; i++) {
     const seed = i * 137.5
     const speed = 160 + (i % 5) * 45
     const cx = (seed + i * 37) % V_W

@@ -699,6 +699,8 @@
     let currentTime = 0;
     let isPlaying = true;
     let rafId = null;
+    let lastPaintTime = 0;
+    const isAndroid = /Android/i.test(navigator.userAgent);
 
     function tick(now) {
       if (!animStartTime) animStartTime = now - currentTime * 1000;
@@ -708,7 +710,10 @@
           currentTime = TOTAL_DURATION;
           isPlaying = false;
         }
-        renderAtTime(currentTime);
+        if (!document.hidden && (!isAndroid || now - lastPaintTime >= 30 || !isPlaying)) {
+          lastPaintTime = now;
+          renderAtTime(currentTime);
+        }
       }
       if (isPlaying) rafId = requestAnimationFrame(tick);
     }

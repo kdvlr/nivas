@@ -18,6 +18,7 @@ import {
   drawBerkshireValveGear,
   drawCanvasPassenger,
   drawCanvasSparkle,
+  getSteamPuffSprite,
   getThemeCssVars,
   rasterizeSvgToCanvas,
   type CanvasPassenger,
@@ -229,15 +230,15 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
 
   const canvas = host.querySelector('canvas.polar-main-canvas') as HTMLCanvasElement | null
   const isAndroid = typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent)
-  // 1280x720 on Android wall tablets matches native logical viewport with 2.25x fewer pixels than 1080p
-  const cw = isAndroid ? 1280 : 1920
-  const ch = isAndroid ? 720 : 1080
+  // 1024x576 on Mali-G52 Android tablets cuts pixel shader load by 36% over 720p while upscaling smoothly
+  const cw = isAndroid ? 1024 : 1920
+  const ch = isAndroid ? 576 : 1080
   const renderScale = cw / 1920
   if (canvas) {
     canvas.width = cw
     canvas.height = ch
   }
-  const ctx = canvas ? canvas.getContext('2d', { alpha: false }) : null
+  const ctx = canvas ? canvas.getContext('2d', { alpha: false, desynchronized: true }) : null
 
   // =========================================================================
   // 1. PRE-BAKED BITMAP CACHE (rasterized ONCE per theme/ornament change!)
@@ -1095,7 +1096,7 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
 
     const auroraOp = dynState.phase === 'night' ? 0.88 : dynState.phase === 'dusk' || dynState.phase === 'dawn' ? 0.46 : 0
     if (auroraOp > 0.01) {
-      if (assets.auroraGlow) {
+      if (!isAndroid && assets.auroraGlow) {
         c.save()
         c.globalAlpha = auroraOp * (0.68 + Math.sin(tSec * 0.45) * 0.18)
         c.drawImage(assets.auroraGlow, 0, 0, 1920, 480)
@@ -1109,7 +1110,7 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
         c.drawImage(assets.auroraA, -100 + dx, -40 + dy, 2120, 520)
         c.restore()
       }
-      if (assets.auroraB) {
+      if (!isAndroid && assets.auroraB) {
         const dx = -Math.sin(tSec * 0.26 + 1.4) * 40
         const dy = Math.sin(tSec * 0.26) * 7
         c.save()
@@ -1323,7 +1324,7 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
       const farOff = -(s4Dist * 0.45)
       drawTiledX(c, assets.s4FarIce, farOff, 1920, 770, 200)
 
-      // Mirror reflection of the train right below the rails!
+      // Mirror reflection of the train right below the rails (skip redundant gear/wheel vectors on Android reflection!)
       if (assets.train) {
         c.save()
         c.globalAlpha = 0.26
@@ -1331,7 +1332,9 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
         c.scale(S, -S)
         c.translate(TRAIN_X, 0)
         c.drawImage(assets.train, TRAIN_VB[0], TRAIN_VB[1], TRAIN_VB[2], TRAIN_VB[3])
-        drawBerkshireValveGear(c, s4Dist)
+        if (!isAndroid) {
+          drawBerkshireValveGear(c, s4Dist, false)
+        }
         c.restore()
       }
       // Frost glaze over reflection
@@ -1425,6 +1428,9 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
   }
 
   const drawParticles = (c: CanvasRenderingContext2D, dt: number) => {
+    const whiteSprite = getSteamPuffSprite(false)
+    const goldSprite = getSteamPuffSprite(true)
+
     for (const p of allPuffs) {
       if (!p.active) continue
       p.age += dt
@@ -1439,24 +1445,17 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
       p.rot += p.vrot * dt
       const sc = p.s0 + (p.s1 - p.s0) * (1 - Math.pow(1 - prog, 2.2))
       const alpha = (1 - prog) * 0.78
+      const sprite = p.gold ? goldSprite : whiteSprite
 
-      c.save()
-      c.translate(p.x, p.y)
-      c.rotate(p.rot)
-      c.scale(sc, sc)
-      c.globalAlpha = alpha
-      c.fillStyle = p.gold ? '#f59e0b' : '#94a3b8'
-      c.beginPath()
-      c.arc(-5, 3, 12, 0, Math.PI * 2)
-      c.arc(7, 2, 11, 0, Math.PI * 2)
-      c.fill()
-      c.fillStyle = p.gold ? '#fef08a' : '#f1f5f9'
-      c.beginPath()
-      c.arc(-6, -3, 11, 0, Math.PI * 2)
-      c.arc(5, -4, 12, 0, Math.PI * 2)
-      c.arc(0, -8, 9, 0, Math.PI * 2)
-      c.fill()
-      c.restore()
+      if (sprite) {
+        c.save()
+        c.translate(p.x, p.y)
+        c.rotate(p.rot)
+        c.globalAlpha = alpha
+        const sz = 56 * sc
+        c.drawImage(sprite, -sz * 0.5, -sz * 0.5, sz, sz)
+        c.restore()
+      }
     }
 
     for (const s of sparkPool) {
@@ -1469,14 +1468,12 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
       s.x += s.vx * dt
       s.y += s.vy * dt
       s.vy += (s.ice ? 52 : 140) * dt
-      c.save()
       c.globalAlpha = 1 - s.age / s.life
       c.fillStyle = s.ice ? '#e0f2fe' : '#fb923c'
-      c.beginPath()
-      c.arc(s.x, s.y, s.ice ? 2.6 : 2.1, 0, Math.PI * 2)
-      c.fill()
-      c.restore()
+      const d = s.ice ? 5.2 : 4.2
+      c.fillRect(s.x - d * 0.5, s.y - d * 0.5, d, d)
     }
+    c.globalAlpha = 1
   }
 
   // =========================================================================

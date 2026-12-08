@@ -1532,7 +1532,7 @@ function BirthdayParade() {
   )
 }
 
-function StringLights() {
+function StringLights({ animate = true }: { animate?: boolean }) {
   const bulbs = useMemo(() => {
     const colors = [
       { fill: '#ef4444', glow: 'rgba(239,68,68,0.9)' },
@@ -1557,12 +1557,13 @@ function StringLights() {
         px: Math.round(px),
         py: Math.round(py),
         color,
-        dur: (1.5 + ((i * 7) % 5) * 0.25).toFixed(2),
-        delay: (((i * 11) % 9) * 0.25).toFixed(2),
+        bucket: i % 3,
       })
     }
     return list
   }, [])
+
+  const buckets = [0, 1, 2]
 
   return (
     <div className="absolute top-0 left-0 right-0 h-16 pointer-events-none z-[2] select-none overflow-hidden">
@@ -1575,8 +1576,11 @@ function StringLights() {
         <style>{`
           @keyframes stringBulbTwinkle {
             0%, 100% { opacity: 1; }
-            50% { opacity: 0.25; }
+            50% { opacity: 0.3; }
           }
+          .sl-grp-0 { will-change: opacity; animation: stringBulbTwinkle 2.1s ease-in-out infinite; }
+          .sl-grp-1 { will-change: opacity; animation: stringBulbTwinkle 2.1s ease-in-out -0.7s infinite; }
+          .sl-grp-2 { will-change: opacity; animation: stringBulbTwinkle 2.1s ease-in-out -1.4s infinite; }
         `}</style>
         {/* Scalloped pine-green cord */}
         <path
@@ -1590,30 +1594,26 @@ function StringLights() {
           strokeWidth="2.5"
           fill="none"
         />
-        {/* Twinkling C9 Holiday Bulbs */}
-        {bulbs.map((b) => (
-          <g key={b.id} transform={`translate(${b.px}, ${b.py})`}>
-            {/* Green socket fixture */}
-            <rect x="-3" y="0" width="6" height="5" rx="1" fill="#166534" />
-            {/* Bulb body with pure opacity animation (no CSS transform conflicts) */}
-            <g
-              style={{
-                animation: `stringBulbTwinkle ${b.dur}s ease-in-out infinite`,
-                animationDelay: `${b.delay}s`,
-              }}
-            >
-              {/* Outer soft vector aura */}
-              <path
-                d="M 0 3 C -6.5 7.5, -6.5 18, 0 24.5 C 6.5 18, 6.5 7.5, 0 3 Z"
-                fill={b.color.glow}
-                opacity="0.32"
-              />
-              <path
-                d="M 0 4 C -5 8, -5 17, 0 23 C 5 17, 5 8, 0 4 Z"
-                fill={b.color.fill}
-              />
-              <ellipse cx="-1.2" cy="11" rx="1.4" ry="3.5" fill="white" opacity="0.65" />
-            </g>
+        {/* Batch 37 bulbs into 3 shared animated groups (or static when paused/low quality) */}
+        {buckets.map((bucketIdx) => (
+          <g key={bucketIdx} className={animate ? `sl-grp-${bucketIdx}` : undefined}>
+            {bulbs
+              .filter((b) => b.bucket === bucketIdx)
+              .map((b) => (
+                <g key={b.id} transform={`translate(${b.px}, ${b.py})`}>
+                  <rect x="-3" y="0" width="6" height="5" rx="1" fill="#166534" />
+                  <path
+                    d="M 0 3 C -6.5 7.5, -6.5 18, 0 24.5 C 6.5 18, 6.5 7.5, 0 3 Z"
+                    fill={b.color.glow}
+                    opacity="0.32"
+                  />
+                  <path
+                    d="M 0 4 C -5 8, -5 17, 0 23 C 5 17, 5 8, 0 4 Z"
+                    fill={b.color.fill}
+                  />
+                  <ellipse cx="-1.2" cy="11" rx="1.4" ry="3.5" fill="white" opacity="0.65" />
+                </g>
+              ))}
           </g>
         ))}
       </svg>
@@ -6350,8 +6350,8 @@ function PhotoRig({ item, phase, kind, index, pair, pairIdx, quality, videoActiv
                 borderColor: 'rgba(235, 181, 101, 0.45)',
               }
             : {}),
-        transform: `rotate(${tilt.toFixed(1)}deg) translateZ(0)`,
-        willChange: 'transform',
+        transform: `rotate(${tilt.toFixed(1)}deg)`,
+        contain: 'layout style',
       }}
       onClick={(e) => {
         // Prefer the transcoded copy: ~10x smaller and quick to start.
@@ -6469,14 +6469,14 @@ function PhotoRig({ item, phase, kind, index, pair, pairIdx, quality, videoActiv
     )
   } else if (kind === 'snowy') {
     topElement = (
-      <div className="absolute bottom-[calc(100%-16px)] pointer-events-none select-none z-10 text-[96px] filter drop-shadow-[0_4px_10px_rgba(255,255,255,0.6)] animate-pulse">
+      <div className={`absolute bottom-[calc(100%-16px)] pointer-events-none select-none z-10 text-[96px] ${quality !== 'low' ? 'animate-pulse' : ''}`}>
         ❄️
       </div>
     )
   } else if (rainy) {
     topElement = (
       <div
-        className="absolute bottom-[calc(100%-20px)] pointer-events-none select-none z-10 filter drop-shadow-[0_4px_8px_rgba(0,0,0,0.3)] flex items-center justify-center"
+        className="absolute bottom-[calc(100%-20px)] pointer-events-none select-none z-10 flex items-center justify-center"
         style={{ width: '144px', height: '168px', fontSize: '140px', lineHeight: '168px' }}
       >
         ☂️
@@ -6484,19 +6484,19 @@ function PhotoRig({ item, phase, kind, index, pair, pairIdx, quality, videoActiv
     )
   } else if (phase === 'night') {
     topElement = (
-      <div className="absolute bottom-[calc(100%-16px)] pointer-events-none select-none z-10 text-[92px] filter drop-shadow-[0_4px_12px_rgba(255,160,50,0.7)]">
+      <div className="absolute bottom-[calc(100%-16px)] pointer-events-none select-none z-10 text-[92px]">
         🏮
       </div>
     )
   } else if (phase === 'dawn') {
     topElement = (
-      <div className="absolute bottom-[calc(100%-16px)] pointer-events-none select-none z-10 text-[92px] filter drop-shadow-[0_4px_8px_rgba(0,0,0,0.25)]">
+      <div className="absolute bottom-[calc(100%-16px)] pointer-events-none select-none z-10 text-[92px]">
         🐓
       </div>
     )
   } else if (phase === 'dusk') {
     topElement = (
-      <div className="absolute bottom-[calc(100%-16px)] pointer-events-none select-none z-10 text-[92px] filter drop-shadow-[0_4px_12px_rgba(255,200,80,0.7)]">
+      <div className="absolute bottom-[calc(100%-16px)] pointer-events-none select-none z-10 text-[92px]">
         🪔
       </div>
     )
@@ -7269,7 +7269,7 @@ export default function Slideshow({
       )}
 
       {/* String lights along the top sky background (behind photos & decorations, Dec 1-25) */}
-      {isChristmasSeason(seasonalDate) && <MemoStringLights />}
+      {isChristmasSeason(seasonalDate) && <MemoStringLights animate={quality !== 'low' && !skyState.paused} />}
 
       {/* Diwali Marigold & Mango Leaf Toran banner along the top (starts Nov 6 6pm through Nov 8 or ?holiday=diwali) */}
       {isDiwaliSeason(seasonalDate) && (

@@ -209,15 +209,15 @@ function drawBackground(ctx: CanvasRenderingContext2D, t: number) {
   ctx.fillStyle = skyGrad
   ctx.fillRect(0, 0, V_W, V_H)
 
-  // Sun
-  ctx.save()
+  // Sun + radial halo (avoids costly shadowBlur on Android Mali-G52)
+  ctx.fillStyle = 'rgba(253, 224, 71, 0.25)'
+  ctx.beginPath()
+  ctx.arc(220, 110, 74, 0, Math.PI * 2)
+  ctx.fill()
   ctx.beginPath()
   ctx.arc(220, 110, 48, 0, Math.PI * 2)
   ctx.fillStyle = '#fef08a'
-  ctx.shadowColor = '#fde047'
-  ctx.shadowBlur = 30
   ctx.fill()
-  ctx.restore()
 
   // Distant City Skyline
   ctx.fillStyle = '#93c5fd'
@@ -287,10 +287,7 @@ function drawFloorLetterTile(
   ctx.font = '900 36px ui-rounded, -apple-system, sans-serif'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  ctx.shadowColor = color
-  ctx.shadowBlur = 10
   ctx.fillText(letter, 0, 2)
-  ctx.shadowBlur = 0
 
   ctx.restore()
 }
@@ -820,8 +817,6 @@ function drawDemolishedBanner(ctx: CanvasRenderingContext2D, t: number) {
   ctx.fillText('CHORES DEMOLISHED', 0, 4)
 
   ctx.fillStyle = '#fef08a'
-  ctx.shadowColor = 'rgba(234, 179, 8, 0.75)'
-  ctx.shadowBlur = 18
   ctx.fillText('CHORES DEMOLISHED', 0, 0)
   ctx.restore()
 

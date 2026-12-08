@@ -143,39 +143,137 @@ const SMALL_WHEELS: Array<[number, number, number]> = (() => {
   return list
 })()
 
+let cachedDriverSprite: HTMLCanvasElement | null = null
+let cachedWhitePuffSprite: HTMLCanvasElement | null = null
+let cachedGoldPuffSprite: HTMLCanvasElement | null = null
+
+/** Pre-renders the 69" red-rimmed Berkshire driving wheel once for fast rotate+drawImage blits. */
+function getDriverWheelSprite(): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null
+  if (cachedDriverSprite) return cachedDriverSprite
+  const S = 52
+  const C = S / 2
+  const c = document.createElement('canvas')
+  c.width = S
+  c.height = S
+  const g = c.getContext('2d')
+  if (!g) return null
+
+  g.translate(C, C)
+  g.fillStyle = '#7f1d1d'
+  g.strokeStyle = '#e2e8f0'
+  g.lineWidth = 3
+  g.beginPath()
+  g.arc(0, 0, 22, 0, Math.PI * 2)
+  g.fill()
+  g.stroke()
+
+  g.fillStyle = '#111827'
+  g.beginPath()
+  g.arc(0, 0, 18, 0, Math.PI * 2)
+  g.fill()
+
+  g.fillStyle = '#991b1b'
+  g.beginPath()
+  g.arc(0, 0, 17, Math.PI * 0.78, Math.PI * 1.22)
+  g.closePath()
+  g.fill()
+
+  g.strokeStyle = '#cbd5e1'
+  g.lineWidth = 1.7
+  g.beginPath()
+  for (let s = 0; s < 6; s++) {
+    const a = (s * Math.PI) / 6
+    const ca = Math.cos(a) * 18
+    const sa = Math.sin(a) * 18
+    g.moveTo(-ca, -sa)
+    g.lineTo(ca, sa)
+  }
+  g.stroke()
+
+  g.fillStyle = '#eab308'
+  g.beginPath()
+  g.arc(0, 0, 5.5, 0, Math.PI * 2)
+  g.fill()
+
+  cachedDriverSprite = c
+  return c
+}
+
+/** Pre-renders a 5-lobe shaded steam cloud sprite so particle loops issue 1 drawImage instead of 5 arcs + 2 saves. */
+export function getSteamPuffSprite(gold: boolean): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null
+  const existing = gold ? cachedGoldPuffSprite : cachedWhitePuffSprite
+  if (existing) return existing
+  const S = 56
+  const C = S / 2
+  const c = document.createElement('canvas')
+  c.width = S
+  c.height = S
+  const g = c.getContext('2d')
+  if (!g) return null
+
+  g.translate(C, C)
+  g.fillStyle = gold ? '#f59e0b' : '#94a3b8'
+  g.beginPath()
+  g.arc(-5, 3, 12, 0, Math.PI * 2)
+  g.arc(7, 2, 11, 0, Math.PI * 2)
+  g.fill()
+  g.fillStyle = gold ? '#fef08a' : '#f1f5f9'
+  g.beginPath()
+  g.arc(-6, -3, 11, 0, Math.PI * 2)
+  g.arc(5, -4, 12, 0, Math.PI * 2)
+  g.arc(0, -8, 9, 0, Math.PI * 2)
+  g.fill()
+
+  if (gold) cachedGoldPuffSprite = c
+  else cachedWhitePuffSprite = c
+  return c
+}
+
 /**
- * Draws all 33 spinning coach/tender/truck wheels plus the 4x red-rimmed 69"
- * Berkshire driving wheels and Walschaerts valve-gear rods in consist-local space.
+ * Draws all 33 spinning coach/tender/truck wheels (batched into 4 paths instead of 99 flushes!)
+ * plus the 4x red-rimmed 69" Berkshire driving wheels and Walschaerts valve-gear rods.
  */
 export function drawBerkshireValveGear(
   ctx: CanvasRenderingContext2D,
   distPx: number,
+  includeSmallWheels = true,
 ) {
-  // 1. All 33 spinning small wheels across observation, passenger, dining, parcel, tender & loco trucks
-  for (const [wx, wy, r] of SMALL_WHEELS) {
-    const rad = distPx / r
-    const c = Math.cos(rad) * (r - 2)
-    const s = Math.sin(rad) * (r - 2)
+  // 1. Batch all 33 spinning small wheels into 4 single-flush paths (25x fewer GPU draw calls)
+  if (includeSmallWheels) {
     ctx.fillStyle = '#111827'
+    ctx.beginPath()
+    for (const [wx, wy, r] of SMALL_WHEELS) {
+      ctx.moveTo(wx + r, wy)
+      ctx.arc(wx, wy, r, 0, Math.PI * 2)
+    }
+    ctx.fill()
+
     ctx.strokeStyle = '#cbd5e1'
     ctx.lineWidth = 2.2
-    ctx.beginPath()
-    ctx.arc(wx, wy, r, 0, Math.PI * 2)
-    ctx.fill()
     ctx.stroke()
 
     ctx.strokeStyle = '#94a3b8'
     ctx.lineWidth = 1.5
     ctx.beginPath()
-    ctx.moveTo(wx - c, wy - s)
-    ctx.lineTo(wx + c, wy + s)
-    ctx.moveTo(wx + s, wy - c)
-    ctx.lineTo(wx - s, wy + c)
+    for (const [wx, wy, r] of SMALL_WHEELS) {
+      const rad = distPx / r
+      const c = Math.cos(rad) * (r - 2)
+      const s = Math.sin(rad) * (r - 2)
+      ctx.moveTo(wx - c, wy - s)
+      ctx.lineTo(wx + c, wy + s)
+      ctx.moveTo(wx + s, wy - c)
+      ctx.lineTo(wx - s, wy + c)
+    }
     ctx.stroke()
 
     ctx.fillStyle = '#eab308'
     ctx.beginPath()
-    ctx.arc(wx, wy, 3.2, 0, Math.PI * 2)
+    for (const [wx, wy] of SMALL_WHEELS) {
+      ctx.moveTo(wx + 3.2, wy)
+      ctx.arc(wx, wy, 3.2, 0, Math.PI * 2)
+    }
     ctx.fill()
   }
 
@@ -186,50 +284,16 @@ export function drawBerkshireValveGear(
   ctx.save()
   ctx.translate(-98, 0)
 
-  // 4x 69" Berkshire driving wheels
+  // 2. Blit pre-baked 69" Berkshire driving wheels
+  const driverSprite = getDriverWheelSprite()
   for (const wx of driverXs) {
-    ctx.save()
-    ctx.translate(wx, cy)
-    ctx.rotate(driveRad)
-    ctx.fillStyle = '#7f1d1d'
-    ctx.strokeStyle = '#e2e8f0'
-    ctx.lineWidth = 3
-    ctx.beginPath()
-    ctx.arc(0, 0, 22, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.stroke()
-
-    ctx.fillStyle = '#111827'
-    ctx.beginPath()
-    ctx.arc(0, 0, 18, 0, Math.PI * 2)
-    ctx.fill()
-
-    // Counterweight crescent
-    ctx.fillStyle = '#991b1b'
-    ctx.beginPath()
-    ctx.arc(0, 0, 17, Math.PI * 0.78, Math.PI * 1.22)
-    ctx.closePath()
-    ctx.fill()
-
-    // Spokes
-    ctx.strokeStyle = '#cbd5e1'
-    ctx.lineWidth = 1.7
-    ctx.beginPath()
-    for (let s = 0; s < 6; s++) {
-      const a = (s * Math.PI) / 6
-      const ca = Math.cos(a) * 18
-      const sa = Math.sin(a) * 18
-      ctx.moveTo(-ca, -sa)
-      ctx.lineTo(ca, sa)
+    if (driverSprite) {
+      ctx.save()
+      ctx.translate(wx, cy)
+      ctx.rotate(driveRad)
+      ctx.drawImage(driverSprite, -26, -26, 52, 52)
+      ctx.restore()
     }
-    ctx.stroke()
-
-    // Brass hub
-    ctx.fillStyle = '#eab308'
-    ctx.beginPath()
-    ctx.arc(0, 0, 5.5, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.restore()
   }
 
   // Walschaerts side rod + main rod + crosshead + piston rod + valve rod

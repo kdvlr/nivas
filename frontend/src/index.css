@@ -766,3 +766,35 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   animation: timer-alarm-shake 0.7s ease-in-out infinite;
 }
 
+/* Android WebView (Mali-G52 kiosk): avoid full-screen multi-pass backdrop blur
+   readbacks and per-frame CSS filter: drop-shadow animations. Desktop/iOS unchanged. */
+[data-android='1'][data-theme='glass'] {
+  --card-blur: none;
+  --card-bg: color-mix(in srgb, var(--surface) 90%, transparent);
+}
+
+[data-android='1'] .backdrop-blur-2xl,
+[data-android='1'] .backdrop-blur-xl,
+[data-android='1'] .backdrop-blur-lg,
+[data-android='1'] .backdrop-blur-md,
+[data-android='1'] .backdrop-blur-sm {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+[data-android='1'] svg[style*="drop-shadow"],
+[data-android='1'] svg[class*="drop-shadow"],
+[data-android='1'] .filter[class*="drop-shadow"] {
+  filter: none !important;
+}
+
+[data-android='1'] .animate-timer-flash {
+  filter: none;
+  animation-name: timer-flash-android;
+}
+
+@keyframes timer-flash-android {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
