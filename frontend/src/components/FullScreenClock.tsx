@@ -3,6 +3,7 @@ import {
   formatFullScreenClockParts,
   getClockHandAngles,
 } from '../lib/schoolMorningClock'
+import { useTimer } from '../context/TimerContext'
 
 interface FullScreenClockProps {
   now: Date
@@ -39,6 +40,22 @@ const DIAL_NUMBERS = Array.from({ length: 12 }, (_, idx) => {
  */
 export default function FullScreenClock({ now, onDismiss }: FullScreenClockProps) {
   const [liveNow, setLiveNow] = useState<Date>(() => new Date())
+  let timerCtx: ReturnType<typeof useTimer> | null = null
+  try {
+    timerCtx = useTimer()
+  } catch {
+    // Graceful fallback if rendered outside TimerProvider
+  }
+  const isCreateModalOpen = Boolean(timerCtx?.isCreateModalOpen)
+
+  const handleOpenTimer = (e: React.MouseEvent) => {
+    e.stopPropagation()
+    if (timerCtx) {
+      timerCtx.openCreateModal()
+    } else {
+      window.dispatchEvent(new CustomEvent('open-create-timer'))
+    }
+  }
 
   // Keep the second hand ticking once per second aligned to the second boundary,
   // pausing cleanly whenever the document is hidden.
@@ -67,32 +84,45 @@ export default function FullScreenClock({ now, onDismiss }: FullScreenClockProps
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (isCreateModalOpen) return
       if (e.key === 'Escape' || e.key === ' ' || e.key === 'Enter') {
         onDismiss()
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [onDismiss])
+  }, [onDismiss, isCreateModalOpen])
 
   return (
     <div
       role="button"
       tabIndex={0}
-      aria-label={`Current time ${timeText} ${periodText}, ${dateText}. Tap to return to dashboard.`}
+      aria-label={`Current time ${timeText} ${periodText}, ${dateText}. Tap clock or time to set a timer, or tap background to return to dashboard.`}
       onClick={onDismiss}
-      className="fixed inset-0 z-[100] flex flex-col md:flex-row items-center justify-center md:justify-evenly gap-7 md:gap-8 bg-[#f6f8f7] dark:bg-[#090e14] text-[#073b42] dark:text-[#e6f4f5] select-none cursor-none px-5 py-8 md:px-10 overflow-hidden transition-colors duration-300"
+      className="fixed inset-0 z-[90] flex flex-col md:flex-row items-center justify-center md:justify-evenly gap-7 md:gap-8 bg-[#f6f8f7] dark:bg-[#090e14] text-[#073b42] dark:text-[#e6f4f5] select-none px-5 py-8 md:px-10 overflow-hidden transition-colors duration-300"
     >
-      {/* Left: Crisp Minimalist Analog Clock */}
-      <div className="shrink-0 flex items-center justify-center w-[min(76vw,44vh)] h-[min(76vw,44vh)] md:w-[min(44vw,85vh)] md:h-[min(44vw,85vh)]">
+      {/* Left: Crisp Minimalist Analog Clock (tap to set a timer) */}
+      <button
+        type="button"
+        onClick={handleOpenTimer}
+        title="Click to set a timer"
+        aria-label="Open timer"
+        className="shrink-0 flex items-center justify-center w-[min(76vw,44vh)] h-[min(76vw,44vh)] md:w-[min(44vw,85vh)] md:h-[min(44vw,85vh)] rounded-full cursor-pointer transition-transform duration-200 hover:scale-[1.015] active:scale-[0.985] focus:outline-none"
+      >
         <svg viewBox="0 0 440 440" className="w-full h-full" aria-hidden="true">
           <ClockFace hourDeg={hourDeg} minuteDeg={minuteDeg} secondDeg={secondDeg} />
         </svg>
-      </div>
+      </button>
 
-      {/* Right: Bold Digital Time + Inline AM/PM, and Larger Today's Date */}
+      {/* Right: Bold Digital Time + Inline AM/PM (tap to set a timer), and Larger Today's Date */}
       <div className="flex flex-col items-center justify-center text-center min-w-0 max-w-full">
-        <div className="flex items-baseline justify-center gap-2 sm:gap-3.5 whitespace-nowrap">
+        <button
+          type="button"
+          onClick={handleOpenTimer}
+          title="Click to set a timer"
+          aria-label={`Current time ${timeText} ${periodText}. Open timer.`}
+          className="flex items-baseline justify-center gap-2 sm:gap-3.5 whitespace-nowrap cursor-pointer rounded-3xl px-3 py-1 transition-transform duration-200 hover:scale-[1.02] active:scale-[0.98] focus:outline-none"
+        >
           <span
             className="font-extrabold tabular-nums tracking-[-0.03em] leading-[0.95] text-[#073b42] dark:text-[#e6f4f5]"
             style={{ fontSize: 'clamp(4rem, min(13.5vw, 25vh), 18rem)' }}
@@ -107,7 +137,7 @@ export default function FullScreenClock({ now, onDismiss }: FullScreenClockProps
               {periodText}
             </span>
           )}
-        </div>
+        </button>
 
         <div
           className="mt-5 md:mt-8 font-semibold tracking-tight leading-tight text-[#3d5a5f] dark:text-[#9cb4be] max-w-full"
