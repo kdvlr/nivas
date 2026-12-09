@@ -484,13 +484,12 @@ function AppContent() {
     15 * 60 * 1000,
   )
 
+  // Seed appearance from server config only on a fresh browser with no local choice yet.
+  // Global admin theme broadcasts still take effect immediately via the 'appearance-changed' WS event.
   useEffect(() => {
-    if (config?.appearance) {
-      const current = localStorage.getItem('appearance') ?? 'auto'
-      if (config.appearance !== current) {
-        setAppearance(config.appearance)
-        setAppearanceState(config.appearance)
-      }
+    if (config?.appearance && !localStorage.getItem('appearance')) {
+      setAppearance(config.appearance)
+      setAppearanceState(config.appearance)
     }
   }, [config?.appearance])
 
@@ -807,6 +806,7 @@ function AppContent() {
   const chooseAppearance = (a: Appearance) => {
     setAppearanceState(a)
     setAppearance(a)
+    api.post('/api/setup/theme', { appearance: a, reload: false }).catch(() => {})
   }
 
   const chooseStyle = (s: ThemeStyle) => {

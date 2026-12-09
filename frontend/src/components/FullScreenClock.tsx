@@ -132,8 +132,11 @@ export default function FullScreenClock({ now, onDismiss }: FullScreenClockProps
           </span>
           {periodText && (
             <span
-              className="font-extrabold tracking-[0.04em] text-[var(--primary)] uppercase leading-none"
-              style={{ fontSize: 'clamp(1.6rem, min(4vw, 7.5vh), 5.25rem)' }}
+              className="font-extrabold tracking-[0.04em] uppercase leading-none"
+              style={{
+                fontSize: 'clamp(1.6rem, min(4vw, 7.5vh), 5.25rem)',
+                color: 'var(--clock-minute, var(--primary))',
+              }}
             >
               {periodText}
             </span>
@@ -220,7 +223,7 @@ function ClockFace({
             dominantBaseline="central"
             fontSize="16.5"
             fontWeight="700"
-            style={{ fill: 'var(--primary)' }}
+            style={{ fill: 'var(--clock-minute, var(--primary))' }}
           >
             {minute}
           </text>
@@ -245,14 +248,14 @@ function ClockFace({
         y1="248"
         x2="220"
         y2="68"
-        style={{ stroke: 'var(--primary)' }}
+        style={{ stroke: 'var(--clock-minute, var(--primary))' }}
         strokeWidth="8"
         strokeLinecap="round"
         transform={`rotate(${minuteDeg} 220 220)`}
       />
 
       {/* Center Cap */}
-      <circle cx="220" cy="220" r="14" style={{ fill: 'var(--primary)' }} />
+      <circle cx="220" cy="220" r="14" style={{ fill: 'var(--clock-minute, var(--primary))' }} />
       <circle cx="220" cy="220" r="6.5" style={{ fill: 'var(--on-primary)' }} />
 
       {/* Second Hand: crisp slender red with counterweight tail & pin */}

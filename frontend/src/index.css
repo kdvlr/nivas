@@ -187,6 +187,7 @@ html[data-theme='woodland']:not(.dark) {
   --outline: #8d6e63;
   --outline-var: #d7ccc8;
   --primary: #8d6e63; /* cedar brown */
+  --clock-minute: #c86428; /* warm autumn terracotta for crisp clock contrast */
   --on-primary: #ffffff;
   --primary-container: #ede7f6;
   --on-primary-container: #3e2723;
@@ -212,6 +213,7 @@ html[data-theme='woodland'].dark {
   --outline: #a1887f;
   --outline-var: #4e342e;
   --primary: #d7ccc8;
+  --clock-minute: #e88c4a; /* luminous warm amber-terracotta distinct from cream hour hand */
   --on-primary: #3e2723;
   --primary-container: #4e342e;
   --on-primary-container: #d7ccc8;
