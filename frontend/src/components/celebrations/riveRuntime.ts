@@ -12,7 +12,6 @@ let prewarmed = false
 const ALL_RIVE_ASSETS = [
   '/celebrations/rive/birb.riv',
   '/celebrations/rive/marty_hoverboard.riv',
-  '/celebrations/rive/safari_jeep.riv',
   '/celebrations/rive/happy_juice.riv',
   '/celebrations/rive/jet_blast.riv',
   '/celebrations/rive/rewards_chest.riv',

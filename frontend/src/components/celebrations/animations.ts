@@ -11,7 +11,6 @@ import {
   playBirbDanceCue,
   playHappyJuiceCue,
   playHoverboardCue,
-  playJeepBounceCue,
   playJetFlybyCue,
 } from './riveAudio'
 import { wreckingBallRun } from './wrecking-ball-animation'
@@ -1117,18 +1116,10 @@ export const CELEBRATIONS: Celebration[] = [
     name: 'rive-safari-jeep',
     emoji: '🚙',
     label: 'Rubber-Duck Jeep',
-    backdrop: 'linear-gradient(180deg, #22d3ee 0%, #0284c7 62%, #1e293b 100%)',
-    durationMs: 5500,
+    backdrop: '#1c1917',
+    durationMs: 6500,
     praise: ['Cruisin’ past chores!', 'Beep beep, all done!', 'Off-road awesome!'],
-    riveConfig: {
-      src: '/celebrations/rive/safari_jeep.riv',
-      animations: ['bouncing', 'windshield_wipers'],
-      fit: 'cover',
-      confettiBursts: [
-        { delayMs: 350, colors: ['#fde047', '#fb923c', '#34d399', '#ffffff'], count: 60 },
-      ],
-      onStartSound: playJeepBounceCue,
-    },
+    iframeSrc: '/celebrations/rubber_duck_jeep.html?embed=1',
   },
   {
     name: 'rive-happy-juice',

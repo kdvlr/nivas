@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Rubber-Duck Jeep · Rugged Off-Road Celebration</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #1c1917;
+      font-family: 'Outfit', 'Nunito', system-ui, -apple-system, sans-serif;
+    }
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    svg#stageSvg {
+      width: 100vw;
+      height: 100vh;
+      display: block;
+    }
+    text {
+      font-family: 'Outfit', 'Nunito', system-ui, -apple-system, sans-serif;
+    }
+  </style>
+</head>
+<body>
+  <svg id="stageSvg" viewBox="0 0 1200 675" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <!-- Golden-Hour Canyon Adventure Sky -->
+      <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#1e3a8a" />
+        <stop offset="28%" stop-color="#0284c7" />
+        <stop offset="62%" stop-color="#38bdf8" />
+        <stop offset="86%" stop-color="#fde68a" />
+        <stop offset="100%" stop-color="#fb923c" />
+      </linearGradient>
+
+      <radialGradient id="sunGlow" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#fffbeb" stop-opacity="0.96" />
+        <stop offset="26%" stop-color="#fef08a" stop-opacity="0.65" />
+        <stop offset="62%" stop-color="#fb923c" stop-opacity="0.22" />
+        <stop offset="100%" stop-color="#fb923c" stop-opacity="0" />
+      </radialGradient>
+
+      <!-- Canyon Mesas & Ridges -->
+      <linearGradient id="farMesaGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#c2410c" stop-opacity="0.58" />
+        <stop offset="100%" stop-color="#7c2d12" stop-opacity="0.72" />
+      </linearGradient>
+      <linearGradient id="midRidgeGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#b45309" />
+        <stop offset="55%" stop-color="#9a3412" />
+        <stop offset="100%" stop-color="#451a03" />
+      </linearGradient>
+
+      <!-- Rugged Dirt Trail -->
+      <linearGradient id="trailTopGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#d97706" />
+        <stop offset="24%" stop-color="#b45309" />
+        <stop offset="72%" stop-color="#78350f" />
+        <stop offset="100%" stop-color="#451a03" />
+      </linearGradient>
+
+      <!-- Rugged Jeep Body (Adventure Teal-Emerald 4x4) -->
+      <linearGradient id="jeepBodyGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#2dd4bf" />
+        <stop offset="48%" stop-color="#0d9488" />
+        <stop offset="100%" stop-color="#115e59" />
+      </linearGradient>
+      <linearGradient id="jeepHoodGrad" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#5eead4" />
+        <stop offset="55%" stop-color="#14b8a6" />
+        <stop offset="100%" stop-color="#0f766e" />
+      </linearGradient>
+      <linearGradient id="steelGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#475569" />
+        <stop offset="50%" stop-color="#1e293b" />
+        <stop offset="100%" stop-color="#0f172a" />
+      </linearGradient>
+      <linearGradient id="headlightCone" x1="0" y1="0.5" x2="1" y2="0.5">
+        <stop offset="0%" stop-color="#fef08a" stop-opacity="0.52" />
+        <stop offset="65%" stop-color="#fef08a" stop-opacity="0.14" />
+        <stop offset="100%" stop-color="#fef08a" stop-opacity="0" />
+      </linearGradient>
+
+      <!-- Glossy Yellow Rubber Duck -->
+      <radialGradient id="duckBodyGrad" cx="38%" cy="32%" r="68%">
+        <stop offset="0%" stop-color="#fef9c3" />
+        <stop offset="35%" stop-color="#facc15" />
+        <stop offset="82%" stop-color="#eab308" />
+        <stop offset="100%" stop-color="#ca8a04" />
+      </radialGradient>
+      <linearGradient id="duckBeakGrad" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#fb923c" />
+        <stop offset="65%" stop-color="#f97316" />
+        <stop offset="100%" stop-color="#c2410c" />
+      </linearGradient>
+      <linearGradient id="goggleLensGrad" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#bae6fd" />
+        <stop offset="50%" stop-color="#38bdf8" />
+        <stop offset="100%" stop-color="#0369a1" />
+      </linearGradient>
+    </defs>
+
+    <!-- 1. SKY & GOLDEN CANYON SUN -->
+    <rect x="0" y="0" width="1200" height="540" fill="url(#skyGrad)" />
+    <g transform="translate(970, 175)">
+      <circle cx="0" cy="0" r="160" fill="url(#sunGlow)" />
+      <circle cx="0" cy="0" r="46" fill="#fef08a" />
+      <circle cx="-10" cy="-10" r="22" fill="#ffffff" opacity="0.65" />
+    </g>
+
+    <!-- 2. DRIFTING CLOUDS (parallax 0.08x) -->
+    <g id="cloudsLayer" opacity="0.88">
+      <g transform="translate(180, 132)">
+        <path d="M -68,16 C -94,16 -94,-12 -64,-14 C -56,-42 -14,-46 4,-26 C 24,-44 60,-36 62,-10 C 86,-10 88,16 62,16 Z" fill="#fffbeb" opacity="0.92" />
+      </g>
+      <g transform="translate(620, 108)">
+        <path d="M -52,13 C -72,13 -72,-10 -48,-11 C -42,-34 -10,-38 4,-21 C 18,-35 46,-29 48,-8 C 66,-8 68,13 48,13 Z" fill="#fef3c7" opacity="0.85" />
+      </g>
+      <g transform="translate(1080, 142)">
+        <path d="M -60,14 C -82,14 -82,-10 -56,-12 C -50,-36 -14,-40 4,-23 C 20,-38 52,-31 54,-9 C 74,-9 76,14 54,14 Z" fill="#fffbeb" opacity="0.88" />
+      </g>
+    </g>
+
+    <!-- 3. FAR CANYON MESAS & RED-ROCK PEAKS (seamless 1200px tile, parallax 0.16x) -->
+    <g id="farMesasLayer">
+      <g id="farMesaTileA">
+        <path d="M 0,470 L 0,348 L 58,348 L 88,295 L 188,295 L 222,356 L 310,356 L 368,262 L 420,262 L 456,312 L 510,312 L 548,370 L 675,370 L 725,286 L 835,286 L 878,346 L 980,346 L 1030,274 L 1110,274 L 1152,348 L 1200,348 L 1200,470 Z" fill="url(#farMesaGrad)" />
+      </g>
+      <g id="farMesaTileB" transform="translate(1200, 0)">
+        <path d="M 0,470 L 0,348 L 58,348 L 88,295 L 188,295 L 222,356 L 310,356 L 368,262 L 420,262 L 456,312 L 510,312 L 548,370 L 675,370 L 725,286 L 835,286 L 878,346 L 980,346 L 1030,274 L 1110,274 L 1152,348 L 1200,348 L 1200,470 Z" fill="url(#farMesaGrad)" />
+      </g>
+    </g>
+
+    <!-- 4. MIDGROUND RUGGED CLIFFS, BOULDERS & DESERT CACTI (parallax 0.44x) -->
+    <g id="midRidgesLayer">
+      <g id="midRidgeTileA">
+        <path d="M 0,430 Q 90,400 195,436 Q 290,382 390,425 Q 495,392 605,438 Q 715,378 825,428 Q 945,396 1060,432 Q 1140,404 1200,430 L 1200,590 L 0,590 Z" fill="url(#midRidgeGrad)" />
+        <!-- Saguaro cacti & rugged desert scrub -->
+        <g fill="#15803d" stroke="#14532d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <!-- Cactus 1 -->
+          <path d="M 155,442 L 155,378 A 7,7 0 0,1 169,378 L 169,442 Z" />
+          <path d="M 155,414 L 140,414 L 140,394 A 5,5 0 0,1 150,394 L 150,404 L 155,404 Z" />
+          <path d="M 169,405 L 182,405 L 182,388 A 5,5 0 0,0 172,388 L 172,396 L 169,396 Z" />
+          <!-- Cactus 2 -->
+          <path d="M 520,434 L 520,382 A 6,6 0 0,1 532,382 L 532,434 Z" />
+          <path d="M 532,410 L 544,410 L 544,394 A 4.5,4.5 0 0,0 535,394 L 535,402 L 532,402 Z" />
+          <!-- Cactus 3 -->
+          <path d="M 915,436 L 915,370 A 7.5,7.5 0 0,1 930,370 L 930,436 Z" />
+          <path d="M 915,408 L 899,408 L 899,386 A 5,5 0 0,1 909,386 L 909,398 L 915,398 Z" />
+          <path d="M 930,398 L 944,398 L 944,380 A 5,5 0 0,0 934,380 L 934,390 L 930,390 Z" />
+        </g>
+        <!-- Midground craggy boulders -->
+        <path d="M 312,452 L 336,418 L 372,424 L 392,452 Z" fill="#7c2d12" stroke="#451a03" stroke-width="2" />
+        <path d="M 738,448 L 760,416 L 802,422 L 824,448 Z" fill="#7c2d12" stroke="#451a03" stroke-width="2" />
+      </g>
+      <g id="midRidgeTileB" transform="translate(1200, 0)">
+        <path d="M 0,430 Q 90,400 195,436 Q 290,382 390,425 Q 495,392 605,438 Q 715,378 825,428 Q 945,396 1060,432 Q 1140,404 1200,430 L 1200,590 L 0,590 Z" fill="url(#midRidgeGrad)" />
+        <g fill="#15803d" stroke="#14532d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M 155,442 L 155,378 A 7,7 0 0,1 169,378 L 169,442 Z" />
+          <path d="M 155,414 L 140,414 L 140,394 A 5,5 0 0,1 150,394 L 150,404 L 155,404 Z" />
+          <path d="M 169,405 L 182,405 L 182,388 A 5,5 0 0,0 172,388 L 172,396 L 169,396 Z" />
+          <path d="M 520,434 L 520,382 A 6,6 0 0,1 532,382 L 532,434 Z" />
+          <path d="M 532,410 L 544,410 L 544,394 A 4.5,4.5 0 0,0 535,394 L 535,402 L 532,402 Z" />
+          <path d="M 915,436 L 915,370 A 7.5,7.5 0 0,1 930,370 L 930,436 Z" />
+          <path d="M 915,408 L 899,408 L 899,386 A 5,5 0 0,1 909,386 L 909,398 L 915,398 Z" />
+          <path d="M 930,398 L 944,398 L 944,380 A 5,5 0 0,0 934,380 L 934,390 L 930,390 Z" />
+        </g>
+        <path d="M 312,452 L 336,418 L 372,424 L 392,452 Z" fill="#7c2d12" stroke="#451a03" stroke-width="2" />
+        <path d="M 738,448 L 760,416 L 802,422 L 824,448 Z" fill="#7c2d12" stroke="#451a03" stroke-width="2" />
+      </g>
+    </g>
+
+    <!-- 5. DYNAMIC RUGGED OFF-ROAD DIRT TRAIL (1.0x speed, matches suspension terrain!) -->
+    <path id="trailSurface" d="" fill="url(#trailTopGrad)" />
+    <path id="trailRimLine" d="" fill="none" stroke="#f59e0b" stroke-width="4" opacity="0.55" />
+    <g id="trailRocksLayer"></g>
+
+    <!-- 6. GROUND SHADOW UNDER JEEP -->
+    <ellipse id="jeepShadow" cx="585" cy="542" rx="195" ry="20" fill="#1c1917" opacity="0.38" />
+
+    <!-- 7. POOLED DUST CLOUDS, EXHAUST PUFFS & GRAVEL SPRAY (behind jeep) -->
+    <g id="dustBackLayer"></g>
+
+    <!-- ====================================================================== -->
+    <!-- 8. LIFTED 4x4 RUBBER-DUCK JEEP (100% framed with live suspension!)     -->
+    <!-- Anchor centered around (585, 490)                                      -->
+    <!-- ====================================================================== -->
+    <g id="jeepWorld" transform="translate(585, 490)">
+
+      <!-- Warm Headlight Beam Cone -->
+      <g id="headlightGroup" transform="translate(154, -84)">
+        <polygon points="0,-16 245,-56 245,46 0,14" fill="url(#headlightCone)" />
+      </g>
+
+      <!-- COIL-OVER SHOCK ABSORBERS (connect live wheels to live chassis!) -->
+      <line id="shockRear" x1="-108" y1="-48" x2="-108" y2="12" stroke="#facc15" stroke-width="7" stroke-linecap="round" stroke-dasharray="6 5" />
+      <line id="shockFront" x1="112" y1="-48" x2="112" y2="12" stroke="#facc15" stroke-width="7" stroke-linecap="round" stroke-dasharray="6 5" />
+
+      <!-- ================= JEEP CHASSIS & RUBBER DUCK DRIVER ================= -->
+      <g id="jeepChassis" transform="translate(0, 0) rotate(0)">
+
+        <!-- Rear Tailpipe -->
+        <rect x="-178" y="-32" width="28" height="10" rx="4" fill="#334155" stroke="#0f172a" stroke-width="2" />
+
+        <!-- Rear-Mounted Knobby Spare Tire -->
+        <g transform="translate(-174, -88)">
+          <rect x="-18" y="-38" width="32" height="76" rx="10" fill="#1e293b" stroke="#0f172a" stroke-width="3" />
+          <line x1="-18" y1="-22" x2="14" y2="-22" stroke="#334155" stroke-width="3" />
+          <line x1="-18" y1="0" x2="14" y2="0" stroke="#334155" stroke-width="3" />
+          <line x1="-18" y1="22" x2="14" y2="22" stroke="#334155" stroke-width="3" />
+        </g>
+
+        <!-- Adventure Whip Antenna + Fluttering Orange Pennant Flag -->
+        <g transform="translate(-142, -138)">
+          <path id="antennaWhip" d="M 0,0 Q -12,-58 -22,-102" fill="none" stroke="#cbd5e1" stroke-width="3" stroke-linecap="round" />
+          <path id="pennantFlag" d="M -22,-102 L -74,-92 L -20,-78 Z" fill="#f97316" stroke="#c2410c" stroke-width="2" stroke-linejoin="round" />
+        </g>
+
+        <!-- Back Roll-Cage Frame (behind the duck!) -->
+        <path d="M -132,-128 L -120,-212 Q -118,-222 -106,-222 L 22,-222 Q 34,-222 40,-210 L 66,-132"
+              fill="none" stroke="#1e293b" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M -132,-128 L -120,-212 Q -118,-222 -106,-222 L 22,-222 Q 34,-222 40,-210 L 66,-132"
+              fill="none" stroke="#475569" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity="0.65" />
+
+        <!-- Interior Driver Seat Backrest -->
+        <rect x="-92" y="-176" width="28" height="62" rx="10" fill="#334155" stroke="#0f172a" stroke-width="2.5" />
+
+        <!-- ============================================================== -->
+        <!-- STAR OF THE SHOW: BIG GLOSSY YELLOW RUBBER DUCK DRIVER!        -->
+        <!-- Seated proudly at (-28, -148), 100% inside the 1200x675 frame! -->
+        <!-- ============================================================== -->
+        <g id="duckDriver" transform="translate(-26, -130)">
+          <!-- Steering column & wheel -->
+          <line x1="68" y1="-2" x2="36" y2="-28" stroke="#1e293b" stroke-width="7" stroke-linecap="round" />
+          <ellipse cx="34" cy="-30" rx="8" ry="22" transform="rotate(-24 34 -30)" fill="none" stroke="#0f172a" stroke-width="6.5" />
+
+          <!-- Plump Glossy Yellow Duck Body -->
+          <path d="M -52,6 C -64,-10 -58,-38 -36,-44 C -10,-52 34,-48 48,-24 C 58,-6 48,16 18,18 L -34,18 C -44,18 -48,14 -52,6 Z"
+                fill="url(#duckBodyGrad)" stroke="#a16207" stroke-width="2.8" />
+          <!-- Cute Upturned Duck Tail -->
+          <path d="M -48,-20 Q -68,-34 -56,-46 Q -44,-36 -38,-32 Z" fill="url(#duckBodyGrad)" stroke="#a16207" stroke-width="2.5" stroke-linejoin="round" />
+          <!-- Wing reaching forward to hold steering wheel -->
+          <path id="duckWing" d="M -12,-24 C 6,-34 30,-32 42,-26 C 34,-12 10,-6 -12,-10 C -22,-12 -22,-19 -12,-24 Z"
+                fill="#fde047" stroke="#ca8a04" stroke-width="2.4" />
+
+          <!-- Fluttering Red Adventure Bandana around Neck -->
+          <path d="M -22,-44 Q 4,-34 26,-44 L 22,-32 Q 4,-22 -18,-32 Z" fill="#ef4444" stroke="#991b1b" stroke-width="2" />
+          <path id="bandanaTail" d="M -20,-40 L -46,-36 L -38,-24 L -18,-34 Z" fill="#dc2626" stroke="#991b1b" stroke-width="1.8" stroke-linejoin="round" />
+
+          <!-- Duck Head Group (bobs & quacks!) -->
+          <g id="duckHead" transform="translate(2, -74)">
+            <!-- Fluffy yellow head tuft -->
+            <path d="M -8,-38 Q -16,-56 0,-48 Q 8,-60 14,-40 Z" fill="#facc15" stroke="#a16207" stroke-width="2.2" stroke-linejoin="round" />
+            <!-- Round glossy head -->
+            <circle cx="0" cy="0" r="38" fill="url(#duckBodyGrad)" stroke="#a16207" stroke-width="2.8" />
+            <!-- Glossy rubber-duck top-left shine -->
+            <ellipse cx="-14" cy="-16" rx="12" ry="6.5" transform="rotate(-28 -14 -16)" fill="#ffffff" opacity="0.52" />
+
+            <!-- Rosy happy cheek -->
+            <ellipse cx="14" cy="11" rx="8" ry="5" fill="#fb7185" opacity="0.45" />
+
+            <!-- Expressive Orange Duck Bill (Upper + Animated Lower Jaw) -->
+            <path d="M 28,-4 C 46,-10 66,-4 66,4 C 66,10 48,12 28,8 Z"
+                  fill="url(#duckBeakGrad)" stroke="#9a3412" stroke-width="2.4" stroke-linejoin="round" />
+            <path id="duckLowerBill" d="M 28,6 C 46,8 60,9 58,15 C 55,21 38,20 26,14 Z"
+                  fill="#ea580c" stroke="#9a3412" stroke-width="2.2" stroke-linejoin="round" transform="rotate(0 28 8)" />
+
+            <!-- Big Joyful Eye -->
+            <circle cx="15" cy="-7" r="9.5" fill="#ffffff" stroke="#0f172a" stroke-width="2" />
+            <circle cx="17.5" cy="-7" r="5.2" fill="#0f172a" />
+            <circle cx="19.5" cy="-9.2" r="2.1" fill="#ffffff" />
+
+            <!-- Cool Aviator Adventure Goggles strapped on forehead! -->
+            <path d="M -37,-10 L 34,-18" stroke="#451a03" stroke-width="7" stroke-linecap="round" />
+            <g transform="translate(8, -22) rotate(-10)">
+              <ellipse cx="-12" cy="0" rx="12" ry="9" fill="url(#goggleLensGrad)" stroke="#78350f" stroke-width="3.2" />
+              <ellipse cx="12" cy="0" rx="12" ry="9" fill="url(#goggleLensGrad)" stroke="#78350f" stroke-width="3.2" />
+              <line x1="-17" y1="-3" x2="-9" y2="-4" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" opacity="0.85" />
+              <line x1="7" y1="-3" x2="15" y2="-4" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" opacity="0.85" />
+            </g>
+          </g>
+        </g>
+
+        <!-- Windshield Frame & Animated Wiper -->
+        <line x1="60" y1="-126" x2="36" y2="-212" stroke="#115e59" stroke-width="11" stroke-linecap="round" />
+        <line x1="63" y1="-126" x2="40" y2="-208" stroke="#bae6fd" stroke-width="4" stroke-linecap="round" opacity="0.72" />
+        <line id="wiperBlade" x1="56" y1="-132" x2="44" y2="-178" stroke="#0f172a" stroke-width="3.5" stroke-linecap="round" />
+
+        <!-- Two Mini Rubber Ducks Bouncing on the Hood (classic Jeep Ducking!) -->
+        <g id="miniDuck1" transform="translate(92, -138)">
+          <ellipse cx="0" cy="0" rx="10" ry="7" fill="#facc15" stroke="#a16207" stroke-width="1.6" />
+          <circle cx="5" cy="-9" r="6.5" fill="#facc15" stroke="#a16207" stroke-width="1.6" />
+          <path d="M 10,-9 L 17,-7 L 10,-5 Z" fill="#f97316" stroke="#9a3412" stroke-width="1.1" />
+          <circle cx="7" cy="-10.5" r="1.4" fill="#0f172a" />
+        </g>
+        <g id="miniDuck2" transform="translate(122, -136)">
+          <ellipse cx="0" cy="0" rx="8.5" ry="6" fill="#fde047" stroke="#a16207" stroke-width="1.5" />
+          <circle cx="4" cy="-8" r="5.5" fill="#fde047" stroke="#a16207" stroke-width="1.5" />
+          <path d="M 8,-8 L 14,-6.5 L 8,-5 Z" fill="#f97316" stroke="#9a3412" stroke-width="1" />
+          <circle cx="6" cy="-9" r="1.2" fill="#0f172a" />
+        </g>
+
+        <!-- Main Lifted Jeep Tub & Hood -->
+        <path d="M -154,-128 L 58,-128 L 154,-122 Q 166,-120 166,-106 L 166,-44 Q 166,-34 152,-34 L -150,-34 Q -160,-34 -160,-46 L -160,-118 Q -160,-128 -154,-128 Z"
+              fill="url(#jeepBodyGrad)" stroke="#0f3f3c" stroke-width="3.2" stroke-linejoin="round" />
+        <!-- Hood top highlight & sport stripe -->
+        <path d="M 60,-125 L 154,-119 L 154,-106 L 60,-112 Z" fill="url(#jeepHoodGrad)" opacity="0.85" />
+        <rect x="-156" y="-82" width="318" height="11" fill="#fde047" opacity="0.92" />
+        <rect x="-156" y="-68" width="318" height="4" fill="#ffffff" opacity="0.82" />
+
+        <!-- Door Outline, Hinges & Handle -->
+        <path d="M -52,-124 L 46,-124 L 46,-46 L -52,-46 Z" fill="none" stroke="#0f3f3c" stroke-width="2.4" opacity="0.65" />
+        <rect x="-38" y="-102" width="18" height="6" rx="3" fill="#0f172a" />
+        <!-- Classic Duck Trail-Rated Badge -->
+        <circle cx="84" cy="-94" r="11" fill="#fef08a" stroke="#b45309" stroke-width="2" />
+        <text x="84" y="-90" text-anchor="middle" font-size="11" font-weight="900" fill="#92400e">4×4</text>
+
+        <!-- Front Round LED Headlight & Steel Bumper -->
+        <ellipse cx="164" cy="-84" rx="8" ry="13" fill="#fef9c3" stroke="#ca8a04" stroke-width="2.5" />
+        <rect x="150" y="-52" width="34" height="18" rx="6" fill="url(#steelGrad)" stroke="#0f172a" stroke-width="2.5" />
+        <!-- Rear Steel Bumper -->
+        <rect x="-172" y="-52" width="24" height="18" rx="5" fill="url(#steelGrad)" stroke="#0f172a" stroke-width="2.5" />
+        <!-- Heavy-Duty Rock-Slider Side Step -->
+        <rect x="-56" y="-34" width="118" height="10" rx="4" fill="#1e293b" stroke="#0f172a" stroke-width="2" />
+
+        <!-- Flared Matte-Black Off-Road Fender Arches -->
+        <path d="M -154,-36 C -154,-92 -62,-92 -62,-36" fill="#0f172a" stroke="#020617" stroke-width="4" />
+        <path d="M -146,-36 C -146,-82 -70,-82 -70,-36" fill="#1e293b" />
+        <path d="M 64,-36 C 64,-92 158,-92 158,-36" fill="#0f172a" stroke="#020617" stroke-width="4" />
+        <path d="M 72,-36 C 72,-82 150,-82 150,-36" fill="#1e293b" />
+
+        <!-- Playful Comic "QUACK!" / "BEEP BEEP!" Bubble -->
+        <g id="quackBubble" transform="translate(86, -242) scale(0)" opacity="0">
+          <path d="M -68,-26 L 68,-26 Q 82,-26 82,-12 L 82,12 Q 82,26 68,26 L -22,26 L -48,46 L -38,26 L -68,26 Q -82,26 -82,12 L -82,-12 Q -82,-26 -68,-26 Z"
+                fill="#fffbeb" stroke="#ea580c" stroke-width="4" stroke-linejoin="round" />
+          <text id="quackText" x="0" y="7" text-anchor="middle" font-size="23" font-weight="900" fill="#c2410c" letter-spacing="0.5">QUACK!</text>
+        </g>
+      </g>
+
+      <!-- ================= SPINNING KNOBBY OFF-ROAD TIRES ================= -->
+      <!-- Rear Wheel (independent Y suspension!) -->
+      <g id="wheelRearPos" transform="translate(-108, 4)">
+        <g id="wheelRearSpin">
+          <circle cx="0" cy="0" r="46" fill="#1e293b" stroke="#0f172a" stroke-width="4" />
+          <!-- Knobby Tire Treads (12 lugs) -->
+          <g id="rearTreads" fill="#0f172a"></g>
+          <circle cx="0" cy="0" r="31" fill="#334155" stroke="#0f172a" stroke-width="2.5" />
+          <!-- 5-Spoke Alloy Rim -->
+          <circle cx="0" cy="0" r="24" fill="#cbd5e1" stroke="#475569" stroke-width="2.5" />
+          <line x1="-20" y1="0" x2="20" y2="0" stroke="#475569" stroke-width="5" stroke-linecap="round" />
+          <line x1="0" y1="-20" x2="0" y2="20" stroke="#475569" stroke-width="5" stroke-linecap="round" />
+          <circle cx="0" cy="0" r="8" fill="#facc15" stroke="#a16207" stroke-width="2.2" />
+        </g>
+      </g>
+
+      <!-- Front Wheel (independent Y suspension!) -->
+      <g id="wheelFrontPos" transform="translate(112, 4)">
+        <g id="wheelFrontSpin">
+          <circle cx="0" cy="0" r="46" fill="#1e293b" stroke="#0f172a" stroke-width="4" />
+          <g id="frontTreads" fill="#0f172a"></g>
+          <circle cx="0" cy="0" r="31" fill="#334155" stroke="#0f172a" stroke-width="2.5" />
+          <circle cx="0" cy="0" r="24" fill="#cbd5e1" stroke="#475569" stroke-width="2.5" />
+          <line x1="-20" y1="0" x2="20" y2="0" stroke="#475569" stroke-width="5" stroke-linecap="round" />
+          <line x1="0" y1="-20" x2="0" y2="20" stroke="#475569" stroke-width="5" stroke-linecap="round" />
+          <circle cx="0" cy="0" r="8" fill="#facc15" stroke="#a16207" stroke-width="2.2" />
+        </g>
+      </g>
+    </g>
+
+    <!-- 9. FOREGROUND KICKED PEBBLES, DUST & CONFETTI SPARKLES -->
+    <g id="vfxFrontLayer"></g>
+
+    <!-- 10. FAST FOREGROUND PASSING ROCKS / SHRUBS (1.35x parallax depth!) -->
+    <g id="fgParallaxLayer"></g>
+  </svg>
+
+  <script>
+    const NS = 'http://www.w3.org/2000/svg';
+    function el(tag, attrs) {
+      const n = document.createElementNS(NS, tag);
+      for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+      return n;
+    }
+
+    // Populate knobby off-road tire lugs around both tires
+    ['rearTreads', 'frontTreads'].forEach(id => {
+      const g = document.getElementById(id);
+      for (let i = 0; i < 12; i++) {
+        g.appendChild(el('rect', {
+          x: -5.5, y: -51, width: 11, height: 8, rx: 2.5,
+          transform: `rotate(${i * 30})`,
+        }));
+      }
+    });
+
+    // Populate pooled rocks on the trail
+    const trailRocksLayer = document.getElementById('trailRocksLayer');
+    const trailRocks = [];
+    for (let i = 0; i < 14; i++) {
+      const rx = 14 + (i % 4) * 7;
+      const ry = 7 + (i % 3) * 3.5;
+      const node = el('ellipse', {
+        cx: 0, cy: 0, rx, ry,
+        fill: i % 2 === 0 ? '#78350f' : '#92400e',
+        stroke: '#451a03', 'stroke-width': 2,
+      });
+      trailRocksLayer.appendChild(node);
+      trailRocks.push({ node, baseX: i * 95 + 30, yOff: 26 + (i % 4) * 26 });
+    }
+
+    // Populate fast foreground passing boulders at bottom edge for dramatic speed sense
+    const fgLayer = document.getElementById('fgParallaxLayer');
+    const fgRocks = [];
+    for (let i = 0; i < 6; i++) {
+      const g = el('g', {});
+      g.appendChild(el('path', {
+        d: 'M -34,24 L -18,-12 L 16,-16 L 38,24 Z',
+        fill: '#292524', stroke: '#1c1917', 'stroke-width': 2.5,
+      }));
+      g.appendChild(el('path', {
+        d: 'M -12,-10 L 12,-14 L 22,6 L -6,8 Z',
+        fill: '#44403c', opacity: 0.7,
+      }));
+      fgLayer.appendChild(g);
+      fgRocks.push({ node: g, baseX: i * 260 + 90, scale: 0.85 + (i % 3) * 0.28 });
+    }
+
+    // Pooled dust puffs & gravel pebbles (zero per-frame allocations!)
+    const dustBackLayer = document.getElementById('dustBackLayer');
+    const vfxFrontLayer = document.getElementById('vfxFrontLayer');
+    const dustPuffs = [];
+    for (let i = 0; i < 14; i++) {
+      const c = el('circle', { cx: -200, cy: -200, r: 16, fill: i % 3 === 0 ? '#fde68a' : '#d6b48a', opacity: 0 });
+      dustBackLayer.appendChild(c);
+      dustPuffs.push({ node: c, phase: i / 14, rBase: 14 + (i % 4) * 5, ySpread: ((i % 5) - 2) * 9 });
+    }
+
+    const pebbles = [];
+    for (let i = 0; i < 12; i++) {
+      const c = el('circle', { cx: -200, cy: -200, r: 3.5 + (i % 3) * 1.4, fill: i % 2 === 0 ? '#451a03' : '#f59e0b', opacity: 0 });
+      vfxFrontLayer.appendChild(c);
+      pebbles.push({ node: c, phase: i / 12, vx: 170 + (i % 4) * 55, vy: 110 + (i % 3) * 45 });
+    }
+
+    // Celebratory star sparkles on the off-road hop
+    const stars = [];
+    const starColors = ['#fde047', '#38bdf8', '#fb923c', '#34d399', '#f472b6'];
+    for (let i = 0; i < 14; i++) {
+      const c = el('circle', { cx: -200, cy: -200, r: 5 + (i % 3) * 2, fill: starColors[i % starColors.length], opacity: 0 });
+      vfxFrontLayer.appendChild(c);
+      const ang = -Math.PI * 0.85 + (i / 13) * Math.PI * 0.7;
+      stars.push({ node: c, vx: Math.cos(ang) * (160 + (i % 4) * 45), vy: Math.sin(ang) * (150 + (i % 3) * 40) });
+    }
+
+    // Continuous rugged terrain height function (px from top of 675 viewBox)
+    function terrainY(worldX) {
+      return (
+        536
+        + Math.sin(worldX * 0.0115) * 16
+        + Math.sin(worldX * 0.029 + 1.1) * 9
+        + Math.sin(worldX * 0.063 + 2.4) * 4.5
+      );
+    }
+
+    // Optional Web Audio: rubber duck double-quack + playful Jeep horn
+    const searchStr = (window.__NIVAS_SEARCH__ || window.location.search || '');
+    const params = new URLSearchParams(searchStr);
+    const soundOn = params.get('sound') === '1';
+    const fixedT = params.has('t') ? parseFloat(params.get('t')) : null;
+
+    function playDuckSound() {
+      if (!soundOn) return;
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        const ctx = new AC();
+        const now = ctx.currentTime + 0.1;
+        const quack = (t0, pitch) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(pitch, t0);
+          osc.frequency.exponentialRampToValueAtTime(pitch * 1.45, t0 + 0.06);
+          osc.frequency.exponentialRampToValueAtTime(pitch * 0.88, t0 + 0.16);
+          gain.gain.setValueAtTime(0.001, t0);
+          gain.gain.linearRampToValueAtTime(0.11, t0 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.18);
+          osc.connect(gain).connect(ctx.destination);
+          osc.start(t0);
+          osc.stop(t0 + 0.19);
+        };
+        quack(now + 0.25, 440);
+        quack(now + 0.48, 520);
+        quack(now + 2.55, 490);
+        quack(now + 2.76, 590);
+      } catch {}
+    }
+
+    const cloudsLayer = document.getElementById('cloudsLayer');
+    const farMesasLayer = document.getElementById('farMesasLayer');
+    const midRidgesLayer = document.getElementById('midRidgesLayer');
+    const trailSurface = document.getElementById('trailSurface');
+    const trailRimLine = document.getElementById('trailRimLine');
+    const jeepShadow = document.getElementById('jeepShadow');
+    const jeepChassis = document.getElementById('jeepChassis');
+    const headlightGroup = document.getElementById('headlightGroup');
+    const wheelRearPos = document.getElementById('wheelRearPos');
+    const wheelFrontPos = document.getElementById('wheelFrontPos');
+    const wheelRearSpin = document.getElementById('wheelRearSpin');
+    const wheelFrontSpin = document.getElementById('wheelFrontSpin');
+    const shockRear = document.getElementById('shockRear');
+    const shockFront = document.getElementById('shockFront');
+    const duckDriver = document.getElementById('duckDriver');
+    const duckHead = document.getElementById('duckHead');
+    const duckLowerBill = document.getElementById('duckLowerBill');
+    const duckWing = document.getElementById('duckWing');
+    const bandanaTail = document.getElementById('bandanaTail');
+    const pennantFlag = document.getElementById('pennantFlag');
+    const wiperBlade = document.getElementById('wiperBlade');
+    const miniDuck1 = document.getElementById('miniDuck1');
+    const miniDuck2 = document.getElementById('miniDuck2');
+    const quackBubble = document.getElementById('quackBubble');
+    const quackText = document.getElementById('quackText');
+
+    function render(t) {
+      const speed = 370; // px/sec rugged off-road cruise
+      const scrollX = t * speed;
+
+      // 1. Multi-layer seamless parallax scrolling
+      cloudsLayer.setAttribute('transform', `translate(${-((scrollX * 0.05) % 1200)}, 0)`);
+      farMesasLayer.setAttribute('transform', `translate(${-((scrollX * 0.16) % 1200)}, 0)`);
+      midRidgesLayer.setAttribute('transform', `translate(${-((scrollX * 0.44) % 1200)}, 0)`);
+
+      // 2. Dynamic undulating rocky trail path
+      let dTop = `M 0,${terrainY(scrollX).toFixed(1)}`;
+      for (let x = 30; x <= 1200; x += 30) {
+        dTop += ` L ${x},${terrainY(scrollX + x).toFixed(1)}`;
+      }
+      trailRimLine.setAttribute('d', dTop);
+      trailSurface.setAttribute('d', `${dTop} L 1200,680 L 0,680 Z`);
+
+      // Move trail rocks along the dirt surface
+      for (const r of trailRocks) {
+        const sx = ((r.baseX - scrollX) % 1330 + 1330) % 1330 - 65;
+        const sy = terrainY(scrollX + sx) + r.yOff;
+        r.node.setAttribute('cx', sx.toFixed(1));
+        r.node.setAttribute('cy', sy.toFixed(1));
+      }
+
+      // Fast foreground passing rocks (1.35x speed)
+      for (const fr of fgRocks) {
+        const sx = ((fr.baseX - scrollX * 1.35) % 1560 + 1560) % 1560 - 120;
+        fr.node.setAttribute('transform', `translate(${sx.toFixed(1)}, 656) scale(${fr.scale})`);
+      }
+
+      // 3. Fun mid-drive off-road stunt hop (t = 2.4s to 3.3s) — stays 100% inside frame!
+      let airHopY = 0;
+      let hopPitch = 0;
+      if (t > 2.4 && t < 3.3) {
+        const u = (t - 2.4) / 0.9;
+        airHopY = -Math.sin(u * Math.PI) * 58;
+        hopPitch = Math.cos(u * Math.PI) * -9;
+      }
+
+      // 4. Independent front & rear wheel contact with rugged trail!
+      const rearGroundY = terrainY(scrollX + 585 - 108);
+      const frontGroundY = terrainY(scrollX + 585 + 112);
+
+      // Wheel center relative to jeepWorld (585, 490); tire radius = 46
+      const rearWheelY = (rearGroundY - 46 - 490) + airHopY * 0.88;
+      const frontWheelY = (frontGroundY - 46 - 490) + airHopY * 0.94;
+
+      const avgWheelY = (rearWheelY + frontWheelY) * 0.5;
+      const terrainPitchDeg = Math.atan2(frontWheelY - rearWheelY, 220) * (180 / Math.PI);
+
+      // Secondary chassis spring bounce + engine vibration
+      const chassisBounceY = avgWheelY - 6 + Math.sin(t * 17) * 2.8 + airHopY * 0.14;
+      const chassisPitch = terrainPitchDeg * 0.92 + hopPitch + Math.sin(t * 11) * 1.6;
+
+      // Wheel rotation angle
+      const wheelDeg = (scrollX / 46) * (180 / Math.PI);
+
+      wheelRearPos.setAttribute('transform', `translate(-108, ${rearWheelY.toFixed(1)})`);
+      wheelFrontPos.setAttribute('transform', `translate(112, ${frontWheelY.toFixed(1)})`);
+      wheelRearSpin.setAttribute('transform', `rotate(${wheelDeg.toFixed(1)})`);
+      wheelFrontSpin.setAttribute('transform', `rotate(${wheelDeg.toFixed(1)})`);
+
+      jeepChassis.setAttribute('transform', `translate(0, ${chassisBounceY.toFixed(1)}) rotate(${chassisPitch.toFixed(2)})`);
+      headlightGroup.setAttribute('transform', `translate(154, ${(chassisBounceY - 84).toFixed(1)}) rotate(${chassisPitch.toFixed(2)})`);
+
+      // Live coil-over shocks stretching between chassis and wheels!
+      shockRear.setAttribute('y1', (chassisBounceY - 44).toFixed(1));
+      shockRear.setAttribute('y2', rearWheelY.toFixed(1));
+      shockFront.setAttribute('y1', (chassisBounceY - 44).toFixed(1));
+      shockFront.setAttribute('y2', frontWheelY.toFixed(1));
+
+      // Ground shadow shrinks and softens during air hop
+      const shadowScale = Math.max(0.65, 1 + airHopY / 160);
+      jeepShadow.setAttribute('cy', ((rearGroundY + frontGroundY) * 0.5 + 4).toFixed(1));
+      jeepShadow.setAttribute('rx', (195 * shadowScale).toFixed(1));
+      jeepShadow.setAttribute('opacity', (0.38 * shadowScale).toFixed(2));
+
+      // 5. Expressive Rubber Duck Driver secondary bounce + quack!
+      const duckBobY = Math.sin(t * 17 - 0.6) * 4.5 + (airHopY < -8 ? -5 : 0);
+      const duckTilt = Math.sin(t * 8.5) * 4.5;
+      duckDriver.setAttribute('transform', `translate(-26, ${(-130 + duckBobY).toFixed(1)})`);
+      duckHead.setAttribute('transform', `translate(2, -74) rotate(${duckTilt.toFixed(1)})`);
+
+      // Quack mouth animation during bubble windows
+      const isQuack1 = t > 0.35 && t < 1.65;
+      const isQuack2 = t > 2.55 && t < 3.95;
+      const quackActive = isQuack1 || isQuack2;
+      const billOpen = quackActive ? Math.abs(Math.sin(t * 16)) * 18 : 0;
+      duckLowerBill.setAttribute('transform', `rotate(${billOpen.toFixed(1)} 28 8)`);
+      duckWing.setAttribute('transform', `rotate(${(Math.sin(t * 14) * 5).toFixed(1)} 0 -20)`);
+
+      // Fluttering bandana, pennant flag, windshield wiper, and hood mini-ducks
+      bandanaTail.setAttribute('transform', `rotate(${(Math.sin(t * 24) * 11).toFixed(1)} -18 -36)`);
+      pennantFlag.setAttribute('transform', `rotate(${(Math.sin(t * 26) * 9).toFixed(1)} -22 -90)`);
+      const wiperAngle = -24 + Math.sin(t * 5.2) * 32;
+      wiperBlade.setAttribute('transform', `rotate(${wiperAngle.toFixed(1)} 56 -132)`);
+      miniDuck1.setAttribute('transform', `translate(92, ${(-138 + Math.sin(t * 19 - 0.4) * 3).toFixed(1)}) rotate(${(Math.sin(t * 12) * 5).toFixed(1)})`);
+      miniDuck2.setAttribute('transform', `translate(122, ${(-136 + Math.sin(t * 19 - 1.1) * 3.5).toFixed(1)}) rotate(${(Math.cos(t * 12) * 6).toFixed(1)})`);
+
+      // Comic "QUACK!" / "BEEP BEEP!" pop-up bubble
+      if (quackActive) {
+        const localT = isQuack1 ? (t - 0.35) : (t - 2.55);
+        const pop = Math.min(1, localT / 0.16);
+        const fade = localT > 1.05 ? Math.max(0, 1 - (localT - 1.05) / 0.25) : 1;
+        const scale = (0.5 + 0.5 * Math.sin(pop * Math.PI * 0.5)) * (0.94 + Math.sin(t * 12) * 0.04);
+        quackText.textContent = isQuack1 ? 'BEEP BEEP!' : 'QUACK!!';
+        quackBubble.setAttribute('opacity', fade.toFixed(2));
+        quackBubble.setAttribute('transform', `translate(86, -242) scale(${scale.toFixed(3)})`);
+      } else {
+        quackBubble.setAttribute('opacity', '0');
+      }
+
+      // 6. Kicking canyon dust clouds & flying gravel behind rear tire
+      const rearWorldX = 585 - 125;
+      const rearWorldY = 490 + rearWheelY + 34;
+      for (const d of dustPuffs) {
+        const p = (t * 1.55 + d.phase) % 1;
+        const px = rearWorldX - p * 230;
+        const py = rearWorldY - p * 46 + d.ySpread * p;
+        const r = d.rBase * (0.65 + p * 1.65);
+        const op = airHopY < -20 ? 0.18 * (1 - p) : Math.sin(p * Math.PI) * 0.52;
+        d.node.setAttribute('cx', px.toFixed(1));
+        d.node.setAttribute('cy', py.toFixed(1));
+        d.node.setAttribute('r', r.toFixed(1));
+        d.node.setAttribute('opacity', op.toFixed(2));
+      }
+
+      for (const pb of pebbles) {
+        const p = (t * 2.1 + pb.phase) % 1;
+        const px = rearWorldX - p * pb.vx;
+        const py = rearWorldY - p * pb.vy + 180 * p * p;
+        const op = airHopY < -18 ? 0 : (1 - p) * 0.85;
+        pb.node.setAttribute('cx', px.toFixed(1));
+        pb.node.setAttribute('cy', py.toFixed(1));
+        pb.node.setAttribute('opacity', op.toFixed(2));
+      }
+
+      // 7. Celebratory adventure sparkles on stunt hop landing (t = 3.25s..4.5s)
+      if (t > 3.25 && t < 4.55) {
+        const u = (t - 3.25) / 1.3;
+        for (const s of stars) {
+          const sx = 585 + s.vx * u;
+          const sy = 445 + s.vy * u + 165 * u * u;
+          s.node.setAttribute('cx', sx.toFixed(1));
+          s.node.setAttribute('cy', sy.toFixed(1));
+          s.node.setAttribute('opacity', Math.max(0, 1 - u).toFixed(2));
+        }
+      } else {
+        for (const s of stars) s.node.setAttribute('opacity', '0');
+      }
+    }
+
+    if (fixedT !== null && !Number.isNaN(fixedT)) {
+      render(fixedT);
+    } else {
+      playDuckSound();
+      const start = performance.now();
+      function loop(now) {
+        if (!document.hidden) {
+          render((now - start) / 1000);
+        }
+        requestAnimationFrame(loop);
+      }
+      requestAnimationFrame(loop);
+    }
+  </script>
+</body>
+</html>
