@@ -193,9 +193,19 @@
           <stop offset="100%" stop-color="#d97706" />
         </linearGradient>
         <linearGradient id="boyHoodieGrad" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stop-color="#fb7185" />
-          <stop offset="55%" stop-color="#e11d48" />
-          <stop offset="100%" stop-color="#9f1239" />
+          <stop offset="0%" stop-color="#f472b6" />
+          <stop offset="52%" stop-color="#db2777" />
+          <stop offset="100%" stop-color="#9d174d" />
+        </linearGradient>
+        <linearGradient id="girlHairGrad" x1="0" y1="0" x2="0.4" y2="1">
+          <stop offset="0%" stop-color="#3b2f2f" />
+          <stop offset="45%" stop-color="#1e1b2e" />
+          <stop offset="100%" stop-color="#0f172a" />
+        </linearGradient>
+        <linearGradient id="girlRibbonGrad" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#fde047" />
+          <stop offset="55%" stop-color="#fb7185" />
+          <stop offset="100%" stop-color="#e11d48" />
         </linearGradient>
         <linearGradient id="boyDenimGrad" x1="0" y1="0" x2="1" y2="1">
           <stop offset="0%" stop-color="#60a5fa" />
@@ -543,17 +553,17 @@
           </g>
         </g>
 
-        <!-- ================= BOY CHARACTER (clipped at y=528) ================= -->
+        <!-- ================= GIRL CHARACTER (clipped at y=528) ================= -->
         <g id="boyClipWrap" clip-path="url(#aboveWaterClip)">
           <g id="boyGroup" transform="translate(485, 520)">
             <g id="boyFlip" transform="scale(1, 1)">
 
-              <!-- TAILORED DENIM JEANS LEGS + HIGH-TOP SNEAKERS -->
+              <!-- TAILORED DENIM JEANS LEGS + PINK/WHITE SNEAKERS -->
               <g id="boyLegBack" transform="translate(-7, -56)">
                 <path d="M -7,0 L 8,0 L 6,46 L -9,46 Z" fill="#1e40af" stroke="#1e3a8a" stroke-width="1.6" stroke-linejoin="round" />
                 <rect x="-10" y="42" width="17" height="5" rx="2" fill="#60a5fa" stroke="#1e3a8a" stroke-width="1.2" />
                 <g transform="translate(-3, 51)">
-                  <path d="M -12,0 C -12,-7 9,-7 10,0 L 10,5 L -12,5 Z" fill="#dc2626" stroke="#7f1d1d" stroke-width="1.6" />
+                  <path d="M -12,0 C -12,-7 9,-7 10,0 L 10,5 L -12,5 Z" fill="#db2777" stroke="#831843" stroke-width="1.6" />
                   <path d="M -12,0 C -12,-4 -5,-6 -3,0 Z" fill="#ffffff" />
                   <line x1="-12" y1="5" x2="10" y2="5" stroke="#ffffff" stroke-width="3" stroke-linecap="round" />
                 </g>
@@ -563,7 +573,7 @@
                 <path d="M -7,0 L 8,0 L 9,46 L -6,46 Z" fill="#2563eb" stroke="#1e3a8a" stroke-width="1.6" stroke-linejoin="round" />
                 <rect x="-7" y="42" width="17" height="5" rx="2" fill="#93c5fd" stroke="#1e3a8a" stroke-width="1.2" />
                 <g transform="translate(2, 51)">
-                  <path d="M -12,0 C -12,-7 9,-7 10,0 L 10,5 L -12,5 Z" fill="#ef4444" stroke="#7f1d1d" stroke-width="1.6" />
+                  <path d="M -12,0 C -12,-7 9,-7 10,0 L 10,5 L -12,5 Z" fill="#f472b6" stroke="#9d174d" stroke-width="1.6" />
                   <path d="M -12,0 C -12,-4 -5,-6 -3,0 Z" fill="#ffffff" />
                   <line x1="-12" y1="5" x2="10" y2="5" stroke="#ffffff" stroke-width="3" stroke-linecap="round" />
                 </g>
@@ -572,8 +582,8 @@
               <!-- Tapered Denim Pelvis + Stitching + Burn Hole -->
               <path d="M -18,-74 L 19,-74 L 20,-52 Q 0,-46 -19,-52 Z" fill="url(#boyDenimGrad)" stroke="#1e3a8a" stroke-width="1.8" />
               <rect x="6" y="-68" width="10" height="10" rx="2" fill="none" stroke="#93c5fd" stroke-width="1.4" opacity="0.85" />
-              <rect x="-19" y="-77" width="39" height="5.5" rx="2" fill="#451a03" />
-              <rect x="-5" y="-78" width="8" height="7" rx="1.5" fill="#fbbf24" stroke="#b45309" stroke-width="1" />
+              <rect x="-19" y="-77" width="39" height="5.5" rx="2" fill="#701a75" />
+              <rect x="-5" y="-78" width="8" height="7" rx="2" fill="#fde047" stroke="#b45309" stroke-width="1" />
 
               <g id="scorchSpot" opacity="0" transform="translate(15, -60)">
                 <path d="M -6,-5 Q 2,-10 8,-4 Q 12,4 5,9 Q -4,11 -8,4 Z" fill="#18181b" stroke="#ea580c" stroke-width="1.8" />
@@ -592,70 +602,103 @@
               </g>
               <g id="fireEmbersGroup" opacity="0"></g>
 
-              <!-- Back Arm (Short Red Sleeve + Skin Forearm + Thumb/Fingers!) -->
+              <!-- Back Arm (Cute Puff Sleeve + Skin Forearm + Hand) -->
               <g id="boyArmBack" transform="translate(-14, -112)">
-                <path d="M 2,-5 L -12,2 L -8,13 L 6,6 Z" fill="#be123c" stroke="#881337" stroke-width="1.5" stroke-linejoin="round" />
-                <path d="M -9,7 L -24,16" stroke="url(#skinShadow)" stroke-width="9" stroke-linecap="round" fill="none" />
+                <path d="M 3,-6 C -8,-7 -16,0 -11,11 C -6,15 2,11 6,5 Z" fill="#be185d" stroke="#831843" stroke-width="1.5" />
+                <path d="M -9,7 L -24,16" stroke="url(#skinShadow)" stroke-width="8.5" stroke-linecap="round" fill="none" />
                 <g transform="translate(-26, 17)">
-                  <ellipse cx="0" cy="0" rx="6.2" ry="4.8" fill="url(#skinShadow)" stroke="#9a592b" stroke-width="1.1" />
-                  <ellipse cx="1" cy="-5" rx="2.4" ry="3.8" fill="url(#skinShadow)" stroke="#9a592b" stroke-width="1" />
+                  <ellipse cx="0" cy="0" rx="6" ry="4.6" fill="url(#skinShadow)" stroke="#9a592b" stroke-width="1.1" />
+                  <ellipse cx="1" cy="-4.8" rx="2.3" ry="3.6" fill="url(#skinShadow)" stroke="#9a592b" stroke-width="1" />
                 </g>
               </g>
 
-              <!-- Sporty Hoodie/Tee Torso -->
-              <path d="M -19,-120 Q 0,-128 19,-120 L 20,-74 L -19,-74 Z" fill="url(#boyHoodieGrad)" stroke="#881337" stroke-width="1.8" />
-              <path d="M -10,-122 Q 0,-113 10,-122" stroke="#ffe4e6" stroke-width="3" fill="none" stroke-linecap="round" />
-              <rect x="-19" y="-101" width="39" height="8" fill="#fef08a" opacity="0.95" />
-              <rect x="-19" y="-91" width="39" height="3.2" fill="#ffffff" opacity="0.9" />
+              <!-- Girl Tunic Top with Scalloped Peter Pan Collar & Flared Ruffle Hem -->
+              <path d="M -18,-120 Q 0,-127 18,-120 L 23,-71 Q 12,-66 0,-70 Q -12,-66 -23,-71 Z" fill="url(#boyHoodieGrad)" stroke="#831843" stroke-width="1.8" stroke-linejoin="round" />
+              <!-- Scalloped white Peter Pan collar -->
+              <path d="M -11,-122 C -14,-114 -4,-111 0,-116 C 4,-111 14,-114 11,-122 Q 0,-124 -11,-122 Z" fill="#fff1f2" stroke="#f472b6" stroke-width="1.2" />
+              <!-- Cute golden star emblem on chest -->
+              <polygon points="-1,-107 1.4,-101.8 7,-101.2 2.8,-97.4 4,-92 -1,-95 -6,-92 -4.8,-97.4 -9,-101.2 -3.4,-101.8" fill="#fef08a" stroke="#f59e0b" stroke-width="1" stroke-linejoin="round" />
+              <!-- Subtle trim along flared hem -->
+              <path d="M -22,-75 Q 0,-70 22,-75" stroke="#fbcfe8" stroke-width="2.2" fill="none" opacity="0.9" />
 
-              <!-- Front Arm (Short Red Sleeve + Skin Forearm + Thumb/Fingers!) -->
+              <!-- Front Arm (Cute Puff Sleeve + Skin Forearm + Hand) -->
               <g id="boyArmFront" transform="translate(14, -112)">
-                <path d="M -4,-5 L 12,4 L 7,15 L -7,7 Z" fill="#fb7185" stroke="#be123c" stroke-width="1.5" stroke-linejoin="round" />
-                <path d="M 9,9 L 18,26" stroke="url(#skinLight)" stroke-width="9.5" stroke-linecap="round" fill="none" />
+                <path d="M -4,-6 C 8,-7 16,1 11,12 C 6,16 -2,12 -7,6 Z" fill="#f472b6" stroke="#be185d" stroke-width="1.5" />
+                <path d="M 9,9 L 18,26" stroke="url(#skinLight)" stroke-width="9" stroke-linecap="round" fill="none" />
                 <g transform="translate(19, 28) rotate(25)">
-                  <ellipse cx="0" cy="0" rx="6.4" ry="5" fill="url(#skinLight)" stroke="#9a592b" stroke-width="1.1" />
-                  <ellipse cx="-2" cy="-5.2" rx="2.4" ry="4" fill="url(#skinLight)" stroke="#9a592b" stroke-width="1" />
+                  <ellipse cx="0" cy="0" rx="6.2" ry="4.8" fill="url(#skinLight)" stroke="#9a592b" stroke-width="1.1" />
+                  <ellipse cx="-2" cy="-5" rx="2.3" ry="3.8" fill="url(#skinLight)" stroke="#9a592b" stroke-width="1" />
                 </g>
               </g>
 
-              <!-- ================= BOY HEAD, TOUSLED HAIR & PINOCCHIO NOSE ================= -->
+              <!-- ================= GIRL HEAD, BOUNCY PONYTAIL, BOW & PINOCCHIO NOSE ================= -->
               <g id="boyHead" transform="translate(0, -148)">
-                <rect x="-6.5" y="18" width="13" height="14" rx="4.5" fill="url(#skinShadow)" />
-                <path d="M -26,-2 C -27,-28 -4,-34 15,-26 C 30,-19 31,12 20,23 C 8,32 -16,30 -24,18 C -27,12 -26,4 -26,-2 Z" fill="url(#skinLight)" stroke="#a86a3d" stroke-width="1.6" />
-                <circle cx="25" cy="3" r="6.8" fill="url(#skinLight)" stroke="#a86a3d" stroke-width="1.5" />
-                <path d="M 24,0 Q 27,3 24,6" stroke="#c47e4e" stroke-width="1.5" fill="none" stroke-linecap="round" />
+                <!-- Bouncy High Ponytail + Ribbon Bow (animated via #boyCowlick!) -->
+                <g id="boyCowlick">
+                  <!-- Flowing glossy ponytail tail behind head -->
+                  <path d="M 24,-18 C 44,-34 62,-16 58,8 C 55,24 44,34 32,30 C 40,18 42,4 34,-6 C 28,-12 22,-10 20,-14 Z" fill="url(#girlHairGrad)" stroke="#0f172a" stroke-width="1.5" stroke-linejoin="round" />
+                  <!-- Glossy hair sheen on ponytail -->
+                  <path d="M 34,-18 C 46,-20 52,-6 47,12" stroke="#64748b" stroke-width="2.6" fill="none" stroke-linecap="round" opacity="0.55" />
+                  <!-- Ribbon bow loops & tails -->
+                  <path d="M 24,-18 C 17,-28 29,-34 32,-22 Z" fill="url(#girlRibbonGrad)" stroke="#9f1239" stroke-width="1.2" />
+                  <path d="M 26,-16 C 36,-25 42,-13 30,-11 Z" fill="url(#girlRibbonGrad)" stroke="#9f1239" stroke-width="1.2" />
+                  <circle cx="27" cy="-16.5" r="3.8" fill="#fb7185" stroke="#9f1239" stroke-width="1.2" />
+                </g>
 
-                <!-- Tousled Layered Hair with Playful Spiky Bangs -->
-                <path d="M -25,-6 C -30,-31 -6,-39 16,-31 C 32,-25 34,-4 27,8 C 23,-3 18,-12 8,-14 L 1,-8 L -3,-16 L -12,-7 L -14,-15 L -22,-8 Z" fill="url(#hairGrad)" />
-                <path id="boyCowlick" d="M -4,-32 Q -13,-47 2,-41 Q 8,-50 14,-32 Z" fill="#1e293b" />
-                <path d="M -14,-24 Q 0,-30 14,-24" stroke="#475569" stroke-width="2.8" fill="none" stroke-linecap="round" opacity="0.65" />
+                <!-- Back hair drape behind neck/ear -->
+                <path d="M 10,-24 C 30,-20 34,4 28,22 C 20,26 10,24 6,16 Z" fill="url(#girlHairGrad)" />
+
+                <rect x="-6" y="18" width="12" height="14" rx="4.5" fill="url(#skinShadow)" />
+                <path d="M -25,-2 C -26,-27 -4,-33 15,-25 C 29,-18 30,12 19,23 C 8,32 -15,30 -23,18 C -26,12 -25,4 -25,-2 Z" fill="url(#skinLight)" stroke="#a86a3d" stroke-width="1.6" />
+                <circle cx="24.5" cy="3" r="6.4" fill="url(#skinLight)" stroke="#a86a3d" stroke-width="1.5" />
+                <path d="M 23.5,0 Q 26.5,3 23.5,6" stroke="#c47e4e" stroke-width="1.4" fill="none" stroke-linecap="round" />
+                <!-- Cute tiny gold stud earring -->
+                <circle cx="24.5" cy="7.5" r="2.2" fill="#fde047" stroke="#b45309" stroke-width="0.9" />
+
+                <!-- Soft Side-Swept Girl Hair & Bangs + Hairclip -->
+                <path d="M -25,-6 C -29,-31 -4,-39 18,-30 C 32,-24 34,-4 28,9 C 24,-2 19,-11 10,-14 C 2,-10 -8,-10 -18,-14 C -22,-10 -24,-6 -25,-6 Z" fill="url(#girlHairGrad)" />
+                <!-- Soft curved framing side-lock near ear -->
+                <path d="M 15,-14 C 21,-4 20,10 15,18 C 12,10 12,-2 9,-12 Z" fill="url(#girlHairGrad)" />
+                <!-- Glossy top hair highlight -->
+                <path d="M -14,-25 Q 2,-31 16,-23" stroke="#64748b" stroke-width="2.8" fill="none" stroke-linecap="round" opacity="0.6" />
+                <!-- Cute Golden Star Barrette Hairclip -->
+                <g transform="translate(8, -18) rotate(14)">
+                  <rect x="-7" y="-2.2" width="14" height="4.4" rx="2.2" fill="#fb7185" stroke="#9f1239" stroke-width="1" />
+                  <circle cx="-4" cy="0" r="2.6" fill="#fef08a" stroke="#d97706" stroke-width="0.8" />
+                </g>
 
                 <!-- Soggy Wet Strands (Beat 6 in lake) -->
                 <g id="wetHair" opacity="0">
-                  <path d="M -23,-10 Q -28,-2 -24,6" stroke="#0f172a" stroke-width="3.2" stroke-linecap="round" fill="none" />
-                  <path d="M 16,-16 Q 20,-7 17,4" stroke="#0f172a" stroke-width="3.4" stroke-linecap="round" fill="none" />
-                  <path d="M 24,-10 Q 29,-1 26,9" stroke="#0f172a" stroke-width="3" stroke-linecap="round" fill="none" />
-                  <circle cx="-24" cy="10" r="2.6" fill="#bae6fd" />
-                  <circle cx="17" cy="8" r="2.2" fill="#e0f2fe" />
+                  <path d="M -23,-10 Q -28,-1 -24,9" stroke="#0f172a" stroke-width="3.2" stroke-linecap="round" fill="none" />
+                  <path d="M 15,-14 Q 20,-4 17,9" stroke="#0f172a" stroke-width="3.4" stroke-linecap="round" fill="none" />
+                  <path d="M 24,-8 Q 30,2 27,15" stroke="#0f172a" stroke-width="3.2" stroke-linecap="round" fill="none" />
+                  <circle cx="-24" cy="13" r="2.6" fill="#bae6fd" />
+                  <circle cx="17" cy="13" r="2.3" fill="#e0f2fe" />
+                  <circle cx="27" cy="19" r="2.4" fill="#bae6fd" />
                 </g>
 
-                <ellipse cx="-10" cy="10" rx="5.8" ry="3.2" fill="#fb7185" opacity="0.32" />
+                <ellipse cx="-10" cy="10" rx="6.2" ry="3.4" fill="#fb7185" opacity="0.38" />
 
-                <!-- Expressive Eyes with Clean Semi-Circle Eyelids for Blinks / Wet Defeat -->
+                <!-- Expressive Eyes with Cute Eyelashes & Clean Semi-Circle Eyelids -->
                 <g id="boyEyes">
                   <ellipse cx="-16" cy="-4" rx="5.2" ry="6" fill="#ffffff" stroke="#1e293b" stroke-width="1.3" />
                   <ellipse cx="-2" cy="-4" rx="5.5" ry="6.2" fill="#ffffff" stroke="#1e293b" stroke-width="1.3" />
+                  <!-- Delicate curved outer eyelashes -->
+                  <path d="M -20.5,-7.5 Q -23.5,-9.5 -24.5,-11.2" stroke="#0f172a" stroke-width="1.8" stroke-linecap="round" fill="none" />
+                  <path d="M -21.2,-4.8 Q -24.2,-6.0 -25.4,-7.0" stroke="#0f172a" stroke-width="1.5" stroke-linecap="round" fill="none" />
+                  <path d="M 2.8,-7.5 Q 5.8,-9.5 7.0,-11.2" stroke="#0f172a" stroke-width="1.8" stroke-linecap="round" fill="none" />
+                  <path d="M 3.4,-4.8 Q 6.4,-6.0 7.6,-7.0" stroke="#0f172a" stroke-width="1.5" stroke-linecap="round" fill="none" />
                   <circle id="boyPupilL" cx="-17.6" cy="-4" r="2.9" fill="#3b1f0e" />
                   <circle id="boyPupilR" cx="-3.6" cy="-4" r="3.0" fill="#3b1f0e" />
-                  <circle cx="-18.6" cy="-5.4" r="1.1" fill="#ffffff" />
-                  <circle cx="-4.6" cy="-5.4" r="1.1" fill="#ffffff" />
+                  <circle cx="-18.6" cy="-5.4" r="1.2" fill="#ffffff" />
+                  <circle cx="-4.6" cy="-5.4" r="1.2" fill="#ffffff" />
                   <!-- Clean half-lids (filled skin tone covering top of sclera cleanly!) -->
                   <g id="boyHalfLids" opacity="0">
                     <path d="M -21.5,-4 A 5.5,6 0 0,1 -10.5,-4 Z" fill="#eeb587" stroke="#9a592b" stroke-width="1.3" />
                     <path d="M -7.8,-4 A 5.8,6.2 0 0,1 3.8,-4 Z" fill="#eeb587" stroke="#9a592b" stroke-width="1.3" />
                   </g>
-                  <path id="boyBrowL" d="M -22,-13 Q -16,-17 -11,-13" stroke="#1e293b" stroke-width="2.5" fill="none" stroke-linecap="round" />
-                  <path id="boyBrowR" d="M -8,-13 Q -2,-17 3,-13" stroke="#1e293b" stroke-width="2.5" fill="none" stroke-linecap="round" />
+                  <path id="boyBrowL" d="M -22,-13 Q -16,-17 -11,-13" stroke="#1e293b" stroke-width="2.2" fill="none" stroke-linecap="round" />
+                  <path id="boyBrowR" d="M -8,-13 Q -2,-17 3,-13" stroke="#1e293b" stroke-width="2.2" fill="none" stroke-linecap="round" />
                 </g>
 
                 <!-- Nervous Sweat Drop -->
@@ -1236,7 +1279,7 @@
       setT(el.boyLegFront, `translate(8, -56) rotate(${legFrontRot.toFixed(1)})`);
       setT(el.boyArmBack, `translate(-14, -112) rotate(${armBackRot.toFixed(1)})`);
       setT(el.boyArmFront, `translate(14, -112) rotate(${armFrontRot.toFixed(1)})`);
-      setT(el.boyCowlick, `rotate(${(Math.sin(t * 9) * 5).toFixed(1)} 2 -31)`);
+      setT(el.boyCowlick, `rotate(${(Math.sin(t * 9) * 6).toFixed(1)} 25 -17)`);
 
       if (t < 10.15) {
         const air = Math.max(0, 520 - by);
