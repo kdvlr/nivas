@@ -1,5 +1,7 @@
 export const SCHOOL_MORNING_START_HOUR = 6
 export const SCHOOL_MORNING_END_HOUR = 8
+export const WEEKDAY_EVENING_START_HOUR = 19
+export const WEEKDAY_EVENING_END_HOUR = 20
 
 export interface SchoolDayResponse {
   date: string
@@ -34,11 +36,19 @@ export function isSchoolMorningHours(now: Date): boolean {
   return hour >= SCHOOL_MORNING_START_HOUR && hour < SCHOOL_MORNING_END_HOUR
 }
 
+/** True Monday-Friday between 7:00:00 PM (inclusive) and 8:00:00 PM (exclusive) local time. */
+export function isWeekdayEveningClockHours(now: Date): boolean {
+  const day = now.getDay()
+  const hour = now.getHours()
+  return day >= 1 && day <= 5 && hour >= WEEKDAY_EVENING_START_HOUR && hour < WEEKDAY_EVENING_END_HOUR
+}
+
 /**
  * Decides which idle full-screen overlay should be shown:
  * - Never shows while a timer, Kids' Brain Nuggets, or Fullscreen Lyrics is active.
- * - On school days between 6:00 AM and 8:00 AM, suppresses the slideshow and
- *   shows only the full-screen clock + today's date.
+ * - On school days between 6:00 AM and 8:00 AM, or on any weekday between
+ *   7:00 PM and 8:00 PM, suppresses the slideshow and shows only the full-screen
+ *   clock + today's date.
  */
 export function resolveIdleScreenMode({
   now,
@@ -64,7 +74,8 @@ export function resolveIdleScreenMode({
     return 'slideshow'
   }
   const matchesToday = !schoolDayDate || schoolDayDate === toLocalDateKey(now)
-  if (isSchoolDay && matchesToday && isSchoolMorningHours(now)) {
+  const isSchoolMorning = isSchoolDay && matchesToday && isSchoolMorningHours(now)
+  if (isSchoolMorning || isWeekdayEveningClockHours(now)) {
     return 'school-clock'
   }
   return 'slideshow'
