@@ -10,7 +10,6 @@ const rivBufferCache = new Map<string, ArrayBuffer>()
 let prewarmed = false
 
 const ALL_RIVE_ASSETS = [
-  '/celebrations/rive/birb.riv',
   '/celebrations/rive/marty_hoverboard.riv',
   '/celebrations/rive/safari_jeep.riv',
   '/celebrations/rive/happy_juice.riv',

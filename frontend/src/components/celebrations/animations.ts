@@ -8,7 +8,6 @@ import {
 import { balloonCannonRun } from './balloon-cannon-animation'
 import type { RiveSceneConfig } from './RiveCelebrationStage'
 import {
-  playBirbDanceCue,
   playHappyJuiceCue,
   playHoverboardCue,
   playJetFlybyCue,
@@ -1074,24 +1073,7 @@ export const CELEBRATIONS: Celebration[] = [
     label: 'Dancing Birb',
     backdrop: 'radial-gradient(circle at 50% 54%, #38bdf8 0%, #2563eb 52%, #1e1b4b 100%)',
     durationMs: 5600,
-    praise: ['Groove on, superstar!', 'Birb dance party!', 'Happy feet, chores complete!'],
-    riveConfig: {
-      src: '/celebrations/rive/birb.riv',
-      artboard: 'birb',
-      stateMachine: 'birb',
-      initialInputs: { dance: true },
-      periodicTriggers: [{ inputName: 'look up', intervalMs: 1800, initialDelayMs: 650 }],
-      tapTriggerInput: 'look up',
-      haloBackground:
-        'radial-gradient(circle, rgba(254, 249, 195, 0.55) 0%, rgba(125, 211, 252, 0.25) 45%, rgba(30, 27, 75, 0) 72%)',
-      stageClassName:
-        'relative z-10 mt-14 h-[74vh] w-[82vw] max-w-[820px] max-h-[760px] flex items-center justify-center cursor-pointer',
-      confettiBursts: [
-        { delayMs: 250, colors: ['#38bdf8', '#fde047', '#f472b6', '#ffffff'], count: 65 },
-        { delayMs: 2400, colors: ['#fde047', '#34d399', '#60a5fa', '#ffffff'], count: 55 },
-      ],
-      onStartSound: playBirbDanceCue,
-    },
+    praise: ['Birb got the Floss!', 'Groove on, superstar!', 'Happy feet, chores complete!'],
   },
   {
     name: 'rive-hoverboard',

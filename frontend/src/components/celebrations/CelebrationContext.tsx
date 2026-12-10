@@ -9,6 +9,7 @@ import {
 } from 'react'
 import { resetTabletConfetti } from '../../lib/confettiEngine'
 import { CELEBRATIONS, type Celebration, type CelebrationName } from './animations'
+import FlossBirbStage from './FlossBirbStage'
 import RiveCelebrationStage from './RiveCelebrationStage'
 import SafariJeepStage from './SafariJeepStage'
 import { runSadAnimation, type SadAnimationName, type SadAnimationOptions } from './sad-animations'
@@ -222,7 +223,9 @@ export function CelebrationProvider({ children }: { children: ReactNode }) {
           }}
           onClick={() => stop()}
         >
-          {active?.name === 'rive-safari-jeep' ? (
+          {active?.name === 'rive-dancing-birb' ? (
+            <FlossBirbStage key={`floss-birb-${runId}`} />
+          ) : active?.name === 'rive-safari-jeep' ? (
             <SafariJeepStage key={`safari-jeep-${runId}`} />
           ) : active?.riveConfig ? (
             <RiveCelebrationStage key={`rive-${active.name}-${runId}`} config={active.riveConfig} />
