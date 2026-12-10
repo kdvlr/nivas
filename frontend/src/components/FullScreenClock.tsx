@@ -10,6 +10,319 @@ interface FullScreenClockProps {
   onDismiss: () => void
 }
 
+type ThemeName = 'material' | 'woodland' | 'glass'
+
+interface ClockPalette {
+  dialTop: string
+  dialMid: string
+  dialEdge: string
+  dialGrain: string
+  bezelHi: string
+  bezelMid: string
+  bezelLo: string
+  bezelInnerRadius: number
+  bezelChamfer: string
+  rimStroke: string
+  onSurface: string
+  outline: string
+  minuteAccent: string
+  hourLit: string
+  hourBase: string
+  hourShade: string
+  hourWall: string
+  hourRidge: string
+  minLit: string
+  minBase: string
+  minShade: string
+  minWall: string
+  minRidge: string
+  secLit: string
+  secBase: string
+  secShade: string
+  secWall: string
+  capHi: string
+  capMid: string
+  capLo: string
+  capCore: string
+  shadowSoft: number
+  shadowMid: number
+  shadowCore: number
+  aoAlpha: number
+  dialShadow: string
+  isWood: boolean
+  isGlass: boolean
+  glassGlintHi: string
+  glassGlintMid: string
+}
+
+const CLOCK_PALETTES: Record<`${ThemeName}-${'light' | 'dark'}`, ClockPalette> = {
+  'material-light': {
+    dialTop: '#fbf6e9',
+    dialMid: '#f4ecda',
+    dialEdge: '#e2d6bc',
+    dialGrain: '#b8a382',
+    bezelHi: '#e9dec8',
+    bezelMid: '#c9b594',
+    bezelLo: '#8e7655',
+    bezelInnerRadius: 211.5,
+    bezelChamfer: '#b59e7c',
+    rimStroke: '#b59e7c',
+    onSurface: '#2a2619',
+    outline: '#97907a',
+    minuteAccent: '#00796b',
+    hourLit: '#5c4936',
+    hourBase: '#3e3022',
+    hourShade: '#281e15',
+    hourWall: '#1a130d',
+    hourRidge: 'rgba(255, 240, 218, 0.22)',
+    minLit: '#2a9b8c',
+    minBase: '#137366',
+    minShade: '#0b4f46',
+    minWall: '#073832',
+    minRidge: 'rgba(220, 255, 248, 0.28)',
+    secLit: '#e85862',
+    secBase: '#cc3640',
+    secShade: '#96222a',
+    secWall: '#6b171d',
+    capHi: '#3aa899',
+    capMid: '#16786b',
+    capLo: '#0a463e',
+    capCore: '#241b12',
+    shadowSoft: 0.048,
+    shadowMid: 0.082,
+    shadowCore: 0.135,
+    aoAlpha: 0.26,
+    dialShadow: '0 22px 54px rgba(58, 44, 24, 0.18), 0 6px 18px rgba(58, 44, 24, 0.11)',
+    isWood: false,
+    isGlass: false,
+    glassGlintHi: 'rgba(255, 255, 255, 0)',
+    glassGlintMid: 'rgba(255, 255, 255, 0)',
+  },
+  'material-dark': {
+    dialTop: '#232c26',
+    dialMid: '#1b221e',
+    dialEdge: '#111714',
+    dialGrain: '#49594f',
+    bezelHi: '#48544a',
+    bezelMid: '#2b352e',
+    bezelLo: '#101613',
+    bezelInnerRadius: 211.5,
+    bezelChamfer: '#37443c',
+    rimStroke: '#37443c',
+    onSurface: '#dfe5df',
+    outline: '#75847b',
+    minuteAccent: '#62dbc4',
+    hourLit: '#f4efe3',
+    hourBase: '#dfd7c7',
+    hourShade: '#b4a995',
+    hourWall: '#7b7263',
+    hourRidge: 'rgba(255, 252, 244, 0.36)',
+    minLit: '#89e0ce',
+    minBase: '#58bfa9',
+    minShade: '#308775',
+    minWall: '#1c584c',
+    minRidge: 'rgba(226, 255, 248, 0.34)',
+    secLit: '#f27482',
+    secBase: '#dc4b5d',
+    secShade: '#9b2636',
+    secWall: '#6b1623',
+    capHi: '#8ae2d0',
+    capMid: '#4fb39e',
+    capLo: '#1d574c',
+    capCore: '#121a16',
+    shadowSoft: 0.12,
+    shadowMid: 0.19,
+    shadowCore: 0.3,
+    aoAlpha: 0.54,
+    dialShadow: '0 26px 64px rgba(0, 0, 0, 0.62), 0 6px 20px rgba(0, 0, 0, 0.45)',
+    isWood: false,
+    isGlass: false,
+    glassGlintHi: 'rgba(255, 255, 255, 0)',
+    glassGlintMid: 'rgba(255, 255, 255, 0)',
+  },
+  'woodland-light': {
+    // Thicker natural White Oak frame + smooth pale birch dial
+    dialTop: '#faf5eb',
+    dialMid: '#f1e8d9',
+    dialEdge: '#dfd0ba',
+    dialGrain: '#b89872',
+    bezelHi: '#f3e7d3',
+    bezelMid: '#d8c09c',
+    bezelLo: '#9d7f57',
+    bezelInnerRadius: 204.5,
+    bezelChamfer: '#bfa37b',
+    rimStroke: '#b2946d',
+    onSurface: '#3e2723',
+    outline: '#8d6e63',
+    minuteAccent: '#c86428',
+    hourLit: '#6d4736',
+    hourBase: '#4a2e22',
+    hourShade: '#301c14',
+    hourWall: '#1f110b',
+    hourRidge: 'rgba(255, 232, 208, 0.24)',
+    minLit: '#de7e42',
+    minBase: '#bc5d24',
+    minShade: '#863c12',
+    minWall: '#5b2609',
+    minRidge: 'rgba(255, 234, 208, 0.30)',
+    secLit: '#e6555e',
+    secBase: '#c7323c',
+    secShade: '#8f1d26',
+    secWall: '#631218',
+    capHi: '#e49158',
+    capMid: '#bc5d24',
+    capLo: '#662a0a',
+    capCore: '#2c1810',
+    shadowSoft: 0.052,
+    shadowMid: 0.088,
+    shadowCore: 0.145,
+    aoAlpha: 0.28,
+    dialShadow: '0 22px 54px rgba(62, 39, 25, 0.20), 0 6px 18px rgba(62, 39, 25, 0.12)',
+    isWood: true,
+    isGlass: false,
+    glassGlintHi: 'rgba(255, 255, 255, 0)',
+    glassGlintMid: 'rgba(255, 255, 255, 0)',
+  },
+  'woodland-dark': {
+    // Thicker oiled American Walnut frame + smooth deep walnut dial
+    dialTop: '#362922',
+    dialMid: '#2a1f1a',
+    dialEdge: '#1b1410',
+    dialGrain: '#695042',
+    bezelHi: '#7d563e',
+    bezelMid: '#4f3323',
+    bezelLo: '#1f130c',
+    bezelInnerRadius: 204.5,
+    bezelChamfer: '#62422e',
+    rimStroke: '#382418',
+    onSurface: '#efebe9',
+    outline: '#a1887f',
+    minuteAccent: '#e88c4a',
+    hourLit: '#f8efe2',
+    hourBase: '#e7d8c3',
+    hourShade: '#bfa98e',
+    hourWall: '#7e6b56',
+    hourRidge: 'rgba(255, 250, 240, 0.38)',
+    minLit: '#f4a466',
+    minBase: '#d97c3a',
+    minShade: '#9e4f1c',
+    minWall: '#68310e',
+    minRidge: 'rgba(255, 232, 206, 0.34)',
+    secLit: '#f2727e',
+    secBase: '#dc4856',
+    secShade: '#9c2430',
+    secWall: '#6b151f',
+    capHi: '#f5ae76',
+    capMid: '#d67a39',
+    capLo: '#703410',
+    capCore: '#1d1410',
+    shadowSoft: 0.13,
+    shadowMid: 0.21,
+    shadowCore: 0.33,
+    aoAlpha: 0.58,
+    dialShadow: '0 26px 64px rgba(0, 0, 0, 0.68), 0 6px 20px rgba(0, 0, 0, 0.50)',
+    isWood: true,
+    isGlass: false,
+    glassGlintHi: 'rgba(255, 255, 255, 0)',
+    glassGlintMid: 'rgba(255, 255, 255, 0)',
+  },
+  'glass-light': {
+    dialTop: 'rgba(255, 255, 255, 0.78)',
+    dialMid: 'rgba(236, 246, 255, 0.64)',
+    dialEdge: 'rgba(196, 220, 244, 0.72)',
+    dialGrain: '#ffffff',
+    bezelHi: 'rgba(255, 255, 255, 0.96)',
+    bezelMid: 'rgba(196, 222, 246, 0.72)',
+    bezelLo: 'rgba(112, 154, 194, 0.78)',
+    bezelInnerRadius: 211.5,
+    bezelChamfer: 'rgba(255, 255, 255, 0.82)',
+    rimStroke: 'rgba(255, 255, 255, 0.82)',
+    onSurface: '#16283a',
+    outline: '#7e94a8',
+    minuteAccent: '#007aff',
+    hourLit: '#527ea8',
+    hourBase: '#1f4264',
+    hourShade: '#0e253b',
+    hourWall: '#0a1b2c',
+    hourRidge: 'rgba(236, 248, 255, 0.72)',
+    minLit: '#7ec4ff',
+    minBase: '#147ef2',
+    minShade: '#004ea8',
+    minWall: '#003575',
+    minRidge: 'rgba(235, 248, 255, 0.82)',
+    secLit: '#ff7e95',
+    secBase: '#e62e4d',
+    secShade: '#a1142c',
+    secWall: '#730b1d',
+    capHi: '#a6d8ff',
+    capMid: '#1c82f2',
+    capLo: '#0a4287',
+    capCore: '#0e2238',
+    shadowSoft: 0.045,
+    shadowMid: 0.08,
+    shadowCore: 0.13,
+    aoAlpha: 0.24,
+    dialShadow:
+      '0 24px 58px rgba(22, 58, 96, 0.20), 0 6px 18px rgba(22, 58, 96, 0.12), inset 0 1px 1px rgba(255, 255, 255, 0.85)',
+    isWood: false,
+    isGlass: true,
+    glassGlintHi: 'rgba(255, 255, 255, 0.56)',
+    glassGlintMid: 'rgba(255, 255, 255, 0.16)',
+  },
+  'glass-dark': {
+    dialTop: 'rgba(44, 68, 98, 0.68)',
+    dialMid: 'rgba(22, 36, 56, 0.62)',
+    dialEdge: 'rgba(10, 18, 32, 0.78)',
+    dialGrain: '#ffffff',
+    bezelHi: 'rgba(164, 206, 250, 0.62)',
+    bezelMid: 'rgba(62, 92, 128, 0.54)',
+    bezelLo: 'rgba(12, 22, 38, 0.82)',
+    bezelInnerRadius: 211.5,
+    bezelChamfer: 'rgba(186, 220, 255, 0.34)',
+    rimStroke: 'rgba(186, 220, 255, 0.34)',
+    onSurface: '#e2eaf4',
+    outline: '#7590ab',
+    minuteAccent: '#64b1ff',
+    hourLit: '#ffffff',
+    hourBase: '#c6dcf2',
+    hourShade: '#7ca0c4',
+    hourWall: '#48698a',
+    hourRidge: 'rgba(255, 255, 255, 0.88)',
+    minLit: '#b8e0ff',
+    minBase: '#4fa8ff',
+    minShade: '#1a64ba',
+    minWall: '#0f3f7a',
+    minRidge: 'rgba(240, 250, 255, 0.90)',
+    secLit: '#ff8ca0',
+    secBase: '#f43f5e',
+    secShade: '#9f1239',
+    secWall: '#6b0c27',
+    capHi: '#c4e4ff',
+    capMid: '#4ea6ff',
+    capLo: '#124482',
+    capCore: '#07101e',
+    shadowSoft: 0.13,
+    shadowMid: 0.2,
+    shadowCore: 0.32,
+    aoAlpha: 0.56,
+    dialShadow: '0 28px 68px rgba(0, 0, 0, 0.68), 0 6px 22px rgba(24, 96, 184, 0.22)',
+    isWood: false,
+    isGlass: true,
+    glassGlintHi: 'rgba(210, 236, 255, 0.24)',
+    glassGlintMid: 'rgba(180, 220, 255, 0.06)',
+  },
+}
+
+function readActivePaletteKey(): `${ThemeName}-${'light' | 'dark'}` {
+  if (typeof document === 'undefined') return 'material-light'
+  const root = document.documentElement
+  const rawTheme = root.dataset.theme
+  const theme: ThemeName =
+    rawTheme === 'woodland' || rawTheme === 'glass' ? rawTheme : 'material'
+  const mode = root.classList.contains('dark') ? 'dark' : 'light'
+  return `${theme}-${mode}`
+}
+
 const DIAL_TICKS = Array.from({ length: 60 }, (_, idx) => {
   const isHour = idx % 5 === 0
   return { idx, angle: idx * 6, isHour }
@@ -21,8 +334,8 @@ const DIAL_NUMBERS = Array.from({ length: 12 }, (_, idx) => {
   const hour = idx === 0 ? 12 : idx
   const minute = idx * 5
   const angleRad = ((idx * 30 - 90) * Math.PI) / 180
-  const hourRadius = 188
-  const minuteRadius = 125
+  const hourRadius = 183
+  const minuteRadius = 124
   return {
     hour,
     minute,
@@ -35,11 +348,16 @@ const DIAL_NUMBERS = Array.from({ length: 12 }, (_, idx) => {
 
 /**
  * Clean full-screen analog + digital clock & today's date shown on school
- * mornings (6:00 AM - 8:00 AM) when no timer is active. Follows the app's
- * light/dark appearance automatically via Tailwind's `.dark` class.
+ * mornings (6:00 AM - 8:00 AM) and weekday evenings (7:00 PM - 8:00 PM) when
+ * no timer is active. Resolves concrete SVG colors in JS (avoiding CSS vars in
+ * SVG gradients/opacities) so Android WebView / Skia renders with zero artifacts.
  */
 export default function FullScreenClock({ now, onDismiss }: FullScreenClockProps) {
   const [liveNow, setLiveNow] = useState<Date>(() => new Date())
+  const [paletteKey, setPaletteKey] = useState<`${ThemeName}-${'light' | 'dark'}`>(
+    readActivePaletteKey,
+  )
+
   let timerCtx: ReturnType<typeof useTimer> | null = null
   try {
     timerCtx = useTimer()
@@ -47,6 +365,18 @@ export default function FullScreenClock({ now, onDismiss }: FullScreenClockProps
     // Graceful fallback if rendered outside TimerProvider
   }
   const isCreateModalOpen = Boolean(timerCtx?.isCreateModalOpen)
+
+  // Observe <html> theme & dark-mode class changes reactively
+  useEffect(() => {
+    const sync = () => setPaletteKey(readActivePaletteKey())
+    sync()
+    const observer = new MutationObserver(sync)
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['class', 'data-theme'],
+    })
+    return () => observer.disconnect()
+  }, [])
 
   const handleOpenTimer = (e: React.MouseEvent) => {
     e.stopPropagation()
@@ -81,6 +411,7 @@ export default function FullScreenClock({ now, onDismiss }: FullScreenClockProps
 
   const { timeText, periodText, dateText } = formatFullScreenClockParts(liveNow)
   const { hourDeg, minuteDeg, secondDeg } = getClockHandAngles(liveNow)
+  const palette = CLOCK_PALETTES[paletteKey]
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -101,17 +432,31 @@ export default function FullScreenClock({ now, onDismiss }: FullScreenClockProps
       onClick={onDismiss}
       className="fixed inset-0 z-[90] flex flex-col md:flex-row items-center justify-center md:justify-evenly gap-7 md:gap-8 bg-transparent text-[var(--on-surface)] select-none px-5 py-8 md:px-10 overflow-hidden transition-colors duration-300"
     >
-      {/* Left: Crisp Minimalist Analog Clock (tap to set a timer) */}
+      {/* Left: 3D Layered Analog Clock (tap to set a timer) */}
       <button
         type="button"
         onClick={handleOpenTimer}
         title="Click to set a timer"
         aria-label="Open timer"
         className="shrink-0 flex items-center justify-center w-[min(76vw,44vh)] h-[min(76vw,44vh)] md:w-[min(44vw,85vh)] md:h-[min(44vw,85vh)] rounded-full cursor-pointer transition-transform duration-200 hover:scale-[1.015] active:scale-[0.985] focus:outline-none"
-        style={{ boxShadow: 'var(--clk-dial-shadow, var(--shadow-1))' }}
+        style={{
+          boxShadow: palette.dialShadow,
+          transform: 'translateZ(0)',
+        }}
       >
-        <svg viewBox="0 0 440 440" className="w-full h-full overflow-visible" aria-hidden="true">
-          <ClockFace hourDeg={hourDeg} minuteDeg={minuteDeg} secondDeg={secondDeg} />
+        <svg
+          viewBox="0 0 440 440"
+          className="w-full h-full block overflow-hidden rounded-full"
+          shapeRendering="geometricPrecision"
+          aria-hidden="true"
+        >
+          <ClockFace
+            hourDeg={hourDeg}
+            minuteDeg={minuteDeg}
+            secondDeg={secondDeg}
+            p={palette}
+            paletteKey={paletteKey}
+          />
         </svg>
       </button>
 
@@ -135,7 +480,7 @@ export default function FullScreenClock({ now, onDismiss }: FullScreenClockProps
               className="font-extrabold tracking-[0.04em] uppercase leading-none"
               style={{
                 fontSize: 'clamp(1.6rem, min(4vw, 7.5vh), 5.25rem)',
-                color: 'var(--clock-minute, var(--primary))',
+                color: palette.minuteAccent,
               }}
             >
               {periodText}
@@ -158,113 +503,155 @@ function ClockFace({
   hourDeg,
   minuteDeg,
   secondDeg,
+  p,
+  paletteKey,
 }: {
   hourDeg: number
   minuteDeg: number
   secondDeg: number
+  p: ClockPalette
+  paletteKey: string
 }) {
   const hourRot = `rotate(${hourDeg} 220 220)`
   const minRot = `rotate(${minuteDeg} 220 220)`
   const secRot = `rotate(${secondDeg} 220 220)`
 
+  const bodyOpacity = p.isGlass ? 0.72 : 1
+  const wallOpacity = p.isGlass ? 0.45 : 1
+  const tickOpacity = p.isGlass ? 0.56 : 1
+
+  // Keying defs by paletteKey guarantees Chromium/Skia flushes cached gradient shaders cleanly on theme switch
   return (
     <>
-      <defs>
-        {/* Sculpted Bezel Frame */}
+      <defs key={paletteKey}>
+        {/* Sculpted Bezel Frame (Walnut / White Oak in Woodland, Frosted in Glass, Matte in Material) */}
         <linearGradient id="clkBezelGrad" x1="16%" y1="10%" x2="84%" y2="90%">
-          <stop offset="0%" stopColor="var(--clk-bezel-hi)" />
-          <stop offset="46%" stopColor="var(--clk-bezel-mid)" />
-          <stop offset="100%" stopColor="var(--clk-bezel-lo)" />
+          <stop offset="0%" stopColor={p.bezelHi} />
+          <stop offset="46%" stopColor={p.bezelMid} />
+          <stop offset="100%" stopColor={p.bezelLo} />
         </linearGradient>
 
         {/* Recessed Dial Dish */}
         <radialGradient id="clkDialDishGrad" cx="40%" cy="35%" r="66%">
-          <stop offset="0%" stopColor="var(--clk-dial-top)" />
-          <stop offset="68%" stopColor="var(--clk-dial-mid)" />
-          <stop offset="100%" stopColor="var(--clk-dial-edge)" />
+          <stop offset="0%" stopColor={p.dialTop} />
+          <stop offset="68%" stopColor={p.dialMid} />
+          <stop offset="100%" stopColor={p.dialEdge} />
         </radialGradient>
 
         {/* Soft Recessed Dish Edge Shadow */}
         <radialGradient id="clkInnerRimShadow" cx="50%" cy="50%" r="50%">
           <stop offset="86%" stopColor="#000000" stopOpacity="0" />
           <stop offset="96%" stopColor="#000000" stopOpacity="0.08" />
-          <stop offset="100%" stopColor="#000000" stopOpacity="0.20" />
+          <stop offset="100%" stopColor="#000000" stopOpacity="0.22" />
         </radialGradient>
 
         {/* Smooth Satin Wood Tonal Wash (Woodland only) */}
         <linearGradient id="clkWoodSatinGrain" x1="0%" y1="12%" x2="100%" y2="88%">
-          <stop offset="0%" stopColor="var(--clk-dial-grain)" stopOpacity="0.06" />
-          <stop offset="18%" stopColor="var(--clk-dial-grain)" stopOpacity="0" />
-          <stop offset="34%" stopColor="var(--clk-dial-grain)" stopOpacity="0.08" />
-          <stop offset="52%" stopColor="var(--clk-dial-grain)" stopOpacity="0.01" />
-          <stop offset="70%" stopColor="var(--clk-dial-grain)" stopOpacity="0.07" />
-          <stop offset="86%" stopColor="var(--clk-dial-grain)" stopOpacity="0" />
-          <stop offset="100%" stopColor="var(--clk-dial-grain)" stopOpacity="0.05" />
+          <stop offset="0%" stopColor={p.dialGrain} stopOpacity="0.06" />
+          <stop offset="18%" stopColor={p.dialGrain} stopOpacity="0" />
+          <stop offset="34%" stopColor={p.dialGrain} stopOpacity="0.08" />
+          <stop offset="52%" stopColor={p.dialGrain} stopOpacity="0.01" />
+          <stop offset="70%" stopColor={p.dialGrain} stopOpacity="0.07" />
+          <stop offset="86%" stopColor={p.dialGrain} stopOpacity="0" />
+          <stop offset="100%" stopColor={p.dialGrain} stopOpacity="0.05" />
         </linearGradient>
 
         {/* Clean Minimal Frosted Glass Light Sweep (Glass only) */}
         <linearGradient id="clkGlassFaceSweep" x1="14%" y1="8%" x2="68%" y2="62%">
-          <stop offset="0%" stopColor="var(--clk-glass-glint-hi)" />
-          <stop offset="45%" stopColor="var(--clk-glass-glint-mid)" />
+          <stop offset="0%" stopColor={p.glassGlintHi} />
+          <stop offset="45%" stopColor={p.glassGlintMid} />
           <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
         </linearGradient>
 
         {/* Sculpted 3D Hand Gradients */}
         <linearGradient id="clkHourLeftGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="var(--clk-hour-lit)" />
-          <stop offset="100%" stopColor="var(--clk-hour-base)" />
+          <stop offset="0%" stopColor={p.hourLit} />
+          <stop offset="100%" stopColor={p.hourBase} />
         </linearGradient>
         <linearGradient id="clkHourRightGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="var(--clk-hour-base)" />
-          <stop offset="100%" stopColor="var(--clk-hour-shade)" />
+          <stop offset="0%" stopColor={p.hourBase} />
+          <stop offset="100%" stopColor={p.hourShade} />
         </linearGradient>
 
         <linearGradient id="clkMinLeftGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="var(--clk-min-lit)" />
-          <stop offset="100%" stopColor="var(--clk-min-base)" />
+          <stop offset="0%" stopColor={p.minLit} />
+          <stop offset="100%" stopColor={p.minBase} />
         </linearGradient>
         <linearGradient id="clkMinRightGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="var(--clk-min-base)" />
-          <stop offset="100%" stopColor="var(--clk-min-shade)" />
+          <stop offset="0%" stopColor={p.minBase} />
+          <stop offset="100%" stopColor={p.minShade} />
         </linearGradient>
 
         <linearGradient id="clkSecGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-          <stop offset="0%" stopColor="var(--clk-sec-lit)" />
-          <stop offset="55%" stopColor="var(--clk-sec-base)" />
-          <stop offset="100%" stopColor="var(--clk-sec-shade)" />
+          <stop offset="0%" stopColor={p.secLit} />
+          <stop offset="55%" stopColor={p.secBase} />
+          <stop offset="100%" stopColor={p.secShade} />
         </linearGradient>
 
         {/* 3-Tier Stacked Center Pinion Hubs */}
         <radialGradient id="clkHourHubGrad" cx="38%" cy="34%" r="68%">
-          <stop offset="0%" stopColor="var(--clk-hour-lit)" />
-          <stop offset="60%" stopColor="var(--clk-hour-base)" />
-          <stop offset="100%" stopColor="var(--clk-hour-shade)" />
+          <stop offset="0%" stopColor={p.hourLit} />
+          <stop offset="60%" stopColor={p.hourBase} />
+          <stop offset="100%" stopColor={p.hourShade} />
         </radialGradient>
         <radialGradient id="clkMinHubGrad" cx="38%" cy="32%" r="68%">
-          <stop offset="0%" stopColor="var(--clk-cap-hi)" />
-          <stop offset="58%" stopColor="var(--clk-cap-mid)" />
-          <stop offset="100%" stopColor="var(--clk-cap-lo)" />
+          <stop offset="0%" stopColor={p.capHi} />
+          <stop offset="58%" stopColor={p.capMid} />
+          <stop offset="100%" stopColor={p.capLo} />
         </radialGradient>
         <radialGradient id="clkSecPinGrad" cx="38%" cy="34%" r="68%">
-          <stop offset="0%" stopColor="var(--clk-sec-lit)" />
-          <stop offset="58%" stopColor="var(--clk-sec-base)" />
-          <stop offset="100%" stopColor="var(--clk-sec-shade)" />
+          <stop offset="0%" stopColor={p.secLit} />
+          <stop offset="58%" stopColor={p.secBase} />
+          <stop offset="100%" stopColor={p.secShade} />
         </radialGradient>
       </defs>
 
       {/* 1. Outer Bezel & Recessed Dial Dish */}
-      <circle cx="220" cy="220" r="218" fill="url(#clkBezelGrad)" />
+      <circle cx="220" cy="220" r="219" fill="url(#clkBezelGrad)" />
+      {p.isWood && (
+        <circle
+          cx="220"
+          cy="220"
+          r={p.bezelInnerRadius + 2}
+          fill="none"
+          stroke={p.bezelChamfer}
+          strokeWidth="2.5"
+          opacity="0.55"
+        />
+      )}
       <circle
         cx="220"
         cy="220"
-        r="211.5"
+        r={p.bezelInnerRadius}
         fill="url(#clkDialDishGrad)"
-        style={{ stroke: 'var(--clk-rim-stroke)' }}
+        stroke={p.rimStroke}
         strokeWidth="1.2"
       />
-      <circle cx="220" cy="220" r="211" fill="url(#clkWoodSatinGrain)" className="clk-wood-only" pointerEvents="none" />
-      <circle cx="220" cy="220" r="211" fill="url(#clkGlassFaceSweep)" className="clk-glass-only" pointerEvents="none" />
-      <circle cx="220" cy="220" r="211" fill="url(#clkInnerRimShadow)" pointerEvents="none" />
+      {p.isWood && (
+        <circle
+          cx="220"
+          cy="220"
+          r={p.bezelInnerRadius - 0.5}
+          fill="url(#clkWoodSatinGrain)"
+          pointerEvents="none"
+        />
+      )}
+      {p.isGlass && (
+        <circle
+          cx="220"
+          cy="220"
+          r={p.bezelInnerRadius - 0.5}
+          fill="url(#clkGlassFaceSweep)"
+          pointerEvents="none"
+        />
+      )}
+      <circle
+        cx="220"
+        cy="220"
+        r={p.bezelInnerRadius - 0.5}
+        fill="url(#clkInnerRimShadow)"
+        pointerEvents="none"
+      />
 
       {/* 2. Outer Ring: Hour numbers 1-12 outside the tick indicators */}
       <g className="tabular-nums">
@@ -275,9 +662,9 @@ function ClockFace({
             y={hourY}
             textAnchor="middle"
             dominantBaseline="central"
-            fontSize="26"
+            fontSize="25"
             fontWeight="800"
-            style={{ fill: 'var(--on-surface)' }}
+            fill={p.onSurface}
           >
             {hour}
           </text>
@@ -291,11 +678,11 @@ function ClockFace({
             {isHour && (
               <line
                 x1="220"
-                y1="54"
+                y1="56"
                 x2="220"
-                y2="72"
+                y2="73"
                 stroke="#000000"
-                strokeOpacity="0.18"
+                strokeOpacity={0.18}
                 strokeWidth="6"
                 strokeLinecap="round"
                 transform={`translate(1.0, 1.4) rotate(${angle} 220 220)`}
@@ -303,13 +690,13 @@ function ClockFace({
             )}
             <line
               x1="220"
-              y1={isHour ? 54 : 56}
+              y1={isHour ? 56 : 58}
               x2="220"
-              y2={isHour ? 72 : 66}
-              style={{ stroke: isHour ? 'var(--on-surface)' : 'var(--outline)' }}
+              y2={isHour ? 73 : 68}
+              stroke={isHour ? p.onSurface : p.outline}
+              strokeOpacity={tickOpacity}
               strokeWidth={isHour ? 5.6 : 2.2}
               strokeLinecap="round"
-              className="clk-glass-tick"
               transform={`rotate(${angle} 220 220)`}
             />
           </g>
@@ -327,7 +714,7 @@ function ClockFace({
             dominantBaseline="central"
             fontSize="16.5"
             fontWeight="700"
-            style={{ fill: 'var(--clock-minute, var(--primary))' }}
+            fill={p.minuteAccent}
           >
             {minute}
           </text>
@@ -339,15 +726,15 @@ function ClockFace({
       {/* ================================================================ */}
       <g transform="translate(3.4, 4.8)">
         <g transform={hourRot}>
-          <g style={{ opacity: 'var(--clk-shadow-soft)' }}>
+          <g opacity={p.shadowSoft}>
             <path d="M 211.5,244 L 210.8,127 Q 210.8,116 220,116 Q 229.2,116 229.2,127 L 228.5,244 Q 220,253 211.5,244 Z" fill="#000000" />
             <circle cx="220" cy="220" r="20.5" fill="#000000" />
           </g>
-          <g style={{ opacity: 'var(--clk-shadow-mid)' }}>
+          <g opacity={p.shadowMid}>
             <path d="M 213,242.5 L 212.4,128 Q 212.4,118 220,118 Q 227.6,118 227.6,128 L 227,242.5 Q 220,250 213,242.5 Z" fill="#000000" />
             <circle cx="220" cy="220" r="19" fill="#000000" />
           </g>
-          <g style={{ opacity: 'var(--clk-shadow-core)' }}>
+          <g opacity={p.shadowCore}>
             <path d="M 214.4,241 L 213.8,129 Q 213.8,120 220,120 Q 226.2,120 226.2,129 L 225.6,241 Q 220,247.5 214.4,241 Z" fill="#000000" />
             <circle cx="220" cy="220" r="17.8" fill="#000000" />
           </g>
@@ -355,37 +742,37 @@ function ClockFace({
       </g>
 
       {/* Hour hand 3D sidewall thickness */}
-      <g transform="translate(1.8, 2.3)" className="clk-glass-wall">
+      <g transform="translate(1.8, 2.3)" opacity={wallOpacity}>
         <g transform={hourRot}>
-          <circle cx="220" cy="220" r="18" style={{ fill: 'var(--clk-hour-wall)' }} />
+          <circle cx="220" cy="220" r="18" fill={p.hourWall} />
           <path
             d="M 213.5,241.5 L 212.8,128.5 Q 212.8,118.5 220,118.5 Q 227.2,118.5 227.2,128.5 L 226.5,241.5 Q 220,248.5 213.5,241.5 Z"
-            style={{ fill: 'var(--clk-hour-wall)' }}
+            fill={p.hourWall}
           />
         </g>
       </g>
 
       <g transform={hourRot}>
-        <circle cx="220" cy="220" r="18" fill="url(#clkHourHubGrad)" className="clk-glass-body" />
+        <circle cx="220" cy="220" r="18" fill="url(#clkHourHubGrad)" fillOpacity={bodyOpacity} />
         <path
           d="M 220,118.5 Q 212.8,118.5 212.8,128.5 L 213.5,241.5 Q 216.8,247 220,247 Z"
           fill="url(#clkHourLeftGrad)"
-          className="clk-glass-body"
+          fillOpacity={bodyOpacity}
         />
         <path
           d="M 220,118.5 Q 227.2,118.5 227.2,128.5 L 226.5,241.5 Q 223.2,247 220,247 Z"
           fill="url(#clkHourRightGrad)"
-          className="clk-glass-body"
+          fillOpacity={bodyOpacity}
         />
         <line
           x1="220"
           y1="122"
           x2="220"
           y2="243"
-          style={{ stroke: 'var(--clk-hour-ridge)' }}
+          stroke={p.hourRidge}
           strokeWidth="1.2"
           strokeLinecap="round"
-          opacity="0.7"
+          opacity={0.7}
         />
       </g>
 
@@ -394,15 +781,15 @@ function ClockFace({
       {/* ================================================================ */}
       <g transform="translate(7.0, 9.8)">
         <g transform={minRot}>
-          <g style={{ opacity: 'var(--clk-shadow-soft)' }}>
+          <g opacity={p.shadowSoft}>
             <path d="M 213.2,250 L 213.5,73 Q 213.5,63 220,63 Q 226.5,63 226.5,73 L 226.8,250 Q 220,257.5 213.2,250 Z" fill="#000000" />
             <circle cx="220" cy="220" r="17" fill="#000000" />
           </g>
-          <g style={{ opacity: 'var(--clk-shadow-mid)' }}>
+          <g opacity={p.shadowMid}>
             <path d="M 214.5,248.5 L 214.8,74 Q 214.8,65 220,65 Q 225.2,65 225.2,74 L 225.5,248.5 Q 220,255 214.5,248.5 Z" fill="#000000" />
             <circle cx="220" cy="220" r="15.6" fill="#000000" />
           </g>
-          <g style={{ opacity: 'var(--clk-shadow-core)' }}>
+          <g opacity={p.shadowCore}>
             <path d="M 215.7,247 L 216,75 Q 216,66.5 220,66.5 Q 224,66.5 224,75 L 224.3,247 Q 220,252.5 215.7,247 Z" fill="#000000" />
             <circle cx="220" cy="220" r="14.3" fill="#000000" />
           </g>
@@ -410,44 +797,44 @@ function ClockFace({
       </g>
 
       {/* Inter-tier contact shadow of minute hub on top of hour collar */}
-      <circle cx="222.2" cy="223.0" r="14.8" fill="#000000" style={{ opacity: 'var(--clk-ao-alpha)' }} />
-      <circle cx="220" cy="220" r="14.7" fill="none" stroke="#000000" strokeWidth="1.3" style={{ opacity: 'var(--clk-ao-alpha)' }} />
+      <circle cx="222.2" cy="223.0" r="14.8" fill="#000000" opacity={p.aoAlpha} />
+      <circle cx="220" cy="220" r="14.7" fill="none" stroke="#000000" strokeWidth="1.3" opacity={p.aoAlpha} />
 
       {/* Minute hand 3D sidewall thickness */}
-      <g transform="translate(1.8, 2.3)" className="clk-glass-wall">
+      <g transform="translate(1.8, 2.3)" opacity={wallOpacity}>
         <g transform={minRot}>
-          <circle cx="220" cy="220" r="14" style={{ fill: 'var(--clk-min-wall)' }} />
+          <circle cx="220" cy="220" r="14" fill={p.minWall} />
           <path
             d="M 215,247.5 L 215.3,73.5 Q 215.3,64.5 220,64.5 Q 224.7,64.5 224.7,73.5 L 225,247.5 Q 220,253 215,247.5 Z"
-            style={{ fill: 'var(--clk-min-wall)' }}
+            fill={p.minWall}
           />
         </g>
       </g>
 
       <g transform={minRot}>
-        <circle cx="220" cy="220" r="14" fill="url(#clkMinHubGrad)" className="clk-glass-body" />
+        <circle cx="220" cy="220" r="14" fill="url(#clkMinHubGrad)" fillOpacity={bodyOpacity} />
         <path
           d="M 220,64.5 Q 215.2,64.5 215.2,73.5 L 214.9,247.5 Q 217.5,252 220,252 Z"
           fill="url(#clkMinLeftGrad)"
-          className="clk-glass-body"
+          fillOpacity={bodyOpacity}
         />
         <path
           d="M 220,64.5 Q 224.8,64.5 224.8,73.5 L 225.1,247.5 Q 222.5,252 220,252 Z"
           fill="url(#clkMinRightGrad)"
-          className="clk-glass-body"
+          fillOpacity={bodyOpacity}
         />
         <line
           x1="220"
           y1="68"
           x2="220"
           y2="249"
-          style={{ stroke: 'var(--clk-min-ridge)' }}
+          stroke={p.minRidge}
           strokeWidth="1.0"
           strokeLinecap="round"
-          opacity="0.7"
+          opacity={0.7}
         />
-        <circle cx="220" cy="220" r="13.8" fill="url(#clkMinHubGrad)" className="clk-glass-body" />
-        <circle cx="220" cy="220" r="8.2" style={{ fill: 'var(--clk-cap-core)' }} opacity="0.86" />
+        <circle cx="220" cy="220" r="13.8" fill="url(#clkMinHubGrad)" fillOpacity={bodyOpacity} />
+        <circle cx="220" cy="220" r="8.2" fill={p.capCore} opacity={0.86} />
       </g>
 
       {/* ================================================================ */}
@@ -455,17 +842,17 @@ function ClockFace({
       {/* ================================================================ */}
       <g transform="translate(11.0, 15.0)">
         <g transform={secRot}>
-          <g style={{ opacity: 'var(--clk-shadow-soft)' }}>
+          <g opacity={p.shadowSoft}>
             <line x1="220" y1="268" x2="220" y2="59" stroke="#000000" strokeWidth="7.4" strokeLinecap="round" />
             <circle cx="220" cy="253" r="6.3" fill="none" stroke="#000000" strokeWidth="5.8" />
             <circle cx="220" cy="220" r="8.5" fill="#000000" />
           </g>
-          <g style={{ opacity: 'var(--clk-shadow-mid)' }}>
+          <g opacity={p.shadowMid}>
             <line x1="220" y1="267" x2="220" y2="60" stroke="#000000" strokeWidth="4.6" strokeLinecap="round" />
             <circle cx="220" cy="253" r="5.8" fill="none" stroke="#000000" strokeWidth="3.8" />
             <circle cx="220" cy="220" r="7.0" fill="#000000" />
           </g>
-          <g style={{ opacity: 'var(--clk-shadow-core)' }}>
+          <g opacity={p.shadowCore}>
             <line x1="220" y1="266" x2="220" y2="61" stroke="#000000" strokeWidth="2.6" strokeLinecap="round" />
             <circle cx="220" cy="253" r="5.5" fill="none" stroke="#000000" strokeWidth="2.3" />
             <circle cx="220" cy="220" r="5.8" fill="#000000" />
@@ -474,24 +861,24 @@ function ClockFace({
       </g>
 
       {/* Inter-tier contact shadow of top dowel pin on top of minute hub */}
-      <circle cx="221.6" cy="222.3" r="7.0" fill="#000000" style={{ opacity: 'var(--clk-ao-alpha)' }} />
+      <circle cx="221.6" cy="222.3" r="7.0" fill="#000000" opacity={p.aoAlpha} />
 
       {/* Second hand 3D sidewall thickness */}
-      <g transform="translate(0.9, 1.2)" className="clk-glass-wall">
+      <g transform="translate(0.9, 1.2)" opacity={wallOpacity}>
         <g transform={secRot}>
-          <path d="M 218.4,247 L 219.1,60.5 Q 220,58.5 220.9,60.5 L 221.6,247 Z" style={{ fill: 'var(--clk-sec-wall)' }} />
-          <circle cx="220" cy="253" r="5.5" fill="none" style={{ stroke: 'var(--clk-sec-wall)' }} strokeWidth="2.9" />
-          <line x1="220" y1="258.5" x2="220" y2="266.5" style={{ stroke: 'var(--clk-sec-wall)' }} strokeWidth="2.6" strokeLinecap="round" />
+          <path d="M 218.4,247 L 219.1,60.5 Q 220,58.5 220.9,60.5 L 221.6,247 Z" fill={p.secWall} />
+          <circle cx="220" cy="253" r="5.5" fill="none" stroke={p.secWall} strokeWidth="2.9" />
+          <line x1="220" y1="258.5" x2="220" y2="266.5" stroke={p.secWall} strokeWidth="2.6" strokeLinecap="round" />
         </g>
       </g>
 
       <g transform={secRot}>
-        <path d="M 218.4,247 L 219.1,60.5 Q 220,58.5 220.9,60.5 L 221.6,247 Z" fill="url(#clkSecGrad)" className="clk-glass-body" />
+        <path d="M 218.4,247 L 219.1,60.5 Q 220,58.5 220.9,60.5 L 221.6,247 Z" fill="url(#clkSecGrad)" fillOpacity={bodyOpacity} />
         <circle cx="220" cy="253" r="5.5" fill="none" stroke="url(#clkSecGrad)" strokeWidth="2.8" />
         <line x1="220" y1="258.5" x2="220" y2="266.5" stroke="url(#clkSecGrad)" strokeWidth="2.5" strokeLinecap="round" />
-        <circle cx="220" cy="220" r="6.6" fill="url(#clkSecPinGrad)" className="clk-glass-body" />
-        <circle cx="218.3" cy="218.1" r="1.9" fill="#ffffff" opacity="0.65" className="clk-glass-only" />
-        <circle cx="220" cy="220" r="1.7" style={{ fill: 'var(--clk-cap-core)' }} opacity="0.52" />
+        <circle cx="220" cy="220" r="6.6" fill="url(#clkSecPinGrad)" fillOpacity={bodyOpacity} />
+        {p.isGlass && <circle cx="218.3" cy="218.1" r="1.9" fill="#ffffff" opacity={0.65} />}
+        <circle cx="220" cy="220" r="1.7" fill={p.capCore} opacity={0.52} />
       </g>
     </>
   )
