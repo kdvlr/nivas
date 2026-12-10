@@ -26,7 +26,6 @@ const ALL_STORYBOARD_PATHS = [
   '/celebrations/banana_peel_monkey.html',
   '/celebrations/pants_on_fire.html',
   '/celebrations/basketball_chore_hoop.html',
-  '/celebrations/rubber_duck_jeep.html',
 ]
 
 function cacheStoryboard(pathname: string): Promise<string | undefined> {

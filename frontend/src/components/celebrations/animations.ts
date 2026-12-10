@@ -1116,10 +1116,9 @@ export const CELEBRATIONS: Celebration[] = [
     name: 'rive-safari-jeep',
     emoji: '🚙',
     label: 'Rubber-Duck Jeep',
-    backdrop: '#1c1917',
-    durationMs: 6500,
+    backdrop: 'linear-gradient(180deg, #32f1ec 0%, #52a4b8 78%, #262e42 100%)',
+    durationMs: 6000,
     praise: ['Cruisin’ past chores!', 'Beep beep, all done!', 'Off-road awesome!'],
-    iframeSrc: '/celebrations/rubber_duck_jeep.html?embed=1',
   },
   {
     name: 'rive-happy-juice',

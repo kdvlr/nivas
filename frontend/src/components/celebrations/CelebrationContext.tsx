@@ -10,6 +10,7 @@ import {
 import { resetTabletConfetti } from '../../lib/confettiEngine'
 import { CELEBRATIONS, type Celebration, type CelebrationName } from './animations'
 import RiveCelebrationStage from './RiveCelebrationStage'
+import SafariJeepStage from './SafariJeepStage'
 import { runSadAnimation, type SadAnimationName, type SadAnimationOptions } from './sad-animations'
 import StoryboardStage from './StoryboardStage'
 
@@ -221,7 +222,9 @@ export function CelebrationProvider({ children }: { children: ReactNode }) {
           }}
           onClick={() => stop()}
         >
-          {active?.riveConfig ? (
+          {active?.name === 'rive-safari-jeep' ? (
+            <SafariJeepStage key={`safari-jeep-${runId}`} />
+          ) : active?.riveConfig ? (
             <RiveCelebrationStage key={`rive-${active.name}-${runId}`} config={active.riveConfig} />
           ) : active?.iframeSrc ? (
             <StoryboardStage
