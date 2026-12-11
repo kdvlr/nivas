@@ -623,8 +623,8 @@ export default function Calendar() {
               start: e.start,
               end: e.end,
               allDay: e.all_day,
-              backgroundColor: `color-mix(in srgb, ${cardColor} 82%, transparent)`,
-              borderColor: 'transparent',
+              backgroundColor: `color-mix(in srgb, ${cardColor} 88%, transparent)`,
+              borderColor: cardColor,
               textColor: '#ffffff',
               extendedProps: {
                 rawTitle: e.title,
@@ -1341,6 +1341,7 @@ export default function Calendar() {
               datesSet={onDatesSet}
               eventsSet={onEventsSet}
               allDaySlot
+              eventDisplay="block"
               fixedWeekCount={false}
               eventMinHeight={38}
               eventContent={(eventInfo) => {
@@ -1361,40 +1362,40 @@ export default function Calendar() {
 
                 if (eventInfo.event.allDay || isMonth) {
                   return (
-                    <div className="flex items-center gap-1.5 px-2 py-0.5 w-full min-w-0 overflow-hidden leading-tight text-white">
+                    <div className="flex items-center gap-1.5 px-2 py-0.5 w-full min-w-0 overflow-hidden leading-tight">
                       {!eventInfo.event.allDay && startStr && !eventInfo.view.type.startsWith('multiMonth') && (
-                        <span className="text-[0.7rem] font-medium opacity-85 shrink-0 tabular-nums">{startStr}</span>
+                        <span className="text-[0.7rem] font-semibold opacity-90 shrink-0 tabular-nums">{startStr}</span>
                       )}
-                      {!eventInfo.event.allDay && startStr && !eventInfo.view.type.startsWith('multiMonth') && <span className="text-[0.7rem] opacity-60">•</span>}
-                      <span className="text-xs font-medium truncate">{eventInfo.event.title}</span>
+                      {!eventInfo.event.allDay && startStr && !eventInfo.view.type.startsWith('multiMonth') && <span className="text-[0.7rem] opacity-65">•</span>}
+                      <span className="text-xs font-semibold truncate">{eventInfo.event.title}</span>
                     </div>
                   )
                 }
 
                 if (isShort) {
                   return (
-                    <div className="flex items-center gap-1.5 px-2.5 py-0.5 w-full h-full min-w-0 overflow-hidden leading-tight text-white my-auto">
+                    <div className="flex items-center gap-1.5 px-2.5 py-0.5 w-full h-full min-w-0 overflow-hidden leading-tight my-auto">
                       {startStr && (
-                        <span className="text-[0.7rem] font-medium opacity-90 shrink-0 tabular-nums">{startStr}</span>
+                        <span className="text-[0.7rem] font-semibold opacity-90 shrink-0 tabular-nums">{startStr}</span>
                       )}
-                      {startStr && <span className="text-[0.7rem] opacity-60">•</span>}
-                      <span className="text-sm font-medium truncate tracking-tight">{eventInfo.event.title}</span>
+                      {startStr && <span className="text-[0.7rem] opacity-65">•</span>}
+                      <span className="text-sm font-semibold truncate tracking-tight">{eventInfo.event.title}</span>
                     </div>
                   )
                 }
 
                 return (
-                  <div className="flex flex-col gap-0.5 px-2.5 py-1 w-full h-full min-w-0 overflow-hidden leading-tight text-white">
+                  <div className="flex flex-col gap-0.5 px-2.5 py-1 w-full h-full min-w-0 overflow-hidden leading-tight">
                     {timeStr && (
-                      <div className="text-[0.7rem] font-medium leading-tight tracking-tight opacity-90 tabular-nums">
+                      <div className="text-[0.7rem] font-semibold leading-tight tracking-tight opacity-90 tabular-nums">
                         {timeStr}
                       </div>
                     )}
-                    <div className="truncate text-sm font-medium leading-snug tracking-tight">
+                    <div className="truncate text-sm font-semibold leading-snug tracking-tight">
                       {eventInfo.event.title}
                     </div>
                     {eventInfo.event.extendedProps.location && durationMin > 60 && (
-                      <div className="flex items-center gap-1 truncate text-[0.7rem] opacity-80 mt-0.5">
+                      <div className="flex items-center gap-1 truncate text-[0.7rem] opacity-85 mt-0.5">
                         <Icon name="location_on" className="text-[0.75rem] shrink-0" />
                         <span className="truncate">{eventInfo.event.extendedProps.location}</span>
                       </div>
