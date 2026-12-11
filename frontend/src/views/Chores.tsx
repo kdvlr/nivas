@@ -412,30 +412,25 @@ export default function Chores() {
       return
     }
 
-    // Check if anyone moved into the lead:
-    // 1) Moved from behind (prevTier > 0) to 1st place (tier === 0)
-    // 2) Or broke a 1st place tie to become the sole leader
+    // Only celebrate when there is a clear, unambiguous sole leader (no ties!)
+    // who was not already the sole leader before this balance update.
     const prevLeaders = Array.from(prevRankingsRef.current.entries()).filter(([_, tier]) => tier === 0)
     const curLeaders = Array.from(currentRanks.entries()).filter(([_, item]) => item.tier === 0)
+    const prevSoleLeaderKey = prevLeaders.length === 1 ? prevLeaders[0][0] : null
+    const curSoleLeader = curLeaders.length === 1 ? curLeaders[0] : null
 
-    for (const [key, cur] of currentRanks.entries()) {
-      const prevTier = prevRankingsRef.current.get(key)
-      const movedFromBehind = prevTier !== undefined && prevTier > 0 && cur.tier === 0
-      const brokeTieForLead = prevTier === 0 && prevLeaders.length > 1 && curLeaders.length === 1 && cur.tier === 0
-
-      if (movedFromBehind || brokeTieForLead) {
-        // STOP normal celebration immediately so it does not override lead animation
-        stopCelebration(8000)
-        pendingLeadRef.current = false
-        setLeadCelebration({
-          open: true,
-          name: cur.name,
-          avatar: cur.avatar,
-          avatarEmoji: cur.avatarEmoji,
-          color: cur.color,
-        })
-        break
-      }
+    if (curSoleLeader && curSoleLeader[0] !== prevSoleLeaderKey) {
+      const [, cur] = curSoleLeader
+      // STOP normal celebration immediately so it does not override lead animation
+      stopCelebration(8000)
+      pendingLeadRef.current = false
+      setLeadCelebration({
+        open: true,
+        name: cur.name,
+        avatar: cur.avatar,
+        avatarEmoji: cur.avatarEmoji,
+        color: cur.color,
+      })
     }
 
     prevRankingsRef.current = new Map(Array.from(currentRanks.entries()).map(([k, v]) => [k, v.tier]))
@@ -479,7 +474,7 @@ export default function Chores() {
       const leaders = (balances || []).filter((sb) => sb.balance === maxBalance)
       const isSoleLeader = leaders.length === 1 && leaders[0].person_name.toLowerCase() === assignee
 
-      const willTakeLead = !isPenalty && !isSoleLeader && (currentBalance + chore.coins >= maxBalance)
+      const willTakeLead = !isPenalty && !isSoleLeader && (currentBalance + chore.coins > maxBalance)
 
       if (willTakeLead) {
         pendingLeadRef.current = true
