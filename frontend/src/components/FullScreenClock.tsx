@@ -1,8 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   formatFullScreenClockParts,
   getClockHandAngles,
 } from '../lib/schoolMorningClock'
+import {
+  generateClockQuizQuestion,
+  getQuizHandAngles,
+  type ClockQuizQuestion,
+} from '../lib/clockQuiz'
+import { fireTabletConfetti } from '../lib/confettiEngine'
 import { useTimer } from '../context/TimerContext'
 
 interface FullScreenClockProps {
@@ -352,11 +358,46 @@ const DIAL_NUMBERS = Array.from({ length: 12 }, (_, idx) => {
  * no timer is active. Resolves concrete SVG colors in JS (avoiding CSS vars in
  * SVG gradients/opacities) so Android WebView / Skia renders with zero artifacts.
  */
+function playQuizTone(correct: boolean) {
+  try {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+    if (!AudioCtx) return
+    const ctx = new AudioCtx()
+    const now = ctx.currentTime
+    const notes = correct ? [523.25, 659.25, 783.99] : [260, 210]
+    notes.forEach((freq, idx) => {
+      const osc = ctx.createOscillator()
+      const gain = ctx.createGain()
+      osc.type = correct ? 'triangle' : 'sine'
+      osc.frequency.setValueAtTime(freq, now + idx * 0.08)
+      gain.gain.setValueAtTime(0.001, now + idx * 0.08)
+      gain.gain.linearRampToValueAtTime(0.12, now + idx * 0.08 + 0.015)
+      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.22)
+      osc.connect(gain).connect(ctx.destination)
+      osc.start(now + idx * 0.08)
+      osc.stop(now + idx * 0.08 + 0.24)
+    })
+  } catch {
+    // Audio optional
+  }
+}
+
 export default function FullScreenClock({ now, onDismiss }: FullScreenClockProps) {
   const [liveNow, setLiveNow] = useState<Date>(() => new Date())
   const [paletteKey, setPaletteKey] = useState<`${ThemeName}-${'light' | 'dark'}`>(
     readActivePaletteKey,
   )
+  const [hideClues, setHideClues] = useState(false)
+  const [quizMode, setQuizMode] = useState(false)
+  const [quizPeekNumbers, setQuizPeekNumbers] = useState(false)
+  const [question, setQuestion] = useState<ClockQuizQuestion>(() => generateClockQuizQuestion())
+  const [wrongChoices, setWrongChoices] = useState<string[]>([])
+  const [solved, setSolved] = useState(false)
+  const [score, setScore] = useState(0)
+  const [streak, setStreak] = useState(0)
+  const nextTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   let timerCtx: ReturnType<typeof useTimer> | null = null
   try {
@@ -378,12 +419,79 @@ export default function FullScreenClock({ now, onDismiss }: FullScreenClockProps
     return () => observer.disconnect()
   }, [])
 
+  useEffect(() => {
+    return () => {
+      if (nextTimerRef.current) clearTimeout(nextTimerRef.current)
+    }
+  }, [])
+
   const handleOpenTimer = (e: React.MouseEvent) => {
     e.stopPropagation()
+    if (quizMode) return
     if (timerCtx) {
       timerCtx.openCreateModal()
     } else {
       window.dispatchEvent(new CustomEvent('open-create-timer'))
+    }
+  }
+
+  const handleToggleHideClues = (e: React.MouseEvent) => {
+    e.stopPropagation()
+    setHideClues((prev) => !prev)
+  }
+
+  const loadNextQuestion = (prevAnswer?: string) => {
+    if (nextTimerRef.current) {
+      clearTimeout(nextTimerRef.current)
+      nextTimerRef.current = null
+    }
+    setQuestion(generateClockQuizQuestion(Math.random, prevAnswer))
+    setWrongChoices([])
+    setSolved(false)
+    setQuizPeekNumbers(false)
+  }
+
+  const handleStartQuiz = (e: React.MouseEvent) => {
+    e.stopPropagation()
+    setQuizMode(true)
+    setHideClues(false)
+    setScore(0)
+    setStreak(0)
+    loadNextQuestion()
+  }
+
+  const handleExitQuiz = (e: React.MouseEvent) => {
+    e.stopPropagation()
+    if (nextTimerRef.current) {
+      clearTimeout(nextTimerRef.current)
+      nextTimerRef.current = null
+    }
+    setQuizMode(false)
+    setQuizPeekNumbers(false)
+  }
+
+  const handleSelectOption = (e: React.MouseEvent, option: string) => {
+    e.stopPropagation()
+    if (solved || wrongChoices.includes(option)) return
+
+    if (option === question.answer) {
+      setSolved(true)
+      setScore((s) => s + 1)
+      setStreak((st) => st + 1)
+      playQuizTone(true)
+      fireTabletConfetti({
+        particleCount: 45,
+        spread: 75,
+        origin: { x: 0.72, y: 0.52 },
+        colors: ['#34d399', '#fde047', '#38bdf8', '#fb923c'],
+      })
+      nextTimerRef.current = setTimeout(() => {
+        loadNextQuestion(question.answer)
+      }, 1450)
+    } else {
+      setWrongChoices((prev) => [...prev, option])
+      setStreak(0)
+      playQuizTone(false)
     }
   }
 
@@ -410,35 +518,53 @@ export default function FullScreenClock({ now, onDismiss }: FullScreenClockProps
   }, [now])
 
   const { timeText, periodText, dateText } = formatFullScreenClockParts(liveNow)
-  const { hourDeg, minuteDeg, secondDeg } = getClockHandAngles(liveNow)
+  const liveAngles = getClockHandAngles(liveNow)
+  const quizAngles = getQuizHandAngles(question.hour, question.minute)
+  const { hourDeg, minuteDeg, secondDeg } = quizMode ? quizAngles : liveAngles
+  const showDialNumbers = quizMode ? quizPeekNumbers : !hideClues
+  const showSecondHand = !quizMode
   const palette = CLOCK_PALETTES[paletteKey]
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (isCreateModalOpen) return
-      if (e.key === 'Escape' || e.key === ' ' || e.key === 'Enter') {
+      if (e.key === 'Escape') {
+        if (quizMode) {
+          setQuizMode(false)
+          return
+        }
+        onDismiss()
+      } else if (!quizMode && (e.key === ' ' || e.key === 'Enter')) {
         onDismiss()
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [onDismiss, isCreateModalOpen])
+  }, [onDismiss, isCreateModalOpen, quizMode])
 
   return (
     <div
       role="button"
       tabIndex={0}
-      aria-label={`Current time ${timeText} ${periodText}, ${dateText}. Tap clock or time to set a timer, or tap background to return to dashboard.`}
-      onClick={onDismiss}
-      className="fixed inset-0 z-[90] flex flex-col md:flex-row items-center justify-center md:justify-evenly gap-7 md:gap-8 bg-transparent text-[var(--on-surface)] select-none px-5 py-8 md:px-10 overflow-hidden transition-colors duration-300"
+      aria-label={
+        quizMode
+          ? 'Analog clock quiz mode'
+          : `Current time ${timeText} ${periodText}, ${dateText}. Tap clock to set a timer, tap digital time to hide numbers, or tap background to return to dashboard.`
+      }
+      onClick={() => {
+        if (!quizMode) onDismiss()
+      }}
+      className="fixed inset-0 z-[90] flex flex-col md:flex-row items-center justify-center md:justify-evenly gap-6 md:gap-8 bg-transparent text-[var(--on-surface)] select-none px-5 py-6 md:px-10 overflow-hidden transition-colors duration-300"
     >
-      {/* Left: 3D Layered Analog Clock (tap to set a timer) */}
+      {/* Left: 3D Layered Analog Clock (tap to set a timer when not in quiz mode) */}
       <button
         type="button"
         onClick={handleOpenTimer}
-        title="Click to set a timer"
-        aria-label="Open timer"
-        className="shrink-0 flex items-center justify-center w-[min(76vw,44vh)] h-[min(76vw,44vh)] md:w-[min(44vw,85vh)] md:h-[min(44vw,85vh)] rounded-full cursor-pointer transition-transform duration-200 hover:scale-[1.015] active:scale-[0.985] focus:outline-none"
+        title={quizMode ? 'Read the analog clock!' : 'Click to set a timer'}
+        aria-label={quizMode ? 'Quiz analog clock' : 'Open timer'}
+        className={`shrink-0 flex items-center justify-center w-[min(74vw,42vh)] h-[min(74vw,42vh)] md:w-[min(44vw,85vh)] md:h-[min(44vw,85vh)] rounded-full transition-transform duration-200 focus:outline-none ${
+          quizMode ? 'cursor-default' : 'cursor-pointer hover:scale-[1.015] active:scale-[0.985]'
+        }`}
         style={{
           boxShadow: palette.dialShadow,
           transform: 'translateZ(0)',
@@ -456,45 +582,195 @@ export default function FullScreenClock({ now, onDismiss }: FullScreenClockProps
             secondDeg={secondDeg}
             p={palette}
             paletteKey={paletteKey}
+            showNumbers={showDialNumbers}
+            showSecondHand={showSecondHand}
           />
         </svg>
       </button>
 
-      {/* Right: Bold Digital Time + Inline AM/PM (tap to set a timer), and Larger Today's Date */}
-      <div className="flex flex-col items-center justify-center text-center min-w-0 max-w-full">
-        <button
-          type="button"
-          onClick={handleOpenTimer}
-          title="Click to set a timer"
-          aria-label={`Current time ${timeText} ${periodText}. Open timer.`}
-          className="flex items-baseline justify-center gap-2 sm:gap-3.5 whitespace-nowrap cursor-pointer rounded-3xl px-3 py-1 transition-transform duration-200 hover:scale-[1.02] active:scale-[0.98] focus:outline-none"
+      {/* Right: Live Digital Time + Date + Quiz Mode button, OR Interactive Multiple-Choice Quiz */}
+      {quizMode ? (
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="flex flex-col items-center justify-center text-center w-full max-w-[540px] gap-4 md:gap-5 px-2"
         >
-          <span
-            className="font-extrabold tabular-nums tracking-[-0.03em] leading-[0.95] text-[var(--on-surface)]"
-            style={{ fontSize: 'clamp(4rem, min(13.5vw, 25vh), 18rem)' }}
-          >
-            {timeText}
-          </span>
-          {periodText && (
+          <div className="flex flex-wrap items-center justify-center gap-2.5">
             <span
-              className="font-extrabold tracking-[0.04em] uppercase leading-none"
+              className="px-4 py-1.5 rounded-full text-sm md:text-base font-bold"
               style={{
-                fontSize: 'clamp(1.6rem, min(4vw, 7.5vh), 5.25rem)',
-                color: palette.minuteAccent,
+                background: 'var(--sc-high)',
+                color: 'var(--on-surface)',
               }}
             >
-              {periodText}
+              ⭐ Score: {score}
             </span>
-          )}
-        </button>
+            {streak > 0 && (
+              <span
+                className="px-4 py-1.5 rounded-full text-sm md:text-base font-bold"
+                style={{
+                  background: 'var(--tertiary-container)',
+                  color: 'var(--on-tertiary-container)',
+                }}
+              >
+                🔥 Streak: {streak}
+              </span>
+            )}
+          </div>
 
-        <div
-          className="mt-5 md:mt-8 font-semibold tracking-tight leading-tight text-[var(--on-surface-var)] max-w-full"
-          style={{ fontSize: 'clamp(1.45rem, min(3.4vw, 6.4vh), 4.5rem)' }}
-        >
-          {dateText}
+          <h2
+            className="font-extrabold tracking-tight text-[var(--on-surface)]"
+            style={{ fontSize: 'clamp(1.8rem, min(4vw, 6.2vh), 3.2rem)' }}
+          >
+            {solved ? 'Spot on! 🎉' : 'What time is it?'}
+          </h2>
+
+          <div className="grid grid-cols-2 gap-3.5 md:gap-4 w-full">
+            {question.options.map((opt) => {
+              const isCorrectChoice = solved && opt === question.answer
+              const isWrongChoice = wrongChoices.includes(opt)
+              return (
+                <button
+                  key={opt}
+                  type="button"
+                  disabled={solved || isWrongChoice}
+                  onClick={(e) => handleSelectOption(e, opt)}
+                  className={`rounded-3xl py-5 md:py-6 px-4 font-extrabold tabular-nums tracking-tight transition-all duration-200 cursor-pointer focus:outline-none ${
+                    isCorrectChoice
+                      ? 'scale-[1.03] bg-emerald-500 text-white shadow-lg ring-4 ring-emerald-300/60'
+                      : isWrongChoice
+                        ? 'opacity-40 bg-rose-500/20 text-rose-500 line-through cursor-not-allowed'
+                        : 'hover:scale-[1.02] active:scale-[0.97]'
+                  }`}
+                  style={
+                    isCorrectChoice || isWrongChoice
+                      ? { fontSize: 'clamp(1.75rem, min(4.2vw, 7vh), 3.4rem)' }
+                      : {
+                          fontSize: 'clamp(1.75rem, min(4.2vw, 7vh), 3.4rem)',
+                          background: 'var(--sc-lowest)',
+                          color: 'var(--on-surface)',
+                          border: '2px solid var(--outline-var)',
+                          boxShadow: 'var(--shadow-1)',
+                        }
+                  }
+                >
+                  {opt}
+                </button>
+              )
+            })}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation()
+                setQuizPeekNumbers((v) => !v)
+              }}
+              className="px-4 py-2.5 rounded-full text-sm md:text-base font-bold cursor-pointer transition-transform active:scale-95"
+              style={{
+                background: quizPeekNumbers ? 'var(--primary-container)' : 'var(--sc)',
+                color: quizPeekNumbers ? 'var(--on-primary-container)' : 'var(--on-surface-var)',
+                border: '1px solid var(--outline-var)',
+              }}
+            >
+              {quizPeekNumbers ? '🙈 Hide Numbers' : '💡 Peek Numbers'}
+            </button>
+
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation()
+                loadNextQuestion(question.answer)
+              }}
+              className="px-5 py-2.5 rounded-full text-sm md:text-base font-bold cursor-pointer transition-transform active:scale-95"
+              style={{
+                background: 'var(--primary)',
+                color: 'var(--on-primary)',
+              }}
+            >
+              Next Time →
+            </button>
+
+            <button
+              type="button"
+              onClick={handleExitQuiz}
+              className="px-4 py-2.5 rounded-full text-sm md:text-base font-bold cursor-pointer transition-transform active:scale-95"
+              style={{
+                background: 'var(--sc)',
+                color: 'var(--on-surface-var)',
+                border: '1px solid var(--outline-var)',
+              }}
+            >
+              ✕ Back to Clock
+            </button>
+          </div>
         </div>
-      </div>
+      ) : (
+        <div className="flex flex-col items-center justify-center text-center min-w-0 max-w-full">
+          <button
+            type="button"
+            onClick={handleToggleHideClues}
+            title={
+              hideClues
+                ? 'Tap to reveal digital time and clock numbers'
+                : 'Tap to hide digital time and clock numbers'
+            }
+            aria-label={
+              hideClues
+                ? 'Reveal digital time and clock numbers'
+                : `Current time ${timeText} ${periodText}. Tap to hide digital time and clock numbers.`
+            }
+            className={`flex items-baseline justify-center gap-2 sm:gap-3.5 whitespace-nowrap cursor-pointer rounded-3xl px-3 py-1 transition-all duration-300 focus:outline-none ${
+              hideClues
+                ? 'opacity-0 hover:opacity-15'
+                : 'opacity-100 hover:scale-[1.02] active:scale-[0.98]'
+            }`}
+          >
+            <span
+              className="font-extrabold tabular-nums tracking-[-0.03em] leading-[0.95] text-[var(--on-surface)]"
+              style={{ fontSize: 'clamp(4rem, min(13.5vw, 25vh), 18rem)' }}
+            >
+              {timeText}
+            </span>
+            {periodText && (
+              <span
+                className="font-extrabold tracking-[0.04em] uppercase leading-none"
+                style={{
+                  fontSize: 'clamp(1.6rem, min(4vw, 7.5vh), 5.25rem)',
+                  color: palette.minuteAccent,
+                }}
+              >
+                {periodText}
+              </span>
+            )}
+          </button>
+
+          <div
+            onClick={hideClues ? handleToggleHideClues : undefined}
+            className={`mt-5 md:mt-8 font-semibold tracking-tight leading-tight text-[var(--on-surface-var)] max-w-full ${
+              hideClues ? 'cursor-pointer' : ''
+            }`}
+            style={{ fontSize: 'clamp(1.45rem, min(3.4vw, 6.4vh), 4.5rem)' }}
+          >
+            {dateText}
+          </div>
+
+          <button
+            type="button"
+            onClick={handleStartQuiz}
+            className="mt-6 md:mt-8 inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-base md:text-lg font-bold cursor-pointer transition-all duration-200 hover:scale-[1.04] active:scale-[0.96] focus:outline-none"
+            style={{
+              background: 'var(--sc)',
+              color: 'var(--on-surface)',
+              border: '1px solid var(--outline-var)',
+              boxShadow: 'var(--shadow-1)',
+            }}
+          >
+            <span>🎯</span>
+            <span>Quiz Mode</span>
+          </button>
+        </div>
+      )}
     </div>
   )
 }
@@ -505,12 +781,16 @@ function ClockFace({
   secondDeg,
   p,
   paletteKey,
+  showNumbers,
+  showSecondHand,
 }: {
   hourDeg: number
   minuteDeg: number
   secondDeg: number
   p: ClockPalette
   paletteKey: string
+  showNumbers: boolean
+  showSecondHand: boolean
 }) {
   const hourRot = `rotate(${hourDeg} 220 220)`
   const minRot = `rotate(${minuteDeg} 220 220)`
@@ -654,22 +934,24 @@ function ClockFace({
       />
 
       {/* 2. Outer Ring: Hour numbers 1-12 outside the tick indicators */}
-      <g className="tabular-nums">
-        {DIAL_NUMBERS.map(({ hour, hourX, hourY }) => (
-          <text
-            key={`h-${hour}`}
-            x={hourX}
-            y={hourY}
-            textAnchor="middle"
-            dominantBaseline="central"
-            fontSize="25"
-            fontWeight="800"
-            fill={p.onSurface}
-          >
-            {hour}
-          </text>
-        ))}
-      </g>
+      {showNumbers && (
+        <g className="tabular-nums">
+          {DIAL_NUMBERS.map(({ hour, hourX, hourY }) => (
+            <text
+              key={`h-${hour}`}
+              x={hourX}
+              y={hourY}
+              textAnchor="middle"
+              dominantBaseline="central"
+              fontSize="25"
+              fontWeight="800"
+              fill={p.onSurface}
+            >
+              {hour}
+            </text>
+          ))}
+        </g>
+      )}
 
       {/* 3. Middle Ring: 60 Tick indicators */}
       <g>
@@ -704,22 +986,24 @@ function ClockFace({
       </g>
 
       {/* 4. Inner Ring: Minute numbers 0-55 inside the tick indicators */}
-      <g className="tabular-nums">
-        {DIAL_NUMBERS.map(({ hour, minute, minX, minY }) => (
-          <text
-            key={`m-${hour}`}
-            x={minX}
-            y={minY}
-            textAnchor="middle"
-            dominantBaseline="central"
-            fontSize="16.5"
-            fontWeight="700"
-            fill={p.minuteAccent}
-          >
-            {minute}
-          </text>
-        ))}
-      </g>
+      {showNumbers && (
+        <g className="tabular-nums">
+          {DIAL_NUMBERS.map(({ hour, minute, minX, minY }) => (
+            <text
+              key={`m-${hour}`}
+              x={minX}
+              y={minY}
+              textAnchor="middle"
+              dominantBaseline="central"
+              fontSize="16.5"
+              fontWeight="700"
+              fill={p.minuteAccent}
+            >
+              {minute}
+            </text>
+          ))}
+        </g>
+      )}
 
       {/* ================================================================ */}
       {/* LAYER 1: HOUR HAND (Lowest Z-plane, closest to dial face)        */}
@@ -838,48 +1122,52 @@ function ClockFace({
       </g>
 
       {/* ================================================================ */}
-      {/* LAYER 3: SECOND HAND (Top Z-plane, floating ABOVE both hands!)   */}
+      {/* LAYER 3: SECOND HAND (Top Z-plane, hidden in Quiz Mode)          */}
       {/* ================================================================ */}
-      <g transform="translate(11.0, 15.0)">
-        <g transform={secRot}>
-          <g opacity={p.shadowSoft}>
-            <line x1="220" y1="268" x2="220" y2="59" stroke="#000000" strokeWidth="7.4" strokeLinecap="round" />
-            <circle cx="220" cy="253" r="6.3" fill="none" stroke="#000000" strokeWidth="5.8" />
-            <circle cx="220" cy="220" r="8.5" fill="#000000" />
+      {showSecondHand && (
+        <>
+          <g transform="translate(11.0, 15.0)">
+            <g transform={secRot}>
+              <g opacity={p.shadowSoft}>
+                <line x1="220" y1="268" x2="220" y2="59" stroke="#000000" strokeWidth="7.4" strokeLinecap="round" />
+                <circle cx="220" cy="253" r="6.3" fill="none" stroke="#000000" strokeWidth="5.8" />
+                <circle cx="220" cy="220" r="8.5" fill="#000000" />
+              </g>
+              <g opacity={p.shadowMid}>
+                <line x1="220" y1="267" x2="220" y2="60" stroke="#000000" strokeWidth="4.6" strokeLinecap="round" />
+                <circle cx="220" cy="253" r="5.8" fill="none" stroke="#000000" strokeWidth="3.8" />
+                <circle cx="220" cy="220" r="7.0" fill="#000000" />
+              </g>
+              <g opacity={p.shadowCore}>
+                <line x1="220" y1="266" x2="220" y2="61" stroke="#000000" strokeWidth="2.6" strokeLinecap="round" />
+                <circle cx="220" cy="253" r="5.5" fill="none" stroke="#000000" strokeWidth="2.3" />
+                <circle cx="220" cy="220" r="5.8" fill="#000000" />
+              </g>
+            </g>
           </g>
-          <g opacity={p.shadowMid}>
-            <line x1="220" y1="267" x2="220" y2="60" stroke="#000000" strokeWidth="4.6" strokeLinecap="round" />
-            <circle cx="220" cy="253" r="5.8" fill="none" stroke="#000000" strokeWidth="3.8" />
-            <circle cx="220" cy="220" r="7.0" fill="#000000" />
+
+          {/* Inter-tier contact shadow of top dowel pin on top of minute hub */}
+          <circle cx="221.6" cy="222.3" r="7.0" fill="#000000" opacity={p.aoAlpha} />
+
+          {/* Second hand 3D sidewall thickness */}
+          <g transform="translate(0.9, 1.2)" opacity={wallOpacity}>
+            <g transform={secRot}>
+              <path d="M 218.4,247 L 219.1,60.5 Q 220,58.5 220.9,60.5 L 221.6,247 Z" fill={p.secWall} />
+              <circle cx="220" cy="253" r="5.5" fill="none" stroke={p.secWall} strokeWidth="2.9" />
+              <line x1="220" y1="258.5" x2="220" y2="266.5" stroke={p.secWall} strokeWidth="2.6" strokeLinecap="round" />
+            </g>
           </g>
-          <g opacity={p.shadowCore}>
-            <line x1="220" y1="266" x2="220" y2="61" stroke="#000000" strokeWidth="2.6" strokeLinecap="round" />
-            <circle cx="220" cy="253" r="5.5" fill="none" stroke="#000000" strokeWidth="2.3" />
-            <circle cx="220" cy="220" r="5.8" fill="#000000" />
+
+          <g transform={secRot}>
+            <path d="M 218.4,247 L 219.1,60.5 Q 220,58.5 220.9,60.5 L 221.6,247 Z" fill="url(#clkSecGrad)" fillOpacity={bodyOpacity} />
+            <circle cx="220" cy="253" r="5.5" fill="none" stroke="url(#clkSecGrad)" strokeWidth="2.8" />
+            <line x1="220" y1="258.5" x2="220" y2="266.5" stroke="url(#clkSecGrad)" strokeWidth="2.5" strokeLinecap="round" />
+            <circle cx="220" cy="220" r="6.6" fill="url(#clkSecPinGrad)" fillOpacity={bodyOpacity} />
+            {p.isGlass && <circle cx="218.3" cy="218.1" r="1.9" fill="#ffffff" opacity={0.65} />}
+            <circle cx="220" cy="220" r="1.7" fill={p.capCore} opacity={0.52} />
           </g>
-        </g>
-      </g>
-
-      {/* Inter-tier contact shadow of top dowel pin on top of minute hub */}
-      <circle cx="221.6" cy="222.3" r="7.0" fill="#000000" opacity={p.aoAlpha} />
-
-      {/* Second hand 3D sidewall thickness */}
-      <g transform="translate(0.9, 1.2)" opacity={wallOpacity}>
-        <g transform={secRot}>
-          <path d="M 218.4,247 L 219.1,60.5 Q 220,58.5 220.9,60.5 L 221.6,247 Z" fill={p.secWall} />
-          <circle cx="220" cy="253" r="5.5" fill="none" stroke={p.secWall} strokeWidth="2.9" />
-          <line x1="220" y1="258.5" x2="220" y2="266.5" stroke={p.secWall} strokeWidth="2.6" strokeLinecap="round" />
-        </g>
-      </g>
-
-      <g transform={secRot}>
-        <path d="M 218.4,247 L 219.1,60.5 Q 220,58.5 220.9,60.5 L 221.6,247 Z" fill="url(#clkSecGrad)" fillOpacity={bodyOpacity} />
-        <circle cx="220" cy="253" r="5.5" fill="none" stroke="url(#clkSecGrad)" strokeWidth="2.8" />
-        <line x1="220" y1="258.5" x2="220" y2="266.5" stroke="url(#clkSecGrad)" strokeWidth="2.5" strokeLinecap="round" />
-        <circle cx="220" cy="220" r="6.6" fill="url(#clkSecPinGrad)" fillOpacity={bodyOpacity} />
-        {p.isGlass && <circle cx="218.3" cy="218.1" r="1.9" fill="#ffffff" opacity={0.65} />}
-        <circle cx="220" cy="220" r="1.7" fill={p.capCore} opacity={0.52} />
-      </g>
+        </>
+      )}
     </>
   )
 }
