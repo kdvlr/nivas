@@ -1,7 +1,7 @@
 export const SCHOOL_MORNING_START_HOUR = 6
 export const SCHOOL_MORNING_END_HOUR = 8
-export const WEEKDAY_EVENING_START_HOUR = 19
-export const WEEKDAY_EVENING_END_HOUR = 20
+export const WEEKDAY_EVENING_START_MINUTES = 18 * 60 + 30 // 6:30 PM
+export const WEEKDAY_EVENING_END_MINUTES = 20 * 60 // 8:00 PM
 
 export interface SchoolDayResponse {
   date: string
@@ -36,18 +36,23 @@ export function isSchoolMorningHours(now: Date): boolean {
   return hour >= SCHOOL_MORNING_START_HOUR && hour < SCHOOL_MORNING_END_HOUR
 }
 
-/** True Monday-Friday between 7:00:00 PM (inclusive) and 8:00:00 PM (exclusive) local time. */
+/** True Monday-Friday between 6:30:00 PM (inclusive) and 8:00:00 PM (exclusive) local time. */
 export function isWeekdayEveningClockHours(now: Date): boolean {
   const day = now.getDay()
-  const hour = now.getHours()
-  return day >= 1 && day <= 5 && hour >= WEEKDAY_EVENING_START_HOUR && hour < WEEKDAY_EVENING_END_HOUR
+  const mins = now.getHours() * 60 + now.getMinutes()
+  return (
+    day >= 1 &&
+    day <= 5 &&
+    mins >= WEEKDAY_EVENING_START_MINUTES &&
+    mins < WEEKDAY_EVENING_END_MINUTES
+  )
 }
 
 /**
  * Decides which idle full-screen overlay should be shown:
  * - Never shows while a timer, Kids' Brain Nuggets, or Fullscreen Lyrics is active.
  * - On school days between 6:00 AM and 8:00 AM, or on any weekday between
- *   7:00 PM and 8:00 PM, suppresses the slideshow and shows only the full-screen
+ *   6:30 PM and 8:00 PM, suppresses the slideshow and shows only the full-screen
  *   clock + today's date.
  */
 export function resolveIdleScreenMode({
