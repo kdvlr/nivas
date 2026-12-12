@@ -160,34 +160,90 @@ export function buildAlpineRange(
     shadeFill: string
     snowFill: string
     mistOpacity?: number
+    /** Make the range horizontally seamless across [x0, x1] for scrolling tiles. */
+    wrap?: boolean
   },
 ) {
   const r = mulberry(opts.seed)
   const g = elSVG('g')
+  const minTop = Math.min(...opts.peaks.map((p) => p.topY))
+  const span = opts.x1 - opts.x0
+  const wrap = Boolean(opts.wrap)
+  // Snap a frequency to an integer number of cycles across the span so tiles join perfectly
+  const fq = (f: number) => (wrap ? (Math.max(1, Math.round((f * span) / (Math.PI * 2))) * Math.PI * 2) / span : f)
+  const noise = (x: number, amp: number) =>
+    wrap
+      ? (Math.sin(x * fq(0.041) + opts.seed) * 0.6 + Math.sin(x * fq(0.093) + opts.seed * 2.1) * 0.4) * amp * 0.5
+      : (r() - 0.5) * amp
+
+  // Distant hazy back-range (atmospheric perspective layer) peeking between hero peaks
+  {
+    const backPts: [number, number][] = [[opts.x0, opts.baseY]]
+    const backTop = minTop + (opts.baseY - minTop) * 0.32
+    const step = wrap ? span / Math.round(span / 40) : 0
+    let x = opts.x0
+    while (x <= opts.x1 + (wrap ? 0.5 : 40)) {
+      const amp = (opts.baseY - backTop) * 0.5
+      const y =
+        backTop +
+        amp * 0.55 +
+        Math.sin(x * fq(0.0062) + opts.seed * 0.37) * amp * 0.42 +
+        Math.sin(x * fq(0.017) + opts.seed) * amp * 0.16 +
+        noise(x, 18)
+      backPts.push([x, y])
+      x += wrap ? step : 26 + r() * 30
+    }
+    backPts.push([opts.x1, opts.baseY])
+    g.appendChild(elSVG('path', { d: polyD(backPts), fill: opts.litFill, opacity: 0.5 }))
+    // Moonlit snow dusting on the back-range crests
+    let crest = ''
+    for (let i = 1; i < backPts.length - 2; i++) {
+      const a = backPts[i]
+      const b = backPts[i + 1]
+      if (b[1] < a[1] - 6) crest += `M${f1(a[0])},${f1(a[1] + 2)} L${f1(b[0])},${f1(b[1])} `
+    }
+    g.appendChild(elSVG('path', { d: crest, style: 'stroke: var(--pe-snow)', 'stroke-width': 2.2, fill: 'none', opacity: 0.38, 'stroke-linecap': 'round' }))
+    g.appendChild(elSVG('rect', { x: opts.x0, y: backTop - 40, width: opts.x1 - opts.x0, height: opts.baseY - backTop + 40, fill: 'url(#peMtnHaze)', opacity: 0.9 }))
+  }
 
   // Continuous distant sub-ridge connecting all peaks so there are no empty triangular gaps
   const ridgePts: [number, number][] = [[opts.x0, opts.baseY]]
-  for (let x = opts.x0; x <= opts.x1; x += 64) {
+  for (let x = opts.x0; x <= opts.x1 + 0.5; x += wrap ? span / Math.round(span / 48) : 48) {
     const wave =
       opts.baseY -
       110 -
-      Math.sin(x * 0.0045 + opts.seed) * 48 -
-      Math.cos(x * 0.011 + opts.seed * 1.7) * 26 +
-      (r() - 0.5) * 22
+      Math.sin(x * fq(0.0045) + opts.seed) * 48 -
+      Math.cos(x * fq(0.011) + opts.seed * 1.7) * 26 +
+      noise(x, 26)
     ridgePts.push([x, wave])
   }
   ridgePts.push([opts.x1, opts.baseY])
-  g.appendChild(elSVG('path', { d: polyD(ridgePts), fill: opts.shadeFill, opacity: 0.72 }))
+  g.appendChild(elSVG('path', { d: polyD(ridgePts), fill: opts.shadeFill, opacity: 0.86 }))
 
-  // Hero sculpted fractal peaks along the range
-  opts.peaks.forEach((pk, idx) => {
+  // Hero sculpted fractal peaks along the range (duplicated one span left/right when wrapping)
+  const peakList = wrap
+    ? opts.peaks.flatMap((p, idx) => [-span, 0, span].map((off) => ({ ...p, x: p.x + off, idx })))
+    : opts.peaks.map((p, idx) => ({ ...p, idx }))
+  peakList.forEach((pk) => {
+    const idx = pk.idx
     const pr = mulberry(opts.seed + idx * 31 + 7)
     const apex: [number, number] = [pk.x, pk.topY]
-    const L = jaggedLine(apex, [pk.x - pk.halfW, opts.baseY], pr, 0.085, 4, 12)
-    const R = jaggedLine(apex, [pk.x + pk.halfW, opts.baseY], pr, 0.085, 4, 12)
-    const spine = jaggedLine(apex, [pk.x + (pr() - 0.42) * pk.halfW * 0.34, opts.baseY], pr, 0.075, 4, 0)
+    const L = jaggedLine(apex, [pk.x - pk.halfW, opts.baseY], pr, 0.11, 5, 14)
+    const R = jaggedLine(apex, [pk.x + pk.halfW, opts.baseY], pr, 0.11, 5, 14)
+    const spine = jaggedLine(apex, [pk.x + (pr() - 0.42) * pk.halfW * 0.34, opts.baseY], pr, 0.09, 5, 0)
+    // Secondary buttress ridge on the shadow face for a 3-facet sculpted look
+    const spine2 = jaggedLine(
+      [pk.x + pk.halfW * 0.06, pk.topY + (opts.baseY - pk.topY) * 0.18],
+      [pk.x + pk.halfW * (0.48 + pr() * 0.18), opts.baseY],
+      pr,
+      0.1,
+      4,
+      0,
+    )
 
     g.appendChild(elSVG('path', { d: polyD([...L, ...R.slice().reverse()]), fill: opts.shadeFill }))
+    // Mid-tone shadow buttress facet (reflected skylight)
+    g.appendChild(elSVG('path', { d: polyD([...spine2, ...R.slice().reverse()]), fill: opts.litFill, opacity: 0.32 }))
     g.appendChild(elSVG('path', { d: polyD([...L, ...spine.slice().reverse()]), fill: opts.litFill }))
 
     // Irregular diagonal alpine snowfield (not a flat horizontal cut!)
@@ -199,22 +255,47 @@ export function buildAlpineRange(
     const sS = cutAbove(spine, snowYMid)
     const sR = cutAbove(R, snowYRight)
     if (sL.length > 1 && sS.length > 1) {
-      g.appendChild(elSVG('path', { d: polyD([...sL, ...sS.slice().reverse()]), fill: opts.snowFill, opacity: 0.88 }))
+      // Organic lower snow edge with melting fingers instead of a straight diagonal cut
+      const edge = jaggedLine(sL[sL.length - 1], sS[sS.length - 1], pr, 0.2, 4)
+      const litSnow = polyD([...sL, ...edge.slice(1, -1), ...sS.slice().reverse()])
+      g.appendChild(elSVG('path', { d: litSnow, fill: opts.snowFill, opacity: 0.9 }))
+      g.appendChild(elSVG('path', { d: litSnow, fill: 'url(#peSnowFace)' }))
+      // Thin wind-blown snow streaks trailing below the main snowfield
+      let streaks = ''
+      for (let k = 2; k < edge.length - 2; k += 3) {
+        const [ex, ey] = edge[k]
+        const len = 14 + pr() * 34
+        streaks += `M${f1(ex - 3)},${f1(ey - 2)} L${f1(ex + 3)},${f1(ey - 2)} L${f1(ex - len * 0.35)},${f1(ey + len)} Z `
+      }
+      g.appendChild(elSVG('path', { d: streaks, fill: opts.snowFill, opacity: 0.55 }))
     }
     if (sR.length > 1 && sS.length > 1) {
-      g.appendChild(elSVG('path', { d: polyD([...sS, ...sR.slice().reverse()]), fill: opts.snowFill, opacity: 0.34 }))
+      const edgeR = jaggedLine(sS[sS.length - 1], sR[sR.length - 1], pr, 0.2, 4)
+      g.appendChild(elSVG('path', { d: polyD([...sS, ...edgeR.slice(1, -1), ...sR.slice().reverse()]), fill: opts.snowFill, opacity: 0.28 }))
     }
 
-    // Subtle shadowed granite couloirs & snow gullies
-    let gully = ''
-    for (let k = 0; k < 5; k++) {
-      const f = 0.25 + pr() * 0.55
-      const gy = pk.topY + (opts.baseY - pk.topY) * f
-      const gx = pk.x + (pr() - 0.5) * pk.halfW * f * 0.8
-      gully += `M${f1(gx)},${f1(gy)} Q${f1(gx + 18)},${f1(gy + 16)} ${f1(gx + 42)},${f1(gy + 34)} `
-    }
-    g.appendChild(elSVG('path', { d: gully, stroke: '#0f172a', 'stroke-width': 1.4, fill: 'none', opacity: 0.22 }))
+    // Crisp moonlit rim-light along the sunward ridge line
+    const rimN = Math.max(2, Math.floor(L.length * 0.55))
+    let rimD = `M${f1(L[0][0])},${f1(L[0][1])}`
+    for (let i = 1; i < rimN; i++) rimD += ` L${f1(L[i][0])},${f1(L[i][1])}`
+    g.appendChild(elSVG('path', { d: rimD, stroke: '#ffffff', 'stroke-width': 2, fill: 'none', opacity: 0.5, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }))
+    const spineN = Math.max(2, Math.floor(spine.length * 0.4))
+    let spineD = `M${f1(spine[0][0])},${f1(spine[0][1])}`
+    for (let i = 1; i < spineN; i++) spineD += ` L${f1(spine[i][0])},${f1(spine[i][1])}`
+    g.appendChild(elSVG('path', { d: spineD, stroke: '#ffffff', 'stroke-width': 1.2, fill: 'none', opacity: 0.28, 'stroke-linejoin': 'round' }))
   })
+
+  // Atmospheric depth haze settling into the lower valleys of the hero range
+  g.appendChild(
+    elSVG('rect', {
+      x: opts.x0,
+      y: minTop + (opts.baseY - minTop) * 0.25,
+      width: opts.x1 - opts.x0,
+      height: (opts.baseY - minTop) * 0.75 + 4,
+      fill: 'url(#peMtnHaze)',
+      opacity: 0.55,
+    }),
+  )
 
   // Atmospheric valley mist ribbon separating this mountain plane from the foreground
   if ((opts.mistOpacity ?? 0.55) > 0) {
@@ -529,6 +610,54 @@ export const POLAR_EXPRESS_CSS = `
 `
 
 export const POLAR_SHARED_DEFS = `<defs>
+  <filter id="peBloom" x="-30%" y="-60%" width="160%" height="220%">
+    <feGaussianBlur stdDeviation="9" />
+  </filter>
+  <filter id="peBloomWide" x="-40%" y="-80%" width="180%" height="260%">
+    <feGaussianBlur stdDeviation="22" />
+  </filter>
+  <filter id="peSoft" x="-20%" y="-20%" width="140%" height="140%">
+    <feGaussianBlur stdDeviation="3" />
+  </filter>
+  <linearGradient id="peMtnHaze" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" style="stop-color: var(--pe-sky-4); stop-opacity: 0" />
+    <stop offset="55%" style="stop-color: var(--pe-sky-4); stop-opacity: 0.18" />
+    <stop offset="100%" style="stop-color: var(--pe-sky-4); stop-opacity: 0.62" />
+  </linearGradient>
+  <linearGradient id="peSnowFace" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0%" style="stop-color: #ffffff; stop-opacity: 0.55" />
+    <stop offset="45%" style="stop-color: var(--pe-snow); stop-opacity: 0" />
+    <stop offset="100%" style="stop-color: var(--pe-snow-shadow); stop-opacity: 0.45" />
+  </linearGradient>
+  <radialGradient id="peHorizonGlow" cx="50%" cy="100%" r="75%">
+    <stop offset="0%" style="stop-color: var(--pe-sky-4); stop-opacity: 0.85" />
+    <stop offset="45%" style="stop-color: var(--pe-sky-3); stop-opacity: 0.35" />
+    <stop offset="100%" style="stop-color: var(--pe-sky-2); stop-opacity: 0" />
+  </radialGradient>
+  <radialGradient id="peMilkyWay" cx="50%" cy="50%" r="50%">
+    <stop offset="0%" stop-color="#c7d2fe" stop-opacity="0.16" />
+    <stop offset="40%" stop-color="#a5b4fc" stop-opacity="0.08" />
+    <stop offset="100%" stop-color="#1e1b4b" stop-opacity="0" />
+  </radialGradient>
+  <radialGradient id="peMoonDisc" cx="38%" cy="34%" r="70%">
+    <stop offset="0%" stop-color="#fffef5" />
+    <stop offset="55%" stop-color="#f6f1d8" />
+    <stop offset="100%" stop-color="#d9d2b4" />
+  </radialGradient>
+  <radialGradient id="peMoonHaloWide" cx="50%" cy="50%" r="50%">
+    <stop offset="0%" stop-color="#e0f2fe" stop-opacity="0.30" />
+    <stop offset="35%" stop-color="#bae6fd" stop-opacity="0.10" />
+    <stop offset="100%" stop-color="#bae6fd" stop-opacity="0" />
+  </radialGradient>
+  <linearGradient id="peGroundSnow" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" style="stop-color: var(--pe-snow-mid)" />
+    <stop offset="35%" style="stop-color: var(--pe-snow)" />
+    <stop offset="100%" style="stop-color: var(--pe-snow-mid)" />
+  </linearGradient>
+  <linearGradient id="peGroundShade" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" style="stop-color: var(--pe-snow-shadow); stop-opacity: 0.0" />
+    <stop offset="100%" style="stop-color: var(--pe-snow-shadow); stop-opacity: 0.75" />
+  </linearGradient>
   <linearGradient id="peSkyGrad" x1="0" y1="0" x2="0" y2="1">
     <stop offset="0%" style="stop-color: var(--pe-sky-1)" />
     <stop offset="38%" style="stop-color: var(--pe-sky-2)" />

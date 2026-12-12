@@ -9,7 +9,7 @@ export function getThemeCssVars(phase: SkyPhase): string {
     return `:root {
       --pe-sky-1: #020611; --pe-sky-2: #081329; --pe-sky-3: #122647; --pe-sky-4: #1f3961;
       --pe-win-glow: #fde047; --pe-win-op: 0.98; --pe-headlight-op: 0.96; --pe-lantern-op: 0.98;
-      --pe-stars-op: 0.95; --pe-aurora-op: 0.88; --pe-moon-op: 0.96;
+      --pe-stars-op: 0.95; --pe-aurora-op: 0.88; --pe-moon-op: 0.96; --pe-cloud-op: 0.05;
       --pe-mtn-lit: #365076; --pe-mtn-shade: #0e1c32; --pe-mtn-far: #192b47;
       --pe-snow: #d8e6f6; --pe-snow-mid: #7d9bc0; --pe-snow-shadow: #294163;
     }`
@@ -18,7 +18,7 @@ export function getThemeCssVars(phase: SkyPhase): string {
     return `:root {
       --pe-sky-1: #0c142c; --pe-sky-2: #272f5f; --pe-sky-3: #7d476c; --pe-sky-4: #dc9270;
       --pe-win-glow: #fde68a; --pe-win-op: 0.96; --pe-headlight-op: 0.88; --pe-lantern-op: 0.92;
-      --pe-stars-op: 0.54; --pe-aurora-op: 0.46; --pe-moon-op: 0.84;
+      --pe-stars-op: 0.54; --pe-aurora-op: 0.46; --pe-moon-op: 0.84; --pe-cloud-op: 0.4;
       --pe-mtn-lit: #7c7498; --pe-mtn-shade: #232d4c; --pe-mtn-far: #353f64;
       --pe-snow: #e7eef8; --pe-snow-mid: #9db3cd; --pe-snow-shadow: #445b7c;
     }`
@@ -26,7 +26,7 @@ export function getThemeCssVars(phase: SkyPhase): string {
   return `:root {
     --pe-sky-1: #1c3f6e; --pe-sky-2: #487bb0; --pe-sky-3: #95c2e6; --pe-sky-4: #e4f1fb;
     --pe-win-glow: #fef3c7; --pe-win-op: 0.78; --pe-headlight-op: 0.30; --pe-lantern-op: 0.45;
-    --pe-stars-op: 0; --pe-aurora-op: 0; --pe-moon-op: 0.22;
+    --pe-stars-op: 0; --pe-aurora-op: 0; --pe-moon-op: 0.22; --pe-cloud-op: 0.92;
     --pe-mtn-lit: #9fb8d1; --pe-mtn-shade: #4c6988; --pe-mtn-far: #6d89a8;
     --pe-snow: #f8fbff; --pe-snow-mid: #d4e4f4; --pe-snow-shadow: #92b0ce;
   }`

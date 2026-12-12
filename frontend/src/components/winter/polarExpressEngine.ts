@@ -79,6 +79,117 @@ const easeOutCubic = (u: number) => 1 - Math.pow(1 - u, 3)
 const easeInCubic = (u: number) => u * u * u
 
 const TRAIN_VB: [number, number, number, number] = [-1360, -195, 2200, 220]
+const GLOW_VB: [number, number, number, number] = [-1400, -240, 2320, 320]
+
+/**
+ * Warm additive bloom for the consist: interior window glow halos, a soft ambient
+ * lamplight envelope, golden light pools cast onto the snow beside the rails, and a
+ * bright anamorphic headlamp flare. Baked once; composited with 'lighter' each frame.
+ */
+function buildTrainGlowSvg(): SVGGElement {
+  const root = elSVG('g')
+  const coachXs = [-1330, -1052, -774]
+  const winXs = [32, 74, 116, 158, 200]
+  const ambient = elSVG('g', { filter: 'url(#peBloomWide)' })
+  const bloom = elSVG('g', { filter: 'url(#peBloom)' })
+  const pools = elSVG('g', { filter: 'url(#peBloom)' })
+  for (const bx of coachXs) {
+    ambient.appendChild(elSVG('rect', { x: bx + 20, y: -84, width: 220, height: 44, rx: 18, fill: '#f59e0b', opacity: 0.32 }))
+    for (const wx of winXs) {
+      bloom.appendChild(elSVG('rect', { x: bx + wx - 2, y: -77, width: 36, height: 29, rx: 6, fill: '#ffc061', opacity: 0.85 }))
+      pools.appendChild(elSVG('ellipse', { cx: bx + wx + 16, cy: 20, rx: 30, ry: 7, fill: '#fbbf24', opacity: 0.42 }))
+    }
+  }
+  // Advent parcel car window + cab window + open firebox glow
+  bloom.appendChild(elSVG('rect', { x: -438, y: -80, width: 92, height: 52, rx: 8, fill: '#ffc061', opacity: 0.6 }))
+  pools.appendChild(elSVG('ellipse', { cx: -392, cy: 20, rx: 60, ry: 8, fill: '#fbbf24', opacity: 0.32 }))
+  bloom.appendChild(elSVG('rect', { x: -84, y: -108, width: 42, height: 36, rx: 8, fill: '#ffb347', opacity: 0.75 }))
+  bloom.appendChild(elSVG('ellipse', { cx: -50, cy: -18, rx: 34, ry: 12, fill: '#f97316', opacity: 0.85 }))
+  pools.appendChild(elSVG('ellipse', { cx: -50, cy: 18, rx: 44, ry: 8, fill: '#fb923c', opacity: 0.5 }))
+  // Headlamp: hot core, round halo, horizontal anamorphic streak, and a pool of light on the rails ahead
+  const lamp = elSVG('g', { transform: 'translate(181, -84)' })
+  lamp.appendChild(elSVG('circle', { r: 46, fill: 'url(#peFrontHeadlight)', opacity: 0.85 }))
+  lamp.appendChild(elSVG('ellipse', { rx: 170, ry: 2.6, fill: '#fef9c3', opacity: 0.55 }))
+  lamp.appendChild(elSVG('ellipse', { rx: 70, ry: 1.4, fill: '#ffffff', opacity: 0.8 }))
+  lamp.appendChild(elSVG('circle', { r: 9, fill: '#ffffff' }))
+  ambient.appendChild(elSVG('ellipse', { cx: 470, cy: 14, rx: 300, ry: 20, fill: '#fef3c7', opacity: 0.42 }))
+  root.append(ambient, pools, bloom, lamp)
+  return root
+}
+
+const GLOW_STRENGTH: Record<string, number> = { night: 0.9, dusk: 0.7, dawn: 0.6, day: 0.22 }
+
+interface SnowFlake {
+  x: number
+  y: number
+  r: number
+  vy: number
+  sway: number
+  ph: number
+  a: number
+}
+
+function makeFlakes(n: number, rMin: number, rMax: number, vMin: number, vMax: number, aMin: number, aMax: number, seed: number): SnowFlake[] {
+  const rnd = mulberry(seed)
+  return Array.from({ length: n }, () => ({
+    x: rnd() * 1920,
+    y: rnd() * 1080,
+    r: rMin + rnd() * (rMax - rMin),
+    vy: vMin + rnd() * (vMax - vMin),
+    sway: 8 + rnd() * 26,
+    ph: rnd() * Math.PI * 2,
+    a: aMin + rnd() * (aMax - aMin),
+  }))
+}
+
+let flakeSprite: HTMLCanvasElement | null = null
+function getFlakeSprite(): HTMLCanvasElement | null {
+  if (flakeSprite || typeof document === 'undefined') return flakeSprite
+  const c = document.createElement('canvas')
+  c.width = 32
+  c.height = 32
+  const g = c.getContext('2d')
+  if (!g) return null
+  const grd = g.createRadialGradient(16, 16, 0, 16, 16, 16)
+  grd.addColorStop(0, 'rgba(255,255,255,1)')
+  grd.addColorStop(0.35, 'rgba(240,248,255,0.85)')
+  grd.addColorStop(0.7, 'rgba(224,242,254,0.25)')
+  grd.addColorStop(1, 'rgba(224,242,254,0)')
+  g.fillStyle = grd
+  g.fillRect(0, 0, 32, 32)
+  flakeSprite = c
+  return c
+}
+
+/** Cinematic color grade: soft oval vignette, cool sky deepening at the top, grounded base. */
+function buildGradeCanvas(phase: SkyPhase, scale: number): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null
+  const c = document.createElement('canvas')
+  c.width = Math.round(1920 * scale)
+  c.height = Math.round(1080 * scale)
+  const g = c.getContext('2d')
+  if (!g) return null
+  g.scale(scale, scale)
+  const isDay = phase === 'day'
+  const edge = isDay ? 'rgba(18,40,72,0.26)' : 'rgba(1,4,12,0.58)'
+  const vg = g.createRadialGradient(960, 600, 380, 960, 560, 1180)
+  vg.addColorStop(0, 'rgba(0,0,0,0)')
+  vg.addColorStop(0.62, isDay ? 'rgba(18,40,72,0.05)' : 'rgba(1,4,12,0.12)')
+  vg.addColorStop(1, edge)
+  g.fillStyle = vg
+  g.fillRect(0, 0, 1920, 1080)
+  const top = g.createLinearGradient(0, 0, 0, 260)
+  top.addColorStop(0, isDay ? 'rgba(20,50,95,0.18)' : 'rgba(2,5,16,0.42)')
+  top.addColorStop(1, 'rgba(0,0,0,0)')
+  g.fillStyle = top
+  g.fillRect(0, 0, 1920, 260)
+  const bot = g.createLinearGradient(0, 940, 0, 1080)
+  bot.addColorStop(0, 'rgba(0,0,0,0)')
+  bot.addColorStop(1, isDay ? 'rgba(20,45,80,0.16)' : 'rgba(2,6,18,0.4)')
+  g.fillStyle = bot
+  g.fillRect(0, 940, 1920, 140)
+  return c
+}
 const STACK_LOCAL: [number, number] = [144, -137]
 const CYLINDER_LOCAL: [number, number] = [152, -14]
 const DOOR_LOCAL_X = [-1290, -1012, -734]
@@ -250,11 +361,14 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
     auroraB: HTMLCanvasElement | null
     sleigh: HTMLCanvasElement | null
     train: HTMLCanvasElement | null
+    trainGlow: HTMLCanvasElement | null
+    grade: HTMLCanvasElement | null
     s1Bg: HTMLCanvasElement | null
     s1Fg: HTMLCanvasElement | null
     s2Far: HTMLCanvasElement | null
     s2Forest: HTMLCanvasElement | null
     s2Poles: HTMLCanvasElement | null
+    s2Near: HTMLCanvasElement | null
     s3Peaks: HTMLCanvasElement | null
     s3Trestle: HTMLCanvasElement | null
     s3Portal: HTMLCanvasElement | null
@@ -277,11 +391,14 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
     auroraB: null,
     sleigh: null,
     train: null,
+    trainGlow: null,
+    grade: null,
     s1Bg: null,
     s1Fg: null,
     s2Far: null,
     s2Forest: null,
     s2Poles: null,
+    s2Near: null,
     s3Peaks: null,
     s3Trestle: null,
     s3Portal: null,
@@ -550,9 +667,9 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
     if (opts.rim) {
       let rimD = `M${f1(botPts[0][0])},${f1(botPts[0][1] - 4)}`
       for (let i = 1; i < botPts.length; i++) rimD += ` L${f1(botPts[i][0])},${f1(botPts[i][1] - 4)}`
-      cg.appendChild(elSVG('path', { d: rimD, stroke: 'url(#peAuroraRim)', 'stroke-width': 24, 'stroke-linecap': 'round', fill: 'none', opacity: 0.14 }))
-      cg.appendChild(elSVG('path', { d: rimD, stroke: 'url(#peAuroraRim)', 'stroke-width': 10, 'stroke-linecap': 'round', fill: 'none', opacity: 0.26 }))
-      cg.appendChild(elSVG('path', { d: rimD, stroke: 'url(#peAuroraRim)', 'stroke-width': 2.5, 'stroke-linecap': 'round', fill: 'none', opacity: 0.54 }))
+      cg.appendChild(elSVG('path', { d: rimD, stroke: 'url(#peAuroraRim)', 'stroke-width': 28, 'stroke-linecap': 'round', fill: 'none', opacity: 0.1 }))
+      cg.appendChild(elSVG('path', { d: rimD, stroke: 'url(#peAuroraRim)', 'stroke-width': 10, 'stroke-linecap': 'round', fill: 'none', opacity: 0.18 }))
+      cg.appendChild(elSVG('path', { d: rimD, stroke: 'url(#peAuroraRim)', 'stroke-width': 2.5, 'stroke-linecap': 'round', fill: 'none', opacity: 0.32 }))
     }
     return cg
   }
@@ -562,27 +679,91 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
     const myGen = ++bakeGen
     const themeCss = getThemeCssVars(st.phase)
 
-    // 1. Sky base (sky gradient + stars + moon)
+    // 1. Sky base (sky gradient + horizon glow + Milky Way + layered star field + moon)
     const skyNode = elSVG('g')
     skyNode.appendChild(elSVG('rect', { width: 1920, height: 1080, fill: 'url(#peSkyGrad)' }))
+    skyNode.appendChild(elSVG('ellipse', { cx: 960, cy: 1080, rx: 1500, ry: 620, fill: 'url(#peHorizonGlow)' }))
     const rStars = mulberry(1225)
-    let wStars = '', gStars = ''
-    for (let i = 0; i < 95; i++) {
-      const cx = 18 + rStars() * 1884, cy = 16 + rStars() * 510, rad = 0.7 + rStars() * 1.4
+    const starsG = elSVG('g', { style: 'opacity: var(--pe-stars-op)' })
+    // Faint diagonal Milky Way band built from soft overlapping nebula lobes + dense star dust
+    const mwG = elSVG('g', { transform: 'rotate(-16 960 300)' })
+    for (let i = 0; i < 9; i++) {
+      const mx = -80 + i * 260 + (rStars() - 0.5) * 80
+      mwG.appendChild(elSVG('ellipse', { cx: f1(mx), cy: f1(300 + (rStars() - 0.5) * 50), rx: f1(240 + rStars() * 120), ry: f1(70 + rStars() * 40), fill: 'url(#peMilkyWay)' }))
+    }
+    let dustD = ''
+    for (let i = 0; i < 520; i++) {
+      const dx = -120 + rStars() * 2160
+      const spread = (rStars() + rStars() + rStars() - 1.5) * 70
+      const dy = 300 + spread
+      const rr = 0.35 + rStars() * 0.55
+      dustD += `M${f1(dx - rr)},${f1(dy)} a${f1(rr)},${f1(rr)} 0 1,0 ${f1(rr * 2)},0 a${f1(rr)},${f1(rr)} 0 1,0 ${f1(-rr * 2)},0 `
+    }
+    mwG.appendChild(elSVG('path', { d: dustD, fill: '#e0e7ff', opacity: 0.55 }))
+    starsG.appendChild(mwG)
+    // Main star field with natural size distribution and subtle color temperatures
+    let wStars = '', gStars = '', bStars = ''
+    for (let i = 0; i < 360; i++) {
+      const cx = 10 + rStars() * 1900
+      const cy = 8 + Math.pow(rStars(), 1.35) * 640
+      const rad = 0.45 + Math.pow(rStars(), 3) * 1.9
       const d = `M${f1(cx - rad)},${f1(cy)} a${f1(rad)},${f1(rad)} 0 1,0 ${f1(rad * 2)},0 a${f1(rad)},${f1(rad)} 0 1,0 ${f1(-rad * 2)},0 `
-      if (i % 5 === 0) gStars += d
+      const k = i % 9
+      if (k === 0) gStars += d
+      else if (k === 1 || k === 2) bStars += d
       else wStars += d
     }
-    const starsG = elSVG('g', { style: 'opacity: var(--pe-stars-op)' })
-    starsG.appendChild(elSVG('path', { d: wStars, fill: '#f8fafc', opacity: 0.72 }))
-    starsG.appendChild(elSVG('path', { d: gStars, fill: '#fef08a', opacity: 0.85 }))
+    starsG.appendChild(elSVG('path', { d: wStars, fill: '#f8fafc', opacity: 0.8 }))
+    starsG.appendChild(elSVG('path', { d: bStars, fill: '#bfdbfe', opacity: 0.85 }))
+    starsG.appendChild(elSVG('path', { d: gStars, fill: '#fde68a', opacity: 0.85 }))
+    // A handful of bright hero stars with soft halos + 4-point diffraction spikes
+    for (let i = 0; i < 11; i++) {
+      const sx = 70 + rStars() * 1780
+      const sy = 40 + rStars() * 330
+      const len = 9 + rStars() * 9
+      const hg = elSVG('g', { transform: `translate(${f1(sx)}, ${f1(sy)})` })
+      hg.appendChild(elSVG('circle', { r: f1(len * 0.75), fill: 'url(#peMoonHaloWide)', opacity: 0.9 }))
+      hg.appendChild(elSVG('path', { d: `M${-len},0 L0,-0.9 L${len},0 L0,0.9 Z M0,${-len} L0.9,0 L0,${len} L-0.9,0 Z`, fill: '#ffffff', opacity: 0.75 }))
+      hg.appendChild(elSVG('circle', { r: 1.9, fill: '#ffffff' }))
+      starsG.appendChild(hg)
+    }
     skyNode.appendChild(starsG)
+    // Moon: wide atmospheric halo, crisp shaded disc with maria craters and a cool terminator
     const moonG = elSVG('g', { style: 'opacity: var(--pe-moon-op)' })
-    moonG.appendChild(elSVG('circle', { cx: 1560, cy: 170, r: 112, fill: 'url(#peMoonHalo)' }))
-    moonG.appendChild(elSVG('circle', { cx: 1560, cy: 170, r: 38, fill: '#fefce8' }))
-    moonG.appendChild(elSVG('circle', { cx: 1548, cy: 160, r: 7, fill: '#fde68a', opacity: 0.35 }))
-    moonG.appendChild(elSVG('circle', { cx: 1572, cy: 180, r: 5, fill: '#fde68a', opacity: 0.3 }))
+    moonG.appendChild(elSVG('circle', { cx: 1560, cy: 170, r: 300, fill: 'url(#peMoonHaloWide)' }))
+    moonG.appendChild(elSVG('circle', { cx: 1560, cy: 170, r: 120, fill: 'url(#peMoonHalo)', opacity: 0.75 }))
+    moonG.appendChild(elSVG('circle', { cx: 1560, cy: 170, r: 40, fill: 'url(#peMoonDisc)' }))
+    const maria: Array<[number, number, number, number]> = [
+      [-12, -10, 11, 0.22], [8, -14, 7, 0.18], [12, 8, 9, 0.2], [-6, 14, 6, 0.16], [-20, 6, 5, 0.14], [20, -2, 4, 0.14],
+    ]
+    const mariaG = elSVG('g', { filter: 'url(#peSoft)' })
+    for (const [mx, my, mr, mo] of maria) {
+      mariaG.appendChild(elSVG('circle', { cx: 1560 + mx, cy: 170 + my, r: mr, fill: '#b5ad93', opacity: mo * 0.7 }))
+    }
+    moonG.appendChild(mariaG)
+    moonG.appendChild(elSVG('path', { d: 'M1560,130 A40,40 0 0,1 1560,210 A30,40 0 0,0 1560,130 Z', fill: '#64748b', opacity: 0.16 }))
+    moonG.appendChild(elSVG('circle', { cx: 1560, cy: 170, r: 40, fill: 'none', stroke: '#ffffff', 'stroke-width': 1.2, opacity: 0.55 }))
     skyNode.appendChild(moonG)
+    // Soft drifting cumulus banks (bright by day, faint moonlit wisps at night)
+    {
+      const cloudG = elSVG('g', { style: 'opacity: var(--pe-cloud-op)' })
+      const rC = mulberry(8080)
+      const banks: Array<[number, number, number]> = [[220, 210, 1.1], [760, 120, 0.8], [1180, 260, 1.25], [1700, 340, 0.9], [480, 400, 0.7], [1440, 140, 0.65]]
+      for (const [bx, by, s] of banks) {
+        const cg = elSVG('g', { transform: `translate(${bx}, ${by}) scale(${s})`, filter: 'url(#peSoft)' })
+        const lobes = 6 + Math.floor(rC() * 3)
+        cg.appendChild(elSVG('ellipse', { cx: 0, cy: 6, rx: 135, ry: 16, fill: '#dde8f5', opacity: 0.55 }))
+        for (let i = 0; i < lobes; i++) {
+          const lx = -120 + (240 * i) / (lobes - 1) + (rC() - 0.5) * 20
+          const lr = 26 + Math.sin((i / (lobes - 1)) * Math.PI) * 30 + rC() * 12
+          cg.appendChild(elSVG('circle', { cx: f1(lx), cy: f1(4 - lr * 0.55), r: f1(lr), fill: '#f8fbff', opacity: 0.95 }))
+        }
+        // Cool shaded belly blended inside the lobes (no hard plate edge)
+        cg.appendChild(elSVG('ellipse', { cx: -6, cy: -2, rx: 118, ry: 13, fill: '#cfdcec', opacity: 0.55 }))
+        cloudG.appendChild(cg)
+      }
+      skyNode.appendChild(cloudG)
+    }
 
     // 2. Aurora layers
     const glowNode = elSVG('g')
@@ -615,6 +796,9 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
     // 4. Shared Pere Marquette No. 1225 Consist (static body, moving wheels/rods drawn live!)
     const trainConsist = buildBerkshireConsist(st.ornamentCount, true)
 
+    // 4b. Warm interior bloom + window light pools spilling onto the snow (additive layer)
+    const trainGlowNode = buildTrainGlowSvg()
+
     // 5. Scene 01 (Hometown Pickup)
     const s1Bg = elSVG('g')
     buildAlpineRange(s1Bg, {
@@ -622,7 +806,50 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
       peaks: [{ x: 240, topY: 705, halfW: 380 }, { x: 960, topY: 735, halfW: 480 }, { x: 1680, topY: 695, halfW: 400 }],
       seed: 101, litFill: 'var(--pe-mtn-far)', shadeFill: 'var(--pe-mtn-shade)', snowFill: 'var(--pe-snow)', mistOpacity: 0.45,
     })
-    s1Bg.appendChild(elSVG('path', { d: 'M0,868 Q620,852 1920,876 L1920,1080 L0,1080 Z', style: 'fill: var(--pe-snow-mid)' }))
+    s1Bg.appendChild(elSVG('path', { d: 'M0,868 Q620,852 1920,876 L1920,1080 L0,1080 Z', fill: 'url(#peGroundSnow)' }))
+    // Distant hillside hamlet + steepled chapel glowing above the station tracks
+    {
+      const hill = elSVG('g')
+      hill.appendChild(elSVG('path', { d: 'M520,872 C640,830 760,808 900,806 C1040,804 1180,812 1290,836 C1360,852 1420,866 1470,874 Z', fill: 'url(#peGroundSnow)' }))
+      hill.appendChild(elSVG('path', { d: 'M560,862 C680,826 800,812 940,810 C1060,810 1170,818 1260,838', style: 'stroke: #ffffff', 'stroke-width': 2, fill: 'none', opacity: 0.35 }))
+      const glowG = elSVG('g', { filter: 'url(#peBloom)' })
+      const cottages: Array<[number, number, number, number]> = [
+        [640, 838, 44, 26], [700, 826, 36, 22], [770, 816, 48, 28], [1120, 816, 42, 26], [1186, 822, 50, 30], [1262, 838, 38, 22], [860, 812, 34, 20],
+      ]
+      for (const [cx, cy, w, h] of cottages) {
+        hill.appendChild(elSVG('rect', { x: cx, y: cy - h, width: w, height: h, fill: '#1c2942' }))
+        hill.appendChild(elSVG('polygon', { points: `${cx - 5},${cy - h + 2} ${cx + w / 2},${cy - h - 16} ${cx + w + 5},${cy - h + 2}`, fill: '#152036' }))
+        hill.appendChild(elSVG('polygon', { points: `${cx - 5},${cy - h + 2} ${cx + w / 2},${cy - h - 16} ${cx + w + 5},${cy - h + 2} ${cx + w},${cy - h + 4} ${cx + w / 2},${cy - h - 11} ${cx},${cy - h + 4}`, style: 'fill: var(--pe-snow)', opacity: 0.9 }))
+        const wy = cy - h * 0.62
+        for (const wx of [cx + w * 0.2, cx + w * 0.62]) {
+          hill.appendChild(elSVG('rect', { x: wx, y: wy, width: 7, height: 8, fill: '#fcd34d' }))
+          glowG.appendChild(elSVG('rect', { x: wx - 3, y: wy - 3, width: 13, height: 14, fill: '#fbbf24', opacity: 0.75 }))
+        }
+        hill.appendChild(elSVG('rect', { x: cx + w * 0.7, y: cy - h - 14, width: 5, height: 10, fill: '#1c2942' }))
+      }
+      // Chapel with tall steeple, lit arched windows, and a glowing rose window
+      const ch = elSVG('g', { transform: 'translate(960, 812)' })
+      ch.appendChild(elSVG('rect', { x: -38, y: -52, width: 76, height: 52, fill: '#22314d' }))
+      ch.appendChild(elSVG('polygon', { points: '-44,-50 0,-82 44,-50', fill: '#18243b' }))
+      ch.appendChild(elSVG('polygon', { points: '-44,-50 0,-82 44,-50 38,-48 0,-76 -38,-48', style: 'fill: var(--pe-snow)', opacity: 0.9 }))
+      ch.appendChild(elSVG('rect', { x: -12, y: -122, width: 24, height: 72, fill: '#22314d' }))
+      ch.appendChild(elSVG('polygon', { points: '-16,-120 0,-172 16,-120', fill: '#18243b' }))
+      ch.appendChild(elSVG('polygon', { points: '-16,-120 0,-172 -2,-120', style: 'fill: var(--pe-snow)', opacity: 0.8 }))
+      ch.appendChild(elSVG('path', { d: 'M0,-172 V-186 M-5,-180 H5', stroke: '#fde68a', 'stroke-width': 1.6 }))
+      ch.appendChild(elSVG('path', { d: 'M-5,-92 V-104 A5,5 0 0,1 5,-104 V-92 Z', fill: '#fcd34d' }))
+      for (const wx of [-28, -10, 10, 24]) ch.appendChild(elSVG('path', { d: `M${wx},-14 V-30 A3.5,3.5 0 0,1 ${wx + 7},-30 V-14 Z`, fill: '#fcd34d' }))
+      ch.appendChild(elSVG('circle', { cx: 0, cy: -62, r: 6, fill: '#fde68a' }))
+      const chGlow = elSVG('g', { transform: 'translate(960, 812)' })
+      chGlow.appendChild(elSVG('rect', { x: -34, y: -36, width: 68, height: 26, rx: 8, fill: '#fbbf24', opacity: 0.7 }))
+      chGlow.appendChild(elSVG('circle', { cx: 0, cy: -62, r: 12, fill: '#fde68a', opacity: 0.85 }))
+      chGlow.appendChild(elSVG('rect', { x: -8, y: -108, width: 16, height: 20, fill: '#fde68a', opacity: 0.8 }))
+      glowG.appendChild(chGlow)
+      hill.appendChild(ch)
+      hill.appendChild(glowG)
+      s1Bg.appendChild(hill)
+    }
+    // Soft drifted snow ridges and moonlit glints across the station yard
+    s1Bg.appendChild(elSVG('path', { d: 'M0,900 Q240,884 480,898 T960,894 T1440,900 T1920,892 L1920,930 L0,930 Z', fill: '#ffffff', opacity: 0.12 }))
     const build3DHouse = (hx: number, hy: number, w: number, h: number, frontFill: string, sideFill: string, hasTree: boolean) => {
       const hg = elSVG('g', { transform: `translate(${hx}, ${hy})` })
       const sideW = 34
@@ -662,6 +889,7 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
     for (const sx of [258, 492, 1482, 1704]) buildSnowSpruce(s1Bg, sx, 906, 134, '#0f2c22', '#1b4a38', 'var(--pe-snow)', 0.88)
     for (const lx of [560, 1180]) {
       const lg = elSVG('g', { transform: `translate(${lx}, 800)` })
+      lg.appendChild(elSVG('ellipse', { cx: 0, cy: 128, rx: 120, ry: 18, fill: 'url(#peWarmHalo)', style: 'opacity: var(--pe-lantern-op)', opacity: 0.55 }))
       lg.appendChild(elSVG('polygon', { points: '-8,0 8,0 60,124 -60,124', fill: 'url(#peLampCone)', style: 'opacity: var(--pe-lantern-op)' }))
       lg.appendChild(elSVG('rect', { x: -3, y: 0, width: 6, height: 124, fill: '#0f172a' }))
       lg.appendChild(elSVG('circle', { cx: 0, cy: -8, r: 44, fill: 'url(#peWarmHalo)', style: 'opacity: var(--pe-lantern-op)' }))
@@ -673,7 +901,19 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
     s1Bg.appendChild(s1Track)
 
     const s1Fg = elSVG('g')
-    s1Fg.appendChild(elSVG('path', { d: 'M0,985 Q760,968 1920,992 L1920,1080 L0,1080 Z', style: 'fill: var(--pe-snow)' }))
+    s1Fg.appendChild(elSVG('path', { d: 'M0,985 Q760,968 1920,992 L1920,1080 L0,1080 Z', fill: 'url(#peGroundSnow)' }))
+    s1Fg.appendChild(elSVG('path', { d: 'M0,1004 Q300,990 620,1006 T1260,1002 T1920,1010 L1920,1080 L0,1080 Z', fill: 'url(#peGroundShade)', opacity: 0.6 }))
+    s1Fg.appendChild(elSVG('path', { d: 'M0,985 Q760,968 1920,992', style: 'stroke: #ffffff', 'stroke-width': 2.4, fill: 'none', opacity: 0.55 }))
+    {
+      const rG = mulberry(1919)
+      let glints = ''
+      for (let i = 0; i < 70; i++) {
+        const gx = rG() * 1920
+        const gy = 992 + rG() * 84
+        glints += `M${f1(gx)},${f1(gy)} h1.6 v1.6 h-1.6 Z `
+      }
+      s1Fg.appendChild(elSVG('path', { d: glints, fill: '#ffffff', opacity: 0.75 }))
+    }
     let railsD = '', picketsD = ''
     for (const [x0, x1] of [[18, 360], [1560, 1900]]) {
       railsD += `M${x0},1030 H${x1} M${x0},1048 H${x1} `
@@ -687,7 +927,7 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
     buildAlpineRange(s2Far, {
       x0: 0, x1: 1920, baseY: 870,
       peaks: [{ x: 220, topY: 500, halfW: 340 }, { x: 690, topY: 555, halfW: 360 }, { x: 1240, topY: 490, halfW: 390 }, { x: 1740, topY: 540, halfW: 340 }],
-      seed: 201, litFill: 'var(--pe-mtn-lit)', shadeFill: 'var(--pe-mtn-shade)', snowFill: 'var(--pe-snow)', mistOpacity: 0.62,
+      seed: 201, litFill: 'var(--pe-mtn-lit)', shadeFill: 'var(--pe-mtn-shade)', snowFill: 'var(--pe-snow)', mistOpacity: 0.62, wrap: true,
     })
     const s2Forest = elSVG('g')
     const rF = mulberry(222)
@@ -711,12 +951,37 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
     s2Poles.appendChild(elSVG('rect', { x: -15, y: 804, width: 35, height: 4, fill: '#0b1220' }))
     s2Poles.appendChild(elSVG('path', { d: 'M2.5,806 Q202,826 402,806', stroke: '#94a3b8', 'stroke-width': 1.1, fill: 'none' }))
 
+    // Fast foreground snowbank (seamless 1920 tile) with drift crests, buried shrubs and glints
+    const s2Near = elSVG('g')
+    {
+      let crest = 'M0,986'
+      for (let x = 0; x <= 1920; x += 120) {
+        const y = 986 + Math.sin((x / 1920) * Math.PI * 6) * 9 + Math.sin((x / 1920) * Math.PI * 14) * 4
+        crest += ` L${x},${f1(y)}`
+      }
+      s2Near.appendChild(elSVG('path', { d: `${crest} L1920,1080 L0,1080 Z`, fill: 'url(#peGroundSnow)' }))
+      s2Near.appendChild(elSVG('path', { d: `${crest} L1920,1080 L0,1080 Z`, fill: 'url(#peGroundShade)', opacity: 0.85 }))
+      s2Near.appendChild(elSVG('path', { d: crest, style: 'stroke: #ffffff', 'stroke-width': 2.5, fill: 'none', opacity: 0.6 }))
+      const rN = mulberry(2626)
+      // Snow-buried young spruces poking out of the bank
+      for (let i = 0; i < 9; i++) {
+        const bx = 80 + i * 205 + rN() * 50
+        const by = 1050 + rN() * 20
+        buildSnowSpruce(s2Near, bx, by, 70 + rN() * 50, '#0a2219', '#154030', 'var(--pe-snow)', 0.95)
+      }
+      let glints = ''
+      for (let i = 0; i < 90; i++) glints += `M${f1(rN() * 1920)},${f1(994 + rN() * 84)} h1.8 v1.8 h-1.8 Z `
+      s2Near.appendChild(elSVG('path', { d: glints, fill: '#ffffff', opacity: 0.8 }))
+    }
+    // Move the caribou herd onto the open snow meadow in front of the forest so they read clearly
+    herd.setAttribute('transform', 'translate(0, -6)')
+
     // 7. Scene 03 (Glacier Gulch)
     const s3Peaks = elSVG('g')
     buildAlpineRange(s3Peaks, {
       x0: 0, x1: 1920, baseY: 1040,
       peaks: [{ x: 240, topY: 320, halfW: 410 }, { x: 940, topY: 470, halfW: 450 }, { x: 1620, topY: 340, halfW: 420 }],
-      seed: 301, litFill: '#4a6b8c', shadeFill: '#122238', snowFill: 'var(--pe-snow)', mistOpacity: 0.55,
+      seed: 301, litFill: 'var(--pe-mtn-lit)', shadeFill: 'var(--pe-mtn-shade)', snowFill: 'var(--pe-snow)', mistOpacity: 0.55, wrap: true,
     })
     const s3Trestle = elSVG('g')
     s3Trestle.appendChild(elSVG('line', { x1: 30, y1: 16, x2: 4, y2: 200, stroke: '#334155', 'stroke-width': 6.5 }))
@@ -741,7 +1006,7 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
         { x: 1470, topY: 545, halfW: 330 },
         { x: 1810, topY: 415, halfW: 350 },
       ],
-      seed: 351, litFill: '#3b5978', shadeFill: '#0e1b2f', snowFill: 'var(--pe-snow)', mistOpacity: 0.65,
+      seed: 351, litFill: 'var(--pe-mtn-lit)', shadeFill: 'var(--pe-mtn-shade)', snowFill: 'var(--pe-snow)', mistOpacity: 0.65,
     })
 
     // Hero Corkscrew Mountain conical alpine spire (peak at 960, 175 -> wide base 200..1720, 1080)
@@ -753,7 +1018,7 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
     // Base shadow silhouette of entire mountain
     mtnG.appendChild(elSVG('polygon', {
       points: `${leftSlopePts} 1710,1085 1638,1005 1564,915 1488,822 1418,732 1350,648 1282,562 1218,488 1152,415 1094,352 1044,288 1004,234`,
-      fill: '#13233b',
+      style: 'fill: var(--pe-mtn-shade)',
       stroke: '#0b1526',
       'stroke-width': 2,
     }))
@@ -761,7 +1026,7 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
     // Left sunlit snow-and-granite facet
     mtnG.appendChild(elSVG('polygon', {
       points: `${leftSlopePts} 950,1085 982,970 938,855 976,735 928,622 968,510 936,412 972,325 944,248`,
-      fill: '#3c5d82',
+      style: 'fill: var(--pe-mtn-lit)',
     }))
 
     // Bright moonlit snow cap & sweeping snowfields on the left ridge
@@ -789,17 +1054,17 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
     // Subtle angular granite crags on the right shadow face
     mtnG.appendChild(elSVG('polygon', {
       points: '972,325 1044,288 1152,415 1090,468 968,510 936,412',
-      fill: '#1b3150',
-      opacity: 0.75,
+      style: 'fill: var(--pe-mtn-shade)',
+      opacity: 0.55,
     }))
     mtnG.appendChild(elSVG('polygon', {
       points: '968,510 1218,488 1350,648 1220,702 976,735 928,622',
-      fill: '#172a45',
-      opacity: 0.8,
+      style: 'fill: var(--pe-mtn-shade)',
+      opacity: 0.7,
     }))
     mtnG.appendChild(elSVG('polygon', {
       points: '976,735 1418,732 1564,915 1370,975 982,970 938,855',
-      fill: '#102036',
+      style: 'fill: var(--pe-mtn-shade)',
       opacity: 0.85,
     }))
     // Crisp sunlit ridge highlight line
@@ -890,7 +1155,7 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
     buildAlpineRange(s4Glacier, {
       x0: 0, x1: 1920, baseY: ICE_TOP + 6,
       peaks: [{ x: 200, topY: 505, halfW: 320 }, { x: 760, topY: 555, halfW: 360 }, { x: 1320, topY: 485, halfW: 360 }, { x: 1790, topY: 540, halfW: 290 }],
-      seed: 401, litFill: '#6aa6dc', shadeFill: '#1b385e', snowFill: '#f0f9ff', mistOpacity: 0.55,
+      seed: 401, litFill: '#6aa6dc', shadeFill: '#1b385e', snowFill: '#f0f9ff', mistOpacity: 0.55, wrap: true,
     })
     const s4LakeBg = elSVG('g')
     s4LakeBg.appendChild(elSVG('rect', { x: 0, y: ICE_TOP, width: 1920, height: 1080 - ICE_TOP, fill: 'url(#peIceLakeGrad)' }))
@@ -947,7 +1212,23 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
       s5Bg.appendChild(elSVG('rect', { x: vx + 6, y: vy + 5, width: 5, height: 6, fill: '#fde047' }))
       s5Bg.appendChild(elSVG('rect', { x: vx + 17, y: vy + 5, width: 5, height: 6, fill: '#fde047' }))
     }
-    s5Bg.appendChild(elSVG('rect', { x: 0, y: 995, width: 1920, height: 85, fill: '#081529' }))
+    s5Bg.appendChild(elSVG('rect', { x: 0, y: 995, width: 1920, height: 85, fill: 'url(#peIceLakeGrad)' }))
+    // Moonlit shimmer path + drifting river mist under the arches
+    {
+      const rR = mulberry(5151)
+      let shimmer = ''
+      for (let i = 0; i < 60; i++) {
+        const sy = 1000 + rR() * 76
+        const spread = 40 + (sy - 1000) * 3
+        const sx = 1520 + (rR() - 0.5) * spread
+        const w = 8 + rR() * 26
+        shimmer += `M${f1(sx - w / 2)},${f1(sy)} H${f1(sx + w / 2)} `
+      }
+      s5Bg.appendChild(elSVG('path', { d: shimmer, stroke: '#e0f2fe', 'stroke-width': 1.6, 'stroke-linecap': 'round', opacity: 0.5, fill: 'none' }))
+      const mist = elSVG('g', { filter: 'url(#peBloomWide)' })
+      for (let i = 0; i < 6; i++) mist.appendChild(elSVG('ellipse', { cx: 160 + i * 330, cy: 1000, rx: 220, ry: 22, fill: '#bfdbfe', opacity: 0.18 }))
+      s5Bg.appendChild(mist)
+    }
     let riverReflD = ''
     for (let i = 0; i < 9; i++) {
       const rx = 108 + i * 212
@@ -1030,6 +1311,18 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
       s6Bg.appendChild(elSVG('path', { d: `M${wx + 28},724 V865 M${wx},785 H${wx + 56} M${wx},825 H${wx + 56}`, stroke: '#451a03', 'stroke-width': 1.6 }))
     }
     s6Bg.appendChild(elSVG('polygon', { points: '36,794 1362,794 1384,815 18,815', fill: '#0f2942', stroke: 'url(#peBrassGrad)', 'stroke-width': 1.8 }))
+    {
+      // Warm interior bloom spilling out of the tall arched station windows
+      const sg = elSVG('g', { filter: 'url(#peBloom)' })
+      for (let wi = 0; wi < 9; wi++) {
+        const wx = 104 + wi * 124
+        if (wx > 565 && wx < 695) continue
+        sg.appendChild(elSVG('rect', { x: wx - 4, y: 730, width: 64, height: 140, rx: 28, fill: '#fbbf24', opacity: 0.38 }))
+      }
+      sg.appendChild(elSVG('circle', { cx: 650, cy: 662, r: 30, fill: '#fde68a', opacity: 0.6 }))
+      sg.appendChild(elSVG('circle', { cx: 1288, cy: 598, r: 40, fill: '#fef3c7', opacity: 0.5 }))
+      s6Bg.appendChild(sg)
+    }
     s6Bg.appendChild(elSVG('line', { x1: 20, y1: 793, x2: 1380, y2: 793, stroke: 'var(--pe-snow)', 'stroke-width': 5.5 }))
     for (let cx = 110; cx <= 1310; cx += 200) {
       s6Bg.appendChild(elSVG('rect', { x: cx - 4.5, y: 815, width: 9, height: 100, fill: '#1e293b', stroke: '#475569', 'stroke-width': 1 }))
@@ -1063,7 +1356,18 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
     const s6Tree = elSVG('g')
     s6Tree.appendChild(elSVG('rect', { x: 0, y: RAIL_Y6 + 16, width: 1520, height: 26, fill: '#526074' }))
     s6Tree.appendChild(elSVG('rect', { x: 0, y: RAIL_Y6 + 14, width: 1520, height: 4, fill: '#fde047', opacity: 0.55 }))
-    s6Tree.appendChild(elSVG('rect', { x: 0, y: RAIL_Y6 + 42, width: 1920, height: 100, style: 'fill: var(--pe-snow-shadow)' }))
+    s6Tree.appendChild(elSVG('rect', { x: 0, y: RAIL_Y6 + 42, width: 1920, height: 100, fill: 'url(#peGroundSnow)' }))
+    s6Tree.appendChild(elSVG('rect', { x: 0, y: RAIL_Y6 + 42, width: 1920, height: 100, fill: 'url(#peGroundShade)', opacity: 0.7 }))
+    s6Tree.appendChild(elSVG('rect', { x: 0, y: RAIL_Y6 + 41, width: 1920, height: 2.5, fill: '#ffffff', opacity: 0.45 }))
+    {
+      const warm = elSVG('g', { filter: 'url(#peBloomWide)' })
+      for (let cx = 210; cx <= 1310; cx += 200) warm.appendChild(elSVG('ellipse', { cx, cy: RAIL_Y6 + 30, rx: 90, ry: 10, fill: '#fbbf24', opacity: 0.4 }))
+      s6Tree.appendChild(warm)
+      const rS = mulberry(6161)
+      let glints = ''
+      for (let i = 0; i < 80; i++) glints += `M${f1(rS() * 1920)},${f1(RAIL_Y6 + 48 + rS() * 80)} h1.7 v1.7 h-1.7 Z `
+      s6Tree.appendChild(elSVG('path', { d: glints, fill: '#ffffff', opacity: 0.7 }))
+    }
     const th = elSVG('g', { transform: 'translate(1700, 1000)' })
     th.appendChild(elSVG('ellipse', { cx: 0, cy: 6, rx: 132, ry: 18, fill: '#09111e', opacity: 0.36 }))
     th.appendChild(elSVG('circle', { cx: 0, cy: -145, r: 175, fill: 'url(#peWarmHalo)', opacity: 0.16 }))
@@ -1105,17 +1409,19 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
       bake(aurBNode, themeCss, [-60, -40, 2040, 480]),
       bake(sleighNode, themeCss, [-10, -20, 220, 60]),
       bake(trainConsist.root, themeCss, TRAIN_VB),
+      bake(trainGlowNode, themeCss, GLOW_VB),
       bake(s1Bg, themeCss, [0, 0, 1920, 1080]),
       bake(s1Fg, themeCss, [0, 950, 1920, 130]),
-      bake(s2Far, themeCss, [0, 0, 1920, 1080]),
-      bake(s2Forest, themeCss, [0, 0, 1920, 1080]),
+      bake(s2Far, themeCss, [0, 440, 1920, 460]),
+      bake(s2Forest, themeCss, [0, 730, 1920, 200]),
       bake(s2Poles, themeCss, [-20, 780, 440, 180]),
-      bake(s3Peaks, themeCss, [0, 0, 1920, 1080]),
+      bake(s2Near, themeCss, [0, 960, 1920, 120]),
+      bake(s3Peaks, themeCss, [0, 280, 1920, 800]),
       bake(s3Trestle, themeCss, [0, 0, 130, 320]),
       bake(s3Portal, themeCss, [-170, -40, 310, 230]),
       bake(sCorkBg, themeCss, [0, 0, 1920, 1080]),
       bake(sCorkFg, themeCss, [0, 760, 1920, 320]),
-      bake(s4Glacier, themeCss, [0, 0, 1920, 800]),
+      bake(s4Glacier, themeCss, [0, 440, 1920, 360]),
       bake(s4LakeBg, themeCss, [0, 770, 1920, 310]),
       bake(s4FarIce, themeCss, [0, 770, 1920, 200]),
       bake(s4NearIce, themeCss, [0, 920, 1920, 160]),
@@ -1126,6 +1432,7 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
     ])
 
     if (destroyed || myGen !== bakeGen) return
+    assets.grade = buildGradeCanvas(st.phase, renderScale)
     ;[
       assets.skyBase,
       assets.auroraGlow,
@@ -1133,11 +1440,13 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
       assets.auroraB,
       assets.sleigh,
       assets.train,
+      assets.trainGlow,
       assets.s1Bg,
       assets.s1Fg,
       assets.s2Far,
       assets.s2Forest,
       assets.s2Poles,
+      assets.s2Near,
       assets.s3Peaks,
       assets.s3Trestle,
       assets.s3Portal,
@@ -1229,7 +1538,19 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
       }
     }
     drawBerkshireValveGear(c, distPx)
+    drawTrainGlow(c)
     c.restore()
+  }
+
+  const drawTrainGlow = (c: CanvasRenderingContext2D) => {
+    if (!assets.trainGlow) return
+    const prevOp = c.globalCompositeOperation
+    const prevA = c.globalAlpha
+    c.globalCompositeOperation = 'lighter'
+    c.globalAlpha = prevA * (GLOW_STRENGTH[dynState.phase] ?? 0.8)
+    c.drawImage(assets.trainGlow, GLOW_VB[0], GLOW_VB[1], GLOW_VB[2], GLOW_VB[3])
+    c.globalCompositeOperation = prevOp
+    c.globalAlpha = prevA
   }
 
   const toScreen = (originX: number, originY: number, scale: number, rotateDeg: number, lx: number, ly: number, trainX: number): [number, number] => {
@@ -1278,6 +1599,103 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
     if (idx === 6) s6PrevX = -CONSIST_FRONT_X - 80
   }
 
+  // Live twinkling hero stars + occasional shooting stars (night/dusk only)
+  const twinkleRnd = mulberry(4242)
+  const twinkles = Array.from({ length: isAndroid ? 22 : 40 }, () => ({
+    x: 20 + twinkleRnd() * 1880,
+    y: 14 + Math.pow(twinkleRnd(), 1.4) * 560,
+    r: 1 + twinkleRnd() * 1.6,
+    w: 0.8 + twinkleRnd() * 2.4,
+    ph: twinkleRnd() * Math.PI * 2,
+  }))
+  let meteorT = -1, meteorNext = 6, meteorX = 0, meteorY = 0, meteorAng = 0, meteorStart = 0
+  const drawTwinkleAndMeteors = (c: CanvasRenderingContext2D, tSec: number) => {
+    const op = dynState.phase === 'night' ? 1 : dynState.phase === 'dusk' || dynState.phase === 'dawn' ? 0.55 : 0
+    if (op <= 0) return
+    c.save()
+    c.fillStyle = '#ffffff'
+    for (const s of twinkles) {
+      const k = 0.5 + 0.5 * Math.sin(tSec * s.w + s.ph)
+      const a = op * k * k * k
+      if (a < 0.04) continue
+      c.globalAlpha = a
+      const len = s.r * 4.2
+      c.fillRect(s.x - len, s.y - 0.5, len * 2, 1)
+      c.fillRect(s.x - 0.5, s.y - len, 1, len * 2)
+      c.beginPath()
+      c.arc(s.x, s.y, s.r, 0, Math.PI * 2)
+      c.fill()
+    }
+    // Shooting star
+    if (meteorT < 0 && tSec > meteorNext) {
+      meteorT = 0
+      meteorStart = tSec
+      meteorX = 300 + Math.random() * 1200
+      meteorY = 60 + Math.random() * 180
+      meteorAng = 0.32 + Math.random() * 0.3
+    }
+    if (meteorT >= 0) {
+      meteorT = tSec - meteorStart
+      const life = 1.1
+      const p = meteorT / life
+      if (p >= 1) {
+        meteorT = -1
+        meteorNext = tSec + 8 + Math.random() * 12
+      } else {
+        const dist = p * 520
+        const hx = meteorX + Math.cos(meteorAng) * dist
+        const hy = meteorY + Math.sin(meteorAng) * dist
+        const tail = 150 * Math.sin(p * Math.PI)
+        const tx = hx - Math.cos(meteorAng) * tail
+        const ty = hy - Math.sin(meteorAng) * tail
+        const grd = c.createLinearGradient(tx, ty, hx, hy)
+        grd.addColorStop(0, 'rgba(255,255,255,0)')
+        grd.addColorStop(1, 'rgba(255,255,255,0.95)')
+        c.globalAlpha = op * Math.sin(p * Math.PI)
+        c.strokeStyle = grd
+        c.lineWidth = 2
+        c.lineCap = 'round'
+        c.beginPath()
+        c.moveTo(tx, ty)
+        c.lineTo(hx, hy)
+        c.stroke()
+        c.beginPath()
+        c.arc(hx, hy, 2.2, 0, Math.PI * 2)
+        c.fill()
+      }
+    }
+    c.restore()
+  }
+
+  // Three-depth parallax snowfall: distant dust, mid flakes, and soft out-of-focus foreground bokeh
+  const snowFar = makeFlakes(isAndroid ? 45 : 120, 1, 1.9, 22, 40, 0.35, 0.65, 11)
+  const snowMid = makeFlakes(isAndroid ? 32 : 60, 2.2, 3.6, 48, 78, 0.55, 0.85, 23)
+  const snowNear = makeFlakes(isAndroid ? 6 : 12, 8, 15, 110, 160, 0.18, 0.32, 37)
+  const SCENE_WIND = [-14, -95, -80, -18, -70, -20, -12]
+  const drawSnowfall = (c: CanvasRenderingContext2D, dt: number, tSec: number) => {
+    const sprite = getFlakeSprite()
+    if (!sprite) return
+    const wind = SCENE_WIND[activeIdx] ?? -14
+    c.save()
+    const layers: Array<[SnowFlake[], number]> = [[snowFar, 0.45], [snowMid, 0.8], [snowNear, 1.4]]
+    for (const [list, depth] of layers) {
+      for (const f of list) {
+        f.y += f.vy * dt
+        f.x += (wind * depth + Math.sin(tSec * 0.7 + f.ph) * f.sway) * dt
+        if (f.y > 1100) {
+          f.y = -20
+          f.x = Math.random() * 1920
+        }
+        if (f.x < -30) f.x += 1980
+        else if (f.x > 1950) f.x -= 1980
+        c.globalAlpha = f.a
+        const d = f.r * 2
+        c.drawImage(sprite, f.x - f.r, f.y - f.r, d, d)
+      }
+    }
+    c.restore()
+  }
+
   const drawSkyAndAurora = (c: CanvasRenderingContext2D, tSec: number) => {
     if (assets.skyBase) {
       c.drawImage(assets.skyBase, 0, 0, 1920, 1080)
@@ -1311,6 +1729,8 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
         c.restore()
       }
     }
+
+    drawTwinkleAndMeteors(c, tSec)
 
     if (dynState.isEve && assets.sleigh) {
       const p = (tSec % 28) / 28
@@ -1403,9 +1823,9 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
       // SCENE 02 — CARIBOU FOREST RUN
       const S = 1.0, RAIL_Y = 955, TRAIN_X = 1560 - CONSIST_FRONT_X
       s2Dist += 265 * dt
-      drawTiledX(c, assets.s2Far, -(s2Dist * 0.08), 1920)
+      drawTiledX(c, assets.s2Far, -(s2Dist * 0.08), 1920, 440, 460)
       const forestOff = -(s2Dist * 0.4)
-      drawTiledX(c, assets.s2Forest, forestOff, 1920)
+      drawTiledX(c, assets.s2Forest, forestOff, 1920, 730, 200)
       drawSparkleList(c, s2Sparkles, tSec, { forest: forestOff })
 
       // Snow embankment
@@ -1423,8 +1843,7 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
       drawNearRail(c, -40, 1980)
       c.restore()
       drawTrainAt(c, 0, RAIL_Y, S, 0, TRAIN_X, s2Dist)
-      c.fillStyle = dynState.phase === 'day' ? '#92b0ce' : dynState.phase === 'night' ? '#294163' : '#445b7c'
-      c.fillRect(0, RAIL_Y + 20, 1920, 120)
+      drawTiledX(c, assets.s2Near, -(s2Dist * 1.35), 1920, 960, 120)
 
       const chuff = Math.floor(s2Dist / 36)
       if (chuff !== s2LastChuff) {
@@ -1439,15 +1858,35 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
       const TRAIN_X = 560 / S - CONSIST_FRONT_X
       s3Dist += 235 * dt
       const peaksOff = -(s3Dist * 0.07)
-      drawTiledX(c, assets.s3Peaks, peaksOff, 1920)
+      drawTiledX(c, assets.s3Peaks, peaksOff, 1920, 280, 800)
       drawSparkleList(c, s3Sparkles.filter((s) => s.layer === 'peaks'), tSec, { peaks: peaksOff })
 
       // Tilted ledge (single solid backdrop — zero tile seams!) + scrolling trestle + track
       c.save()
       c.translate(ORIGIN_X, ORIGIN_Y)
       c.rotate((ANGLE * Math.PI) / 180)
-      c.fillStyle = '#152236'
+      const isDayLedge = dynState.phase === 'day'
+      const ledgeGrad = c.createLinearGradient(0, 14, 0, 354)
+      ledgeGrad.addColorStop(0, isDayLedge ? '#5f7a98' : '#22324b')
+      ledgeGrad.addColorStop(0.35, isDayLedge ? '#465f7c' : '#152236')
+      ledgeGrad.addColorStop(1, isDayLedge ? '#2a3d55' : '#070e1b')
+      c.fillStyle = ledgeGrad
       c.fillRect(-1500, 14, 3000, 340)
+      // Granite strata bands scrolling with the cliff
+      c.strokeStyle = 'rgba(148,163,184,0.10)'
+      c.lineWidth = 2
+      c.beginPath()
+      const strataShift = ((-s3Dist * S * 0.98) % 260 + 260) % 260
+      for (let sx = -1560 + strataShift; sx <= 1500; sx += 260) {
+        c.moveTo(sx, 60); c.quadraticCurveTo(sx + 80, 82, sx + 200, 70)
+        c.moveTo(sx + 60, 150); c.quadraticCurveTo(sx + 150, 170, sx + 250, 156)
+        c.moveTo(sx + 20, 240); c.quadraticCurveTo(sx + 120, 262, sx + 230, 248)
+      }
+      c.stroke()
+      c.fillStyle = 'rgba(216,230,246,0.55)'
+      c.fillRect(-1500, 16, 3000, 5)
+      c.fillStyle = 'rgba(2,6,17,0.35)'
+      c.fillRect(-1500, 21, 3000, 10)
       const trestleShift = ((-s3Dist * S) % 130 + 130) % 130
       if (assets.s3Trestle) {
         for (let tx = -1430 + trestleShift; tx <= 1430; tx += 130) {
@@ -1556,6 +1995,7 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
           if (!isAndroid || li === 2) {
             drawBerkshireValveGear(c, distPx)
           }
+          drawTrainGlow(c)
           c.restore()
         }
         c.restore()
@@ -1600,7 +2040,7 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
       // SCENE 05 — FROZEN ICE LAKE DRIFT
       const S = 0.88, RAIL_Y = 930, TRAIN_X = 1520 / S - CONSIST_FRONT_X
       s4Dist += 290 * dt
-      drawTiledX(c, assets.s4Glacier, -(s4Dist * 0.08), 1920, 0, 800)
+      drawTiledX(c, assets.s4Glacier, -(s4Dist * 0.08), 1920, 440, 360)
       if (assets.s4LakeBg) c.drawImage(assets.s4LakeBg, 0, 770, 1920, 310)
       const farOff = -(s4Dist * 0.45)
       drawTiledX(c, assets.s4FarIce, farOff, 1920, 770, 200)
@@ -1788,6 +2228,8 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
       drawSkyAndAurora(ctx, simTime)
       renderActiveScene(ctx, dt, simTime, sceneElapsed)
       drawParticles(ctx, dt)
+      drawSnowfall(ctx, dt, simTime)
+      if (assets.grade) ctx.drawImage(assets.grade, 0, 0, 1920, 1080)
       ctx.restore()
     }
 
