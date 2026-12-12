@@ -5,6 +5,7 @@ import type { SkyPhase } from '../sky/skyEngine'
 export interface CorkscrewMountain3DProps {
   phase: SkyPhase
   paused: boolean
+  onComplete?: () => void
 }
 
 function mulberry32(seed: number): () => number {
@@ -501,11 +502,16 @@ const THEMES = {
   day: { top: 0x205493, mid: 0x629ad0, horizon: 0xdceefb, fog: 0x8bb6db, aurora: 0.0, stars: 0.0, moon: 2.2, rim: 0.6, hemi: 1.45, beam: 0.09, lantern: 0.32, moonOp: 0.24 },
 } as const
 
-export default function CorkscrewMountain3D({ phase, paused }: CorkscrewMountain3DProps) {
+export default function CorkscrewMountain3D({ phase, paused, onComplete }: CorkscrewMountain3DProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const pausedRef = useRef(paused)
+  const onCompleteRef = useRef(onComplete)
   const applyThemeRef = useRef<((p: SkyPhase) => void) | null>(null)
   const resumeRef = useRef<(() => void) | null>(null)
+
+  useEffect(() => {
+    onCompleteRef.current = onComplete
+  }, [onComplete])
 
   useEffect(() => {
     pausedRef.current = paused
@@ -1451,11 +1457,12 @@ export default function CorkscrewMountain3D({ phase, paused }: CorkscrewMountain
     ro?.observe(container)
     window.addEventListener('resize', handleResize)
 
-    // Animation loop
+    // Animation loop: play one complete uphill climb (bottom-left -> top-right peak) without looping,
+    // then notify PolarExpressStage to smoothly transition to the next scene.
     const CONSIST_LEN_U = (29.5 * TRAIN_SCALE) / SPIRAL_TOTAL_LEN
-    const U_LOOP_START = 0.03
-    const U_LOOP_END = 0.97 + CONSIST_LEN_U
-    let trainU = 0.18
+    const U_COMPLETE = 0.945 + CONSIST_LEN_U
+    let trainU = 0.105
+    let hasCompleted = false
     let wheelTravel = 0
     let steamAcc = 0
     let lastNow = performance.now()
@@ -1476,9 +1483,14 @@ export default function CorkscrewMountain3D({ phase, paused }: CorkscrewMountain
       const tSec = now * 0.001
       skyUniforms.uTime.value = tSec
 
-      const speedU = 0.032
-      trainU += dt * speedU
-      if (trainU > U_LOOP_END) trainU = U_LOOP_START
+      const speedU = 0.044
+      if (!hasCompleted) {
+        trainU += dt * speedU
+        if (trainU >= U_COMPLETE) {
+          hasCompleted = true
+          onCompleteRef.current?.()
+        }
+      }
 
       wheelTravel += dt * speedU * SPIRAL_TOTAL_LEN
       for (const w of spinningWheels) {
@@ -1580,6 +1592,7 @@ export default function CorkscrewMountain3D({ phase, paused }: CorkscrewMountain
   return (
     <div
       ref={containerRef}
+      data-corkscrew-3d="1"
       className="absolute inset-0 w-full h-full pointer-events-none"
       style={{ zIndex: 2 }}
     />

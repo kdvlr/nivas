@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useRef, useState } from 'react'
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   CHRISTMAS_GIFT_NOTES,
@@ -155,9 +155,11 @@ function PolarExpressStageInner({
   }, [phase, ornamentCount, shimmering, isEve, isXmasDay])
 
   // Smooth snow-mist transition to the next iconic Polar Express camera angle on every slide advance
+  // (While 3D Corkscrew Mountain is active, let its full 3-turn climb finish before advancing.)
   useEffect(() => {
     if (slideTick === lastTickRef.current) return
     lastTickRef.current = slideTick
+    if (isCorkscrew3D) return
     setVeilFlash(true)
     const tSwitch = setTimeout(() => {
       controllerRef.current?.advanceScene()
@@ -169,7 +171,17 @@ function PolarExpressStageInner({
       clearTimeout(tSwitch)
       clearTimeout(tClear)
     }
-  }, [slideTick])
+  }, [slideTick, isCorkscrew3D])
+
+  const handleCorkscrewComplete = useCallback(() => {
+    setVeilFlash(true)
+    setTimeout(() => {
+      controllerRef.current?.advanceScene()
+    }, 180)
+    setTimeout(() => {
+      setVeilFlash(false)
+    }, 480)
+  }, [])
 
   // Auto-dismiss Christmas surprise card after 9s
   useEffect(() => {
@@ -213,7 +225,13 @@ function PolarExpressStageInner({
         />
 
         <Suspense fallback={null}>
-          {isCorkscrew3D && <CorkscrewMountain3D phase={phase} paused={paused} />}
+          {isCorkscrew3D && (
+            <CorkscrewMountain3D
+              phase={phase}
+              paused={paused}
+              onComplete={handleCorkscrewComplete}
+            />
+          )}
         </Suspense>
 
         {/* Subtle Snow-Squall Camera Cut Veil */}
