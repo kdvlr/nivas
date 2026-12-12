@@ -4,7 +4,7 @@
 
 export interface PolarSceneMeta {
   idx: number
-  id: 'hometown' | 'caribou' | 'glacier' | 'icelake' | 'viaduct' | 'station'
+  id: 'hometown' | 'caribou' | 'glacier' | 'corkscrew' | 'icelake' | 'viaduct' | 'station'
   code: string
   name: string
   cameraLabel: string
@@ -38,24 +38,32 @@ export const POLAR_SCENES: PolarSceneMeta[] = [
   },
   {
     idx: 3,
-    id: 'icelake',
+    id: 'corkscrew',
     code: '04',
+    name: 'Corkscrew Mountain Spiral',
+    cameraLabel: '3-Tier Alpine Corkscrew · Wrap-Around',
+    accent: '#a78bfa',
+  },
+  {
+    idx: 4,
+    id: 'icelake',
+    code: '05',
     name: 'Frozen Ice Lake Drift',
     cameraLabel: '3D Open Ice · Live Cracks',
     accent: '#38bdf8',
   },
   {
-    idx: 4,
+    idx: 5,
     id: 'viaduct',
-    code: '05',
+    code: '06',
     name: 'Grand Illuminated Viaduct',
     cameraLabel: '3D 9-Arch Canyon Crossing',
     accent: '#f59e0b',
   },
   {
-    idx: 5,
+    idx: 6,
     id: 'station',
-    code: '06',
+    code: '07',
     name: 'North Pole Grand Station',
     cameraLabel: 'Platform Arrival · Disembarking',
     accent: '#fb7185',

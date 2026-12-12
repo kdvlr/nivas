@@ -258,6 +258,8 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
     s3Peaks: HTMLCanvasElement | null
     s3Trestle: HTMLCanvasElement | null
     s3Portal: HTMLCanvasElement | null
+    sCorkBg: HTMLCanvasElement | null
+    sCorkFg: HTMLCanvasElement | null
     s4Glacier: HTMLCanvasElement | null
     s4LakeBg: HTMLCanvasElement | null
     s4FarIce: HTMLCanvasElement | null
@@ -283,6 +285,8 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
     s3Peaks: null,
     s3Trestle: null,
     s3Portal: null,
+    sCorkBg: null,
+    sCorkFg: null,
     s4Glacier: null,
     s4LakeBg: null,
     s4FarIce: null,
@@ -308,6 +312,7 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
   const s1HouseBulbs: Array<[number, number, string]> = []
   const s2Sparkles: CanvasSparkle[] = []
   const s3Sparkles: CanvasSparkle[] = []
+  const sCorkSparkles: CanvasSparkle[] = []
   const s4Sparkles: CanvasSparkle[] = []
   const s5Sparkles: CanvasSparkle[] = []
   const s6Sparkles: CanvasSparkle[] = []
@@ -391,6 +396,30 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
     pushSparkle(s3Sparkles, 240, 326, idx++, 12, '#ffffff', 'peaks', 1920)
     pushSparkle(s3Sparkles, 940, 476, idx++, 10, '#e0f2fe', 'peaks', 1920)
     pushSparkle(s3Sparkles, 1620, 346, idx++, 12, '#fef08a', 'peaks', 1920)
+  }
+
+  // Scene 04 sparkles (Corkscrew Mountain summit glints + 3-tier trackside lanterns)
+  {
+    let idx = 0
+    pushSparkle(sCorkSparkles, 960, 178, idx++, 13, '#ffffff')
+    pushSparkle(sCorkSparkles, 880, 265, idx++, 9.5, '#bae6fd')
+    pushSparkle(sCorkSparkles, 1025, 290, idx++, 9, '#fef08a')
+    // Tier lantern sparkles along the 3 spiral ledges
+    const tierConfigs = [
+      { y0: 445, halfW: 215, deg: 7.0, count: 4 },
+      { y0: 670, halfW: 375, deg: -7.5, count: 6 },
+      { y0: 915, halfW: 555, deg: 7.5, count: 8 },
+    ]
+    for (const tc of tierConfigs) {
+      const rad = (tc.deg * Math.PI) / 180
+      for (let i = 0; i < tc.count; i++) {
+        const u = (i + 0.5) / tc.count
+        const localX = -tc.halfW + tc.halfW * 2 * u
+        const sx = 960 + localX * Math.cos(rad)
+        const sy = tc.y0 + localX * Math.sin(rad) - 22
+        pushSparkle(sCorkSparkles, sx, sy, idx++, 8.5, i % 2 === 0 ? '#fef08a' : '#ffffff')
+      }
+    }
   }
 
   // Scene 04 sparkles (farIce, nearIce, Aurora Borealis stardust)
@@ -701,7 +730,161 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
     s3Portal.appendChild(elSVG('polygon', { points: '63,6 87,6 83,26 67,26', fill: '#64748b', stroke: '#cbd5e1', 'stroke-width': 1 }))
     s3Portal.appendChild(elSVG('path', { d: 'M38,56 L42,76 L46,56 M70,52 L74,78 L78,52 M100,56 L104,72 L108,56', fill: '#bae6fd' }))
 
-    // 8. Scene 04 (Frozen Ice Lake Drift)
+    // 7b. Scene 04 (Corkscrew Mountain Spiral)
+    const sCorkBg = elSVG('g')
+    // Distant flanking alpine peaks + valley mist so the central Corkscrew spire towers over them
+    buildAlpineRange(sCorkBg, {
+      x0: -40, x1: 1960, baseY: 1050,
+      peaks: [
+        { x: 130, topY: 430, halfW: 340 },
+        { x: 470, topY: 560, halfW: 320 },
+        { x: 1470, topY: 545, halfW: 330 },
+        { x: 1810, topY: 415, halfW: 350 },
+      ],
+      seed: 351, litFill: '#3b5978', shadeFill: '#0e1b2f', snowFill: 'var(--pe-snow)', mistOpacity: 0.65,
+    })
+
+    // Hero Corkscrew Mountain conical alpine spire (peak at 960, 175 -> wide base 200..1720, 1080)
+    const mtnG = elSVG('g')
+    const leftSlopePts = '960,175 912,238 874,292 818,358 765,416 695,492 642,566 566,650 512,730 434,824 366,918 286,1008 210,1085'
+    const rightSlopePts = '1710,1085 1638,1005 1564,915 1488,822 1418,732 1350,648 1282,562 1218,488 1152,415 1094,352 1044,288 1004,234 960,175'
+    const ridgePts = '960,175 944,248 972,325 936,412 968,510 928,622 976,735 938,855 982,970 950,1085'
+
+    // Base shadow silhouette of entire mountain
+    mtnG.appendChild(elSVG('polygon', {
+      points: `${leftSlopePts} 1710,1085 1638,1005 1564,915 1488,822 1418,732 1350,648 1282,562 1218,488 1152,415 1094,352 1044,288 1004,234`,
+      fill: '#13233b',
+      stroke: '#0b1526',
+      'stroke-width': 2,
+    }))
+
+    // Left sunlit snow-and-granite facet
+    mtnG.appendChild(elSVG('polygon', {
+      points: `${leftSlopePts} 950,1085 982,970 938,855 976,735 928,622 968,510 936,412 972,325 944,248`,
+      fill: '#3c5d82',
+    }))
+
+    // Bright moonlit snow cap & sweeping snowfields on the left ridge
+    mtnG.appendChild(elSVG('polygon', {
+      points: '960,175 912,238 874,292 818,358 765,416 832,432 885,375 936,412 972,325 944,248',
+      fill: 'var(--pe-snow)',
+      opacity: 0.94,
+    }))
+    mtnG.appendChild(elSVG('polygon', {
+      points: '960,175 1004,234 1044,288 1082,340 1022,356 972,325 944,248',
+      fill: 'var(--pe-snow)',
+      opacity: 0.42,
+    }))
+    // Secondary snowfields down the left flank
+    mtnG.appendChild(elSVG('polygon', {
+      points: '765,416 695,492 642,566 566,650 660,642 745,565 820,545 885,485 832,432',
+      fill: 'var(--pe-snow)',
+      opacity: 0.72,
+    }))
+    mtnG.appendChild(elSVG('polygon', {
+      points: '566,650 512,730 434,824 366,918 490,905 588,828 692,785 772,715 660,642',
+      fill: 'var(--pe-snow)',
+      opacity: 0.62,
+    }))
+    // Subtle angular granite crags on the right shadow face
+    mtnG.appendChild(elSVG('polygon', {
+      points: '972,325 1044,288 1152,415 1090,468 968,510 936,412',
+      fill: '#1b3150',
+      opacity: 0.75,
+    }))
+    mtnG.appendChild(elSVG('polygon', {
+      points: '968,510 1218,488 1350,648 1220,702 976,735 928,622',
+      fill: '#172a45',
+      opacity: 0.8,
+    }))
+    mtnG.appendChild(elSVG('polygon', {
+      points: '976,735 1418,732 1564,915 1370,975 982,970 938,855',
+      fill: '#102036',
+      opacity: 0.85,
+    }))
+    // Crisp sunlit ridge highlight line
+    mtnG.appendChild(elSVG('polyline', {
+      points: ridgePts,
+      fill: 'none',
+      stroke: 'rgba(226,240,255,0.45)',
+      'stroke-width': 2.4,
+    }))
+    sCorkBg.appendChild(mtnG)
+
+    // Snow-laden alpine spruces clinging to the lower mountain slopes
+    const corkSlopeTrees: Array<[number, number, number]> = [
+      [350, 1020, 96], [430, 995, 86], [520, 1040, 104], [640, 1055, 92],
+      [1310, 1045, 96], [1425, 1025, 88], [1515, 1000, 98], [1595, 1045, 108],
+      [560, 775, 58], [625, 790, 50], [1295, 765, 56], [1360, 795, 62],
+      [740, 540, 40], [1185, 535, 40],
+    ]
+    for (const [tx, ty, th] of corkSlopeTrees) {
+      buildSnowSpruce(sCorkBg, tx, ty, th, '#0d251d', '#194032', 'var(--pe-snow)', 0.78)
+    }
+
+    // Build the 3 sweeping front-side corkscrew spiral track ledges & timber trestles
+    // hugging the exact mountain cone silhouette so every trestle bent anchors into rock
+    const corkTiers = [
+      { y: 445, halfW: 215, deg: 7.0, trestleH: 48, bentStep: 34, scale: 0.27 },
+      { y: 670, halfW: 375, deg: -7.5, trestleH: 70, bentStep: 46, scale: 0.41 },
+      { y: 915, halfW: 555, deg: 7.5, trestleH: 92, bentStep: 58, scale: 0.56 },
+    ]
+    for (const tier of corkTiers) {
+      const tg = elSVG('g', { transform: `translate(960, ${tier.y}) rotate(${tier.deg})` })
+      const x0 = -tier.halfW
+      const x1 = tier.halfW
+      // Shadow under cantilevered shelf
+      tg.appendChild(elSVG('rect', {
+        x: x0 - 4, y: 4, width: tier.halfW * 2 + 8, height: tier.trestleH * 0.42,
+        fill: '#070d19', opacity: 0.48,
+      }))
+      // Timber trestle bents & diagonal X-bracing anchored into the mountain face
+      for (let bx = x0 + 18; bx <= x1 - 18; bx += tier.bentStep) {
+        const edgeFade = 1 - Math.pow(bx / tier.halfW, 4) * 0.45
+        const bh = tier.trestleH * edgeFade
+        tg.appendChild(elSVG('line', { x1: f1(bx - 5), y1: 6, x2: f1(bx - 12), y2: f1(bh), stroke: '#2c3d55', 'stroke-width': 3.2 }))
+        tg.appendChild(elSVG('line', { x1: f1(bx + 5), y1: 6, x2: f1(bx + 12), y2: f1(bh), stroke: '#1c293d', 'stroke-width': 2.8 }))
+        tg.appendChild(elSVG('line', { x1: f1(bx - 9), y1: f1(bh * 0.52), x2: f1(bx + 9), y2: f1(bh * 0.52), stroke: '#3f526d', 'stroke-width': 2 }))
+      }
+      // Track ballast deck + snow lip + rails
+      tg.appendChild(elSVG('rect', { x: x0 - 6, y: -4, width: tier.halfW * 2 + 12, height: 12, rx: 2, fill: '#182436' }))
+      tg.appendChild(elSVG('rect', { x: x0 - 6, y: 6, width: tier.halfW * 2 + 12, height: 3.2, fill: 'var(--pe-snow)', opacity: 0.78 }))
+      tg.appendChild(elSVG('rect', { x: x0 - 6, y: -3.5, width: tier.halfW * 2 + 12, height: 2, fill: '#94a3b8', opacity: 0.85 }))
+      tg.appendChild(elSVG('rect', { x: x0 - 6, y: 0.5, width: tier.halfW * 2 + 12, height: 2.2, fill: '#e2e8f0', opacity: 0.92 }))
+
+      // Warm trackside lantern posts along the corkscrew ledge
+      const lanternCount = tier.scale < 0.35 ? 5 : tier.scale < 0.5 ? 7 : 9
+      for (let li = 0; li < lanternCount; li++) {
+        const u = (li + 0.5) / lanternCount
+        const lx = x0 + (x1 - x0) * u
+        tg.appendChild(elSVG('line', { x1: f1(lx), y1: 0, x2: f1(lx), y2: -18, stroke: '#0f172a', 'stroke-width': 2 }))
+        tg.appendChild(elSVG('circle', { cx: f1(lx), cy: -20, r: 9, fill: '#fbbf24', opacity: 0.22 }))
+        tg.appendChild(elSVG('circle', { cx: f1(lx), cy: -20, r: 2.6, fill: '#fef08a' }))
+      }
+
+      // Subtle wrap-around rock shoulder caps at both ends so the track visually hugs behind the mountain
+      for (const side of [-1, 1]) {
+        const sx = side * (tier.halfW - 2)
+        tg.appendChild(elSVG('path', {
+          d: side === -1
+            ? `M${f1(sx - 18)},16 L${f1(sx - 6)},-24 L${f1(sx + 10)},-10 L${f1(sx + 6)},16 Z`
+            : `M${f1(sx + 18)},16 L${f1(sx + 6)},-24 L${f1(sx - 10)},-10 L${f1(sx - 6)},16 Z`,
+          fill: side === -1 ? '#294364' : '#0f1c30',
+          opacity: 0.9,
+        }))
+      }
+      sCorkBg.appendChild(tg)
+    }
+
+    // Foreground framing spruces on far left & far right edges
+    const sCorkFg = elSVG('g')
+    for (const [fx, fy, fh] of [
+      [40, 1085, 220], [135, 1090, 165], [1785, 1090, 170], [1885, 1085, 225],
+    ]) {
+      buildSnowSpruce(sCorkFg, fx, fy, fh, '#091a15', '#133126', 'var(--pe-snow)', 0.86)
+    }
+
+    // 8. Scene 05 (Frozen Ice Lake Drift)
     const ICE_TOP = 770, RAIL_Y4 = 930
     const s4Glacier = elSVG('g')
     buildAlpineRange(s4Glacier, {
@@ -930,6 +1113,8 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
       bake(s3Peaks, themeCss, [0, 0, 1920, 1080]),
       bake(s3Trestle, themeCss, [0, 0, 130, 320]),
       bake(s3Portal, themeCss, [-170, -40, 310, 230]),
+      bake(sCorkBg, themeCss, [0, 0, 1920, 1080]),
+      bake(sCorkFg, themeCss, [0, 760, 1920, 320]),
       bake(s4Glacier, themeCss, [0, 0, 1920, 800]),
       bake(s4LakeBg, themeCss, [0, 770, 1920, 310]),
       bake(s4FarIce, themeCss, [0, 770, 1920, 200]),
@@ -956,6 +1141,8 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
       assets.s3Peaks,
       assets.s3Trestle,
       assets.s3Portal,
+      assets.sCorkBg,
+      assets.sCorkFg,
       assets.s4Glacier,
       assets.s4LakeBg,
       assets.s4FarIce,
@@ -1076,14 +1263,19 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
   let s1PrevX = -CONSIST_FRONT_X - 80, s1Dist = 0, s1SteamAcc = 0
   let s2Dist = 0, s2LastChuff = 0
   let s3Dist = 0, s3FxAcc = 0
+  let sCorkTime = 1.6, sCorkFxAcc = 0
   let s4Dist = 0, s4FxAcc = 0
   let s5X = 1190 / 0.74 - CONSIST_FRONT_X, s5PuffAcc = 0
   let s6PrevX = -CONSIST_FRONT_X - 80, s6Dist = 0, s6SteamAcc = 0
 
   const onEnterScene = (idx: number) => {
     if (idx === 0) s1PrevX = -CONSIST_FRONT_X - 80
-    if (idx === 4) s5X = 1190 / 0.74 - CONSIST_FRONT_X
-    if (idx === 5) s6PrevX = -CONSIST_FRONT_X - 80
+    if (idx === 3) {
+      sCorkTime = 1.6
+      sCorkFxAcc = 0
+    }
+    if (idx === 5) s5X = 1190 / 0.74 - CONSIST_FRONT_X
+    if (idx === 6) s6PrevX = -CONSIST_FRONT_X - 80
   }
 
   const drawSkyAndAurora = (c: CanvasRenderingContext2D, tSec: number) => {
@@ -1316,7 +1508,96 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
         spawnSpark(bx, by, -160 - Math.random() * 90, -25 - Math.random() * 30)
       }
     } else if (activeIdx === 3) {
-      // SCENE 04 — FROZEN ICE LAKE DRIFT
+      // SCENE 04 — CORKSCREW MOUNTAIN SPIRAL (3-tier wrap-around alpine spiral!)
+      if (assets.sCorkBg) c.drawImage(assets.sCorkBg, 0, 0, 1920, 1080)
+
+      const CYCLE = 18.0
+      sCorkTime = (sCorkTime + dt) % CYCLE
+      sCorkFxAcc += dt
+      const emitFx = sCorkFxAcc > 0.11
+      if (emitFx) sCorkFxAcc = 0
+
+      // 3 sweeping front-side tiers spiraling downhill around the mountain cone:
+      // Tier 0 (Summit, L -> R), Tier 1 (Mid, R -> L flipped), Tier 2 (Base, L -> R)
+      // Staggered start times so as the locomotive wraps behind the mountain on one tier,
+      // it emerges seamlessly on the next tier down while the tail finishes above!
+      const spiralLegs = [
+        { y: 445, halfW: 215, deg: 7.0, scale: 0.27, dir: 1 as const, tStart: 0.0, tDur: 6.4 },
+        { y: 670, halfW: 375, deg: -7.5, scale: 0.41, dir: -1 as const, tStart: 4.8, tDur: 7.2 },
+        { y: 915, halfW: 555, deg: 7.5, scale: 0.56, dir: 1 as const, tStart: 10.4, tDur: 7.6 },
+      ]
+
+      for (let li = 0; li < spiralLegs.length; li++) {
+        const leg = spiralLegs[li]
+        let localT = sCorkTime - leg.tStart
+        if (localT < 0) localT += CYCLE
+        if (localT > leg.tDur) continue
+
+        const u = localT / leg.tDur
+        const enterX = -leg.halfW / leg.scale - CONSIST_FRONT_X
+        const exitX = leg.halfW / leg.scale - CONSIST_REAR_X
+        const trainX = enterX + (exitX - enterX) * u
+        const distPx = (trainX - enterX) * 0.9
+
+        // Clip cleanly to the mountain's front-face cone edges so the train genuinely
+        // emerges from behind one shoulder and wraps behind the opposite shoulder car-by-car!
+        c.save()
+        c.translate(960, leg.y)
+        c.rotate((leg.deg * Math.PI) / 180)
+        c.beginPath()
+        c.rect(-leg.halfW, -220 * leg.scale - 20, leg.halfW * 2, 260 * leg.scale + 40)
+        c.clip()
+
+        if (assets.train) {
+          c.save()
+          c.scale(leg.dir * leg.scale, leg.scale)
+          c.translate(trainX, 0)
+          c.drawImage(assets.train, TRAIN_VB[0], TRAIN_VB[1], TRAIN_VB[2], TRAIN_VB[3])
+          if (!isAndroid || li === 2) {
+            drawBerkshireValveGear(c, distPx)
+          }
+          c.restore()
+        }
+        c.restore()
+
+        // Emit steam & downhill brake sparks whenever the locomotive stack is on the front face
+        if (emitFx) {
+          const stackRotX = leg.dir * (trainX + STACK_LOCAL[0]) * leg.scale
+          if (stackRotX >= -leg.halfW + 10 && stackRotX <= leg.halfW - 10) {
+            const rad = (leg.deg * Math.PI) / 180
+            const stackRotY = STACK_LOCAL[1] * leg.scale
+            const sx = 960 + stackRotX * Math.cos(rad) - stackRotY * Math.sin(rad)
+            const sy = leg.y + stackRotX * Math.sin(rad) + stackRotY * Math.cos(rad)
+            spawnSteam(
+              sx,
+              sy,
+              -leg.dir * (55 + leg.scale * 110) + (Math.random() - 0.5) * 20,
+              -36 - leg.scale * 42,
+              0.22 + leg.scale * 0.35,
+              0.85 + leg.scale * 1.45,
+              1.45,
+              gold(),
+            )
+            // Downhill rail sparks on the steep mid & lower corkscrew passes
+            if (li >= 1 && Math.random() < 0.72) {
+              const wheelRotX = leg.dir * (trainX + 40 + Math.random() * 90) * leg.scale
+              const bx = 960 + wheelRotX * Math.cos(rad)
+              const by = leg.y + wheelRotX * Math.sin(rad)
+              spawnSpark(
+                bx,
+                by,
+                -leg.dir * (90 + Math.random() * 70),
+                -22 - Math.random() * 28,
+              )
+            }
+          }
+        }
+      }
+
+      if (assets.sCorkFg) c.drawImage(assets.sCorkFg, 0, 760, 1920, 320)
+      drawSparkleList(c, sCorkSparkles, tSec)
+    } else if (activeIdx === 4) {
+      // SCENE 05 — FROZEN ICE LAKE DRIFT
       const S = 0.88, RAIL_Y = 930, TRAIN_X = 1520 / S - CONSIST_FRONT_X
       s4Dist += 290 * dt
       drawTiledX(c, assets.s4Glacier, -(s4Dist * 0.08), 1920, 0, 800)
@@ -1365,8 +1646,8 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
         const [px, py] = toScreen(0, RAIL_Y, S, 0, CONSIST_FRONT_X - 10, -4, TRAIN_X)
         spawnSpark(px, py, -60 - Math.random() * 90, -40 - Math.random() * 30, true)
       }
-    } else if (activeIdx === 4) {
-      // SCENE 05 — GRAND ILLUMINATED VIADUCT
+    } else if (activeIdx === 5) {
+      // SCENE 06 — GRAND ILLUMINATED VIADUCT
       const S = 0.74, DECK_Y = 786
       const ENTER = -CONSIST_FRONT_X - 60
       const EXIT = 1960 / S - CONSIST_REAR_X + 60
