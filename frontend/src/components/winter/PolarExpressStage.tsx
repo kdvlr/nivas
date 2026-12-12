@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   CHRISTMAS_GIFT_NOTES,
@@ -12,6 +12,8 @@ import { getHolidayOverride, getQueryParam } from '../sky/queryParam'
 import type { SkyPhase } from '../sky/skyEngine'
 import { POLAR_BASE_SVG, POLAR_EXPRESS_CSS, POLAR_SCENES } from './polarExpressScenes'
 import { mountPolarExpress, type PolarExpressController } from './polarExpressEngine'
+
+const CorkscrewMountain3D = lazy(() => import('./CorkscrewMountain3D'))
 
 export interface PolarExpressStageProps {
   phase: SkyPhase
@@ -67,6 +69,8 @@ function PolarExpressStageInner({
   const shimmering = choresAllDone || forcedShimmer
 
   const [sceneIdx, setSceneIdx] = useState<number>(readInitialSceneIndex)
+  const activeScene = POLAR_SCENES[sceneIdx] ?? POLAR_SCENES[0]
+  const isCorkscrew3D = activeScene.id === 'corkscrew'
   const [veilFlash, setVeilFlash] = useState(false)
   const [openedNote, setOpenedNote] = useState<{ emoji: string; title: string; text: string } | null>(null)
   const [giftIndex, setGiftIndex] = useState(0)
@@ -112,7 +116,7 @@ function PolarExpressStageInner({
 
     const ctrl = mountPolarExpress(host, {
       initialScene: sceneIdx,
-      initialPaused: paused,
+      initialPaused: paused || isCorkscrew3D,
       state: {
         phase,
         ornamentCount,
@@ -134,10 +138,10 @@ function PolarExpressStageInner({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // Sync pause state (video playback, screen sleep, modal overlays)
+  // Sync pause state (video playback, screen sleep, modal overlays, or 3D Corkscrew takeover)
   useEffect(() => {
-    controllerRef.current?.setPaused(paused)
-  }, [paused])
+    controllerRef.current?.setPaused(paused || isCorkscrew3D)
+  }, [paused, isCorkscrew3D])
 
   // Sync dynamic December state (phase, Advent ornaments, Chores 100% Eiffel shimmer, Xmas Eve/Day)
   useEffect(() => {
@@ -192,8 +196,6 @@ function PolarExpressStageInner({
     setOpenedNote(note)
   }
 
-  const activeScene = POLAR_SCENES[sceneIdx] ?? POLAR_SCENES[0]
-
   return (
     <>
       <div
@@ -204,12 +206,21 @@ function PolarExpressStageInner({
         style={{ zIndex: 1 }}
         aria-hidden={!isXmasDay}
       >
-        <div ref={hostRef} className="polar-stage-canvas" />
+        <div
+          ref={hostRef}
+          className="polar-stage-canvas"
+          style={{ visibility: isCorkscrew3D ? 'hidden' : 'visible' }}
+        />
+
+        <Suspense fallback={null}>
+          {isCorkscrew3D && <CorkscrewMountain3D phase={phase} paused={paused} />}
+        </Suspense>
 
         {/* Subtle Snow-Squall Camera Cut Veil */}
         <div
           className="absolute inset-0 pointer-events-none transition-opacity duration-300"
           style={{
+            zIndex: 5,
             background: 'radial-gradient(circle at 50% 65%, rgba(226, 238, 252, 0.28), rgba(6, 12, 24, 0.55))',
             opacity: veilFlash ? 1 : 0,
           }}
