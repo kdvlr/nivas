@@ -468,6 +468,25 @@ interface NorthPoleElf {
   fixedX?: number
 }
 
+let cachedLanternGlow: HTMLCanvasElement | null = null
+function getLanternGlowSprite(): HTMLCanvasElement | null {
+  if (cachedLanternGlow) return cachedLanternGlow
+  if (typeof document === 'undefined') return null
+  const c = document.createElement('canvas')
+  c.width = 40
+  c.height = 40
+  const g = c.getContext('2d')
+  if (!g) return null
+  const grd = g.createRadialGradient(20, 20, 1, 20, 20, 19)
+  grd.addColorStop(0, 'rgba(254, 240, 138, 0.95)')
+  grd.addColorStop(0.42, 'rgba(251, 191, 36, 0.45)')
+  grd.addColorStop(1, 'rgba(251, 191, 36, 0)')
+  g.fillStyle = grd
+  g.fillRect(0, 0, 40, 40)
+  cachedLanternGlow = c
+  return c
+}
+
 function drawElfCanvas(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -599,14 +618,10 @@ function drawElfCanvas(
   if (elf.hasLantern) {
     const lx = handX + 1.5
     const ly = handY + 5
-    const grd = ctx.createRadialGradient(lx, ly, 1, lx, ly, 18)
-    grd.addColorStop(0, 'rgba(254, 240, 138, 0.95)')
-    grd.addColorStop(0.4, 'rgba(251, 191, 36, 0.45)')
-    grd.addColorStop(1, 'rgba(251, 191, 36, 0)')
-    ctx.fillStyle = grd
-    ctx.beginPath()
-    ctx.arc(lx, ly, 18, 0, Math.PI * 2)
-    ctx.fill()
+    const glow = getLanternGlowSprite()
+    if (glow) {
+      ctx.drawImage(glow, lx - 19, ly - 19, 38, 38)
+    }
     ctx.fillStyle = '#fef08a'
     ctx.strokeStyle = '#92400e'
     ctx.lineWidth = 1.1
@@ -1946,18 +1961,48 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
     { coatColor: '#334155', scarfColor: '#38bdf8', hatColor: '#0f172a', scale: 1.04, hasGift: false, isChild: false, door: 1, offset: 1593, dy: 36, delay: 6.1 },
   ]
 
+  // All-red North Pole elf crowd (22 on Android Mali-G52, 28 on desktop) sorted back-to-front by dy
+  const elfReds = ['#dc2626', '#b91c1c', '#c81e1e', '#991b1b']
+  const marchCount = isAndroid ? 17 : 22
+  const elfRnd = mulberry(6543)
   const s6Elves: NorthPoleElf[] = [
-    { offsetFromFront: -40, dy: 38, tunicColor: '#15803d', hatColor: '#dc2626', scale: 1.05, hasLantern: true, phaseOffset: 0.2 },
-    { offsetFromFront: -150, dy: 46, tunicColor: '#b91c1c', hatColor: '#15803d', scale: 0.96, hasLantern: false, phaseOffset: 1.1 },
-    { offsetFromFront: -270, dy: 35, tunicColor: '#166534', hatColor: '#b91c1c', scale: 1.02, hasLantern: true, phaseOffset: 2.3 },
-    { offsetFromFront: -395, dy: 48, tunicColor: '#dc2626', hatColor: '#166534', scale: 0.94, hasLantern: false, phaseOffset: 3.4 },
-    { offsetFromFront: -520, dy: 38, tunicColor: '#047857', hatColor: '#dc2626', scale: 1.0, hasLantern: true, phaseOffset: 4.5 },
-    { offsetFromFront: -655, dy: 45, tunicColor: '#991b1b', hatColor: '#047857', scale: 0.95, hasLantern: false, phaseOffset: 5.2 },
-    { offsetFromFront: -785, dy: 36, tunicColor: '#15803d', hatColor: '#dc2626', scale: 1.04, hasLantern: true, phaseOffset: 0.9 },
-    // Two excited greeter elves welcoming the train beside the giant golden tree
-    { offsetFromFront: 0, dy: 42, tunicColor: '#dc2626', hatColor: '#15803d', scale: 1.05, hasLantern: true, phaseOffset: 1.8, isGreeter: true, fixedX: 1468 },
-    { offsetFromFront: 0, dy: 48, tunicColor: '#15803d', hatColor: '#dc2626', scale: 0.98, hasLantern: true, phaseOffset: 3.7, isGreeter: true, fixedX: 1518 },
-  ]
+    ...Array.from({ length: marchCount }, (_, i) => {
+      const backRow = i % 2 === 0
+      const spacing = 1180 / marchCount
+      const offsetFromFront = -18 - i * spacing + (elfRnd() - 0.5) * 24
+      const dy = backRow ? 29 + elfRnd() * 8 : 42 + elfRnd() * 11
+      const red = elfReds[i % elfReds.length]
+      const hatRed = elfReds[(i + 1) % elfReds.length]
+      return {
+        offsetFromFront,
+        dy,
+        tunicColor: red,
+        hatColor: hatRed,
+        scale: backRow ? 0.86 + elfRnd() * 0.1 : 0.96 + elfRnd() * 0.12,
+        hasLantern: i % 3 === 0,
+        phaseOffset: elfRnd() * Math.PI * 2,
+      }
+    }),
+    // Welcoming greeter elves gathered beside the giant golden Christmas tree
+    ...[
+      { fixedX: 1442, dy: 34, scale: 0.92, hasLantern: true },
+      { fixedX: 1476, dy: 45, scale: 1.04, hasLantern: true },
+      { fixedX: 1510, dy: 38, scale: 0.96, hasLantern: false },
+      { fixedX: 1546, dy: 50, scale: 1.06, hasLantern: true },
+      { fixedX: 1796, dy: 44, scale: 1.0, hasLantern: true },
+      ...(isAndroid ? [] : [{ fixedX: 1838, dy: 52, scale: 1.05, hasLantern: false }]),
+    ].map((g, i) => ({
+      offsetFromFront: 0,
+      dy: g.dy,
+      tunicColor: elfReds[i % elfReds.length],
+      hatColor: elfReds[(i + 2) % elfReds.length],
+      scale: g.scale,
+      hasLantern: g.hasLantern,
+      phaseOffset: 0.7 + i * 1.15,
+      isGreeter: true,
+      fixedX: g.fixedX,
+    })),
+  ].sort((a, b) => a.dy - b.dy)
 
   // Animated caribou herd definitions for Scene 02 (both midground ridge and prominent foreground meadow)
   const s2MidCaribou = [
