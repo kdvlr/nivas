@@ -14,6 +14,7 @@ import { POLAR_BASE_SVG, POLAR_EXPRESS_CSS, POLAR_SCENES } from './polarExpressS
 import { mountPolarExpress, type PolarExpressController } from './polarExpressEngine'
 
 const CorkscrewMountain3D = lazy(() => import('./CorkscrewMountain3D'))
+const GrandViaduct3D = lazy(() => import('./GrandViaduct3D'))
 
 export interface PolarExpressStageProps {
   phase: SkyPhase
@@ -71,7 +72,9 @@ function PolarExpressStageInner({
   const [sceneIdx, setSceneIdx] = useState<number>(readInitialSceneIndex)
   const activeScene = POLAR_SCENES[sceneIdx] ?? POLAR_SCENES[0]
   const isCorkscrew3D = activeScene.id === 'corkscrew'
-  const isSelfTimedScene = isCorkscrew3D || activeScene.id === 'icelake'
+  const isViaduct3D = activeScene.id === 'viaduct'
+  const is3DScene = isCorkscrew3D || isViaduct3D
+  const isSelfTimedScene = is3DScene || activeScene.id === 'icelake'
   const [veilFlash, setVeilFlash] = useState(false)
   const [openedNote, setOpenedNote] = useState<{ emoji: string; title: string; text: string } | null>(null)
   const [giftIndex, setGiftIndex] = useState(0)
@@ -127,7 +130,7 @@ function PolarExpressStageInner({
 
     const ctrl = mountPolarExpress(host, {
       initialScene: sceneIdx,
-      initialPaused: paused || isCorkscrew3D,
+      initialPaused: paused || is3DScene,
       state: {
         phase,
         ornamentCount,
@@ -152,10 +155,10 @@ function PolarExpressStageInner({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // Sync pause state (video playback, screen sleep, modal overlays, or 3D Corkscrew takeover)
+  // Sync pause state (video playback, screen sleep, modal overlays, or 3D scene takeover)
   useEffect(() => {
-    controllerRef.current?.setPaused(paused || isCorkscrew3D)
-  }, [paused, isCorkscrew3D])
+    controllerRef.current?.setPaused(paused || is3DScene)
+  }, [paused, is3DScene])
 
   // Sync dynamic December state (phase, Advent ornaments, Chores 100% Eiffel shimmer, Xmas Eve/Day)
   useEffect(() => {
@@ -225,12 +228,19 @@ function PolarExpressStageInner({
         <div
           ref={hostRef}
           className="polar-stage-canvas"
-          style={{ visibility: isCorkscrew3D ? 'hidden' : 'visible' }}
+          style={{ visibility: is3DScene ? 'hidden' : 'visible' }}
         />
 
         <Suspense fallback={null}>
           {isCorkscrew3D && (
             <CorkscrewMountain3D
+              phase={phase}
+              paused={paused}
+              onComplete={handleAutoAdvance}
+            />
+          )}
+          {isViaduct3D && (
+            <GrandViaduct3D
               phase={phase}
               paused={paused}
               onComplete={handleAutoAdvance}

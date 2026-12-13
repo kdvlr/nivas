@@ -267,43 +267,44 @@ function makeCoachEmissiveTexture(kind: 'passenger' | 'dining' | 'baggage' | 'ob
   return tex
 }
 
-function makeRoofSnowTexture(seed: number, snowAmount = 0.65): THREE.CanvasTexture {
+function makeRoofSnowTexture(seed: number, snowAmount = 0.82): THREE.CanvasTexture {
   const W = 512
-  const H = 192
+  const H = 256
   const c = document.createElement('canvas')
   c.width = W
   c.height = H
   const ctx = c.getContext('2d')!
   const rnd = mulberry32(seed)
 
+  // Lush moonlit powdery snow gradient across the curved Pullman roof
   const bg = ctx.createLinearGradient(0, 0, 0, H)
-  bg.addColorStop(0, '#1a2433')
-  bg.addColorStop(0.5, '#273549')
-  bg.addColorStop(1, '#141d2b')
+  bg.addColorStop(0, '#6a92bf')
+  bg.addColorStop(0.18, '#a9cdf0')
+  bg.addColorStop(0.46, '#f4f9ff')
+  bg.addColorStop(0.60, '#e3f0fd')
+  bg.addColorStop(0.84, '#8db4de')
+  bg.addColorStop(1, '#587da8')
   ctx.fillStyle = bg
   ctx.fillRect(0, 0, W, H)
 
-  ctx.strokeStyle = 'rgba(10, 15, 25, 0.45)'
-  ctx.lineWidth = 2
-  for (let x = 32; x < W; x += 64) {
-    ctx.beginPath()
-    ctx.moveTo(x, 0)
-    ctx.lineTo(x, H)
-    ctx.stroke()
-  }
-
-  for (let i = 0; i < 65; i++) {
+  // Organic wind-packed snowdrift mottling & glacial shadow hollows (unique per carriage seed!)
+  for (let i = 0; i < 130; i++) {
     const px = rnd() * W
-    const edgeBias = rnd() < 0.55 ? (rnd() < 0.5 ? rnd() * 44 : H - rnd() * 44) : rnd() * H
-    const rx = 18 + rnd() * 68
-    const ry = 10 + rnd() * 34
-    const alpha = (0.14 + rnd() * 0.34) * snowAmount
-    const g = ctx.createRadialGradient(px, edgeBias, 0, px, edgeBias, rx)
-    g.addColorStop(0, `rgba(235, 246, 255, ${alpha})`)
-    g.addColorStop(0.55, `rgba(196, 220, 244, ${alpha * 0.65})`)
-    g.addColorStop(1, 'rgba(170, 200, 232, 0)')
+    const py = 10 + rnd() * (H - 20)
+    const rx = 18 + rnd() * 64
+    const ry = 8 + rnd() * 28
+    const bright = rnd() > 0.36
+    const g = ctx.createRadialGradient(px, py, 1, px, py, rx)
+    if (bright) {
+      g.addColorStop(0, `rgba(255, 255, 255, ${(0.22 + rnd() * 0.34).toFixed(2)})`)
+      g.addColorStop(1, 'rgba(230, 244, 255, 0)')
+    } else {
+      g.addColorStop(0, `rgba(56, 92, 138, ${(0.14 + rnd() * 0.20).toFixed(2)})`)
+      g.addColorStop(1, 'rgba(56, 92, 138, 0)')
+    }
     ctx.save()
-    ctx.translate(px, edgeBias)
+    ctx.translate(px, py)
+    ctx.rotate((rnd() - 0.5) * 0.4)
     ctx.scale(1, ry / rx)
     ctx.fillStyle = g
     ctx.beginPath()
@@ -312,16 +313,102 @@ function makeRoofSnowTexture(seed: number, snowAmount = 0.65): THREE.CanvasTextu
     ctx.restore()
   }
 
-  for (let i = 0; i < 240; i++) {
-    ctx.fillStyle = `rgba(240, 248, 255, ${(0.12 + rnd() * 0.35) * snowAmount})`
-    const sz = 1 + rnd() * 2.4
-    ctx.fillRect(rnd() * W, rnd() * H, sz, sz)
+  // Subtle wind-scoured dark slate roof patches peeking out irregularly along the extreme eaves
+  const bareCount = Math.round((1.15 - snowAmount) * 28)
+  for (let i = 0; i < bareCount; i++) {
+    const px = rnd() * W
+    const py = rnd() < 0.5 ? rnd() * 22 : H - rnd() * 22
+    const rx = 16 + rnd() * 42
+    const ry = 5 + rnd() * 11
+    const g = ctx.createRadialGradient(px, py, 1, px, py, rx)
+    g.addColorStop(0, 'rgba(26, 38, 56, 0.52)')
+    g.addColorStop(1, 'rgba(26, 38, 56, 0)')
+    ctx.save()
+    ctx.translate(px, py)
+    ctx.scale(1, ry / rx)
+    ctx.fillStyle = g
+    ctx.beginPath()
+    ctx.arc(0, 0, rx, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.restore()
+  }
+
+  // Crystalline alpine snow sparkles
+  for (let i = 0; i < 260; i++) {
+    ctx.fillStyle = `rgba(255, 255, 255, ${(0.42 + rnd() * 0.55).toFixed(2)})`
+    const sz = 1.2 + rnd() * 1.8
+    ctx.fillRect(rnd() * W, 12 + rnd() * (H - 24), sz, sz)
   }
 
   const tex = new THREE.CanvasTexture(c)
   tex.colorSpace = THREE.SRGBColorSpace
   tex.anisotropy = 4
   return tex
+}
+
+/**
+ * Builds an organic, wind-sculpted 3D snowdrift blanket uniquely varied per carriage seed
+ * (scalloped eaves, pillowed ends, asymmetric snow dunes, and melted hollows around brass vents).
+ */
+function buildSculptedRoofSnowGeo(
+  len: number,
+  halfW: number,
+  seed: number,
+  depthScale: number,
+  ventZs: readonly number[],
+): THREE.BufferGeometry {
+  const rnd = mulberry32(seed)
+  const ph1 = rnd() * Math.PI * 2
+  const ph2 = rnd() * Math.PI * 2
+  const ph3 = rnd() * Math.PI * 2
+  const ph4 = rnd() * Math.PI * 2
+  const f1 = 1.05 + rnd() * 0.55
+  const f2 = 2.15 + rnd() * 0.85
+  const windBias = (rnd() - 0.5) * 0.09
+
+  const roofLen = len + 0.28
+  const halfLen = roofLen * 0.5
+  const geo = new THREE.CylinderGeometry(halfW, halfW, roofLen, 28, 18, false, 0, Math.PI)
+  geo.rotateZ(Math.PI / 2)
+  geo.rotateY(Math.PI / 2)
+
+  const rp = geo.attributes.position
+  for (let i = 0; i < rp.count; i++) {
+    const vx = rp.getX(i)
+    const vy = rp.getY(i)
+    const vz = rp.getZ(i)
+    const absX = Math.abs(vx)
+    const crownFrac = THREE.MathUtils.clamp(vy / Math.max(0.01, halfW), 0, 1)
+
+    // Raised clerestory snow spine + unique multi-wave wind dunes along each carriage
+    const clerestory = absX < halfW * 0.56 ? 0.17 * Math.pow(Math.cos((absX / (halfW * 0.56)) * Math.PI * 0.5), 1.35) : 0
+    const dune =
+      Math.sin(vz * f1 + ph1) * 0.075 +
+      Math.cos(vz * f2 + vx * 2.2 + ph2) * 0.052 +
+      Math.sin(vz * 3.8 - ph3) * 0.024
+
+    // Soft pillowed rounded snow ends so each carriage has organic drifted caps
+    const distEnd = Math.max(0, halfLen - Math.abs(vz))
+    const endPillow = distEnd < 0.42 ? Math.pow(distEnd / 0.42, 0.52) : 1.0
+
+    // Irregular scalloped snow cornice drooping slightly over the eaves
+    const eaveScallop = (1 - crownFrac) * (0.045 * Math.sin(vz * 3.1 + ph3) + 0.03 * Math.cos(vz * 5.4 + ph4))
+    const eaveDroop = (1 - crownFrac) * (0.04 * Math.sin(vz * 2.9 + ph4) - 0.02)
+
+    // Subtle warm melt dimple around brass roof vents
+    let ventMelt = 1.0
+    for (const vzVent of ventZs) {
+      const d = Math.hypot(vx, vz - vzVent)
+      if (d < 0.28) ventMelt *= 0.55 + 0.45 * (d / 0.28)
+    }
+
+    const xOut = vx * (1.02 + eaveScallop) + windBias * crownFrac * endPillow
+    const snowThickness = (0.045 + clerestory + crownFrac * dune * depthScale) * ventMelt * (0.18 + 0.82 * endPillow)
+    const yOut = vy * 0.33 + snowThickness + eaveDroop
+    rp.setXYZ(i, xOut, yOut, vz)
+  }
+  geo.computeVertexNormals()
+  return geo
 }
 
 function makeTenderSideTexture(): THREE.CanvasTexture {
@@ -1234,12 +1321,20 @@ export default function CorkscrewMountain3D({ phase, paused, onComplete }: Corks
       })
       const cab = new THREE.Mesh(new THREE.BoxGeometry(1.82, 1.92, 1.72), [cabSideMat, cabSideMat, matIron, matIron, matIron, matIron])
       cab.position.set(0, 1.82, -1.82)
-      const cabRoofMat = new THREE.MeshStandardMaterial({ map: trackTex(makeRoofSnowTexture(1225, 0.38)), roughness: 0.82, metalness: 0.15 })
-      const cabRoof = new THREE.Mesh(new THREE.CylinderGeometry(0.98, 0.98, 2.02, 14, 1, false, Math.PI * 0.5, Math.PI), cabRoofMat)
-      cabRoof.rotation.x = Math.PI / 2
-      cabRoof.scale.set(1, 1, 0.34)
-      cabRoof.position.set(0, 2.76, -1.82)
-      locoGroup.add(cab, cabRoof)
+      const cabBaseRoof = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.92, 1.72, 14, 1, false, Math.PI * 0.5, Math.PI), matSmokebox)
+      cabBaseRoof.rotation.x = Math.PI / 2
+      cabBaseRoof.scale.set(1, 1, 0.28)
+      cabBaseRoof.position.set(0, 2.75, -1.82)
+      const cabRoofMat = new THREE.MeshStandardMaterial({
+        map: trackTex(makeRoofSnowTexture(1225, 0.85)),
+        roughness: 0.84,
+        metalness: 0.04,
+        emissive: new THREE.Color(0x1e3b5e),
+        emissiveIntensity: 0.22,
+      })
+      const cabSnowCap = new THREE.Mesh(buildSculptedRoofSnowGeo(1.74, 0.96, 1225, 0.75, []), cabRoofMat)
+      cabSnowCap.position.set(0, 2.76, -1.82)
+      locoGroup.add(cab, cabBaseRoof, cabSnowCap)
 
       const wreath = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.08, 7, 14), matWreath)
       wreath.position.set(0, 1.52, 3.04)
@@ -1299,14 +1394,31 @@ export default function CorkscrewMountain3D({ phase, paused, onComplete }: Corks
       g.add(body)
       const coalMat = new THREE.MeshStandardMaterial({ color: 0x0a0e16, roughness: 0.95 })
       for (const [cx, cy, cz, rx, ry, rz] of [
-        [0, 2.12, 0.1, 0.72, 0.45, 1.5],
-        [-0.25, 2.25, -0.35, 0.45, 0.32, 0.65],
-        [0.22, 2.28, 0.45, 0.48, 0.34, 0.7],
+        [0, 2.12, 0.28, 0.68, 0.44, 1.22],
+        [-0.24, 2.25, -0.05, 0.44, 0.32, 0.58],
+        [0.22, 2.28, 0.55, 0.46, 0.34, 0.62],
       ]) {
         const lump = new THREE.Mesh(new THREE.DodecahedronGeometry(1, 1), coalMat)
         lump.scale.set(rx, ry, rz)
         lump.position.set(cx, cy, cz)
         g.add(lump)
+      }
+      // Wind-drifted snow blanket piled on the rear tender water deck & coal bunker rim
+      const tenderSnowMat = new THREE.MeshStandardMaterial({
+        map: trackTex(makeRoofSnowTexture(1551, 0.9)),
+        roughness: 0.85,
+        metalness: 0.04,
+        emissive: new THREE.Color(0x1e3b5e),
+        emissiveIntensity: 0.22,
+      })
+      const tenderRearSnow = new THREE.Mesh(buildSculptedRoofSnowGeo(1.18, 0.84, 1551, 0.65, []), tenderSnowMat)
+      tenderRearSnow.position.set(0, 2.08, -1.16)
+      g.add(tenderRearSnow)
+      for (const side of [-0.79, 0.79]) {
+        const rimSnow = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 2.35, 8).rotateX(Math.PI / 2), tenderSnowMat)
+        rimSnow.scale.set(1, 0.62, 1)
+        rimSnow.position.set(side, 2.13, 0.48)
+        g.add(rimSnow)
       }
       g.add(buildBogie(-1.05), buildBogie(1.05))
       return g
@@ -1336,18 +1448,28 @@ export default function CorkscrewMountain3D({ phase, paused, onComplete }: Corks
       }
       const body = new THREE.Mesh(new THREE.BoxGeometry(1.72, 1.66, len), [sideMat, sideMat, matNavy, matIron, matNavy, matNavy])
       body.position.set(0, 1.56, 0)
-      const snowAmt = kind === 'baggage' ? 0.65 : kind === 'observation' ? 0.95 : 0.76 + (roofSeed % 3) * 0.09
-      const coachRoofMat = new THREE.MeshStandardMaterial({ map: trackTex(makeRoofSnowTexture(roofSeed, snowAmt)), roughness: 0.88, metalness: 0.14 })
-      const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.94, 0.94, len + 0.24, 14, 1, false, Math.PI * 0.5, Math.PI), coachRoofMat)
-      roof.rotation.x = Math.PI / 2
-      roof.scale.set(1, 1, 0.34)
-      roof.position.set(0, 2.38, 0)
-      const monitor = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.2, len - 0.4), coachRoofMat)
-      monitor.position.set(0, 2.66, 0)
-      g.add(body, roof, monitor)
-      for (const vz of [-1.4, 0, 1.4]) {
-        const vent = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.16, 7), matBrass)
-        vent.position.set(0, 2.84, vz)
+      // Underlying dark Pullman steel roof + uniquely sculpted 3D wind-drifted snow blanket on every carriage!
+      const baseRoof = new THREE.Mesh(new THREE.CylinderGeometry(0.89, 0.89, len + 0.04, 14, 1, false, Math.PI * 0.5, Math.PI), matSmokebox)
+      baseRoof.rotation.x = Math.PI / 2
+      baseRoof.scale.set(1, 1, 0.30)
+      baseRoof.position.set(0, 2.37, 0)
+
+      const ventZs = [-1.4, 0, 1.4] as const
+      const snowAmt = kind === 'baggage' ? 0.78 : kind === 'observation' ? 0.96 : 0.84 + (roofSeed % 3) * 0.05
+      const depthScale = kind === 'baggage' ? 0.82 : kind === 'observation' ? 1.12 : 0.92 + (roofSeed % 3) * 0.1
+      const coachSnowMat = new THREE.MeshStandardMaterial({
+        map: trackTex(makeRoofSnowTexture(roofSeed, snowAmt)),
+        roughness: 0.85,
+        metalness: 0.04,
+        emissive: new THREE.Color(0x1e3b5e),
+        emissiveIntensity: 0.22,
+      })
+      const snowBlanket = new THREE.Mesh(buildSculptedRoofSnowGeo(len, 0.95, roofSeed, depthScale, ventZs), coachSnowMat)
+      snowBlanket.position.set(0, 2.38, 0)
+      g.add(body, baseRoof, snowBlanket)
+      for (const vz of ventZs) {
+        const vent = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.20, 7), matBrass)
+        vent.position.set(0, 2.89, vz)
         g.add(vent)
       }
       const coachHalo = new THREE.Sprite(new THREE.SpriteMaterial({
