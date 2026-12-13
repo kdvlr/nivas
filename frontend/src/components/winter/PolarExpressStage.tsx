@@ -71,6 +71,7 @@ function PolarExpressStageInner({
   const [sceneIdx, setSceneIdx] = useState<number>(readInitialSceneIndex)
   const activeScene = POLAR_SCENES[sceneIdx] ?? POLAR_SCENES[0]
   const isCorkscrew3D = activeScene.id === 'corkscrew'
+  const isSelfTimedScene = isCorkscrew3D || activeScene.id === 'icelake'
   const [veilFlash, setVeilFlash] = useState(false)
   const [openedNote, setOpenedNote] = useState<{ emoji: string; title: string; text: string } | null>(null)
   const [giftIndex, setGiftIndex] = useState(0)
@@ -108,7 +109,17 @@ function PolarExpressStageInner({
     }
   }, [])
 
-  // Mount procedural 6-angle Polar Express engine once
+  const handleAutoAdvance = useCallback(() => {
+    setVeilFlash(true)
+    setTimeout(() => {
+      controllerRef.current?.advanceScene()
+    }, 180)
+    setTimeout(() => {
+      setVeilFlash(false)
+    }, 480)
+  }, [])
+
+  // Mount procedural 7-angle Polar Express engine once
   useEffect(() => {
     const host = hostRef.current
     if (!host) return
@@ -126,6 +137,9 @@ function PolarExpressStageInner({
       },
       onSceneChange: (idx) => {
         setSceneIdx(idx)
+      },
+      onSceneComplete: () => {
+        handleAutoAdvance()
       },
     })
     controllerRef.current = ctrl
@@ -155,11 +169,11 @@ function PolarExpressStageInner({
   }, [phase, ornamentCount, shimmering, isEve, isXmasDay])
 
   // Smooth snow-mist transition to the next iconic Polar Express camera angle on every slide advance
-  // (While 3D Corkscrew Mountain is active, let its full 3-turn climb finish before advancing.)
+  // (Self-timed scenes like 3D Corkscrew Mountain and 8s Frozen Ice Lake Drift advance on completion.)
   useEffect(() => {
     if (slideTick === lastTickRef.current) return
     lastTickRef.current = slideTick
-    if (isCorkscrew3D) return
+    if (isSelfTimedScene) return
     setVeilFlash(true)
     const tSwitch = setTimeout(() => {
       controllerRef.current?.advanceScene()
@@ -171,17 +185,7 @@ function PolarExpressStageInner({
       clearTimeout(tSwitch)
       clearTimeout(tClear)
     }
-  }, [slideTick, isCorkscrew3D])
-
-  const handleCorkscrewComplete = useCallback(() => {
-    setVeilFlash(true)
-    setTimeout(() => {
-      controllerRef.current?.advanceScene()
-    }, 180)
-    setTimeout(() => {
-      setVeilFlash(false)
-    }, 480)
-  }, [])
+  }, [slideTick, isSelfTimedScene])
 
   // Auto-dismiss Christmas surprise card after 9s
   useEffect(() => {
@@ -229,7 +233,7 @@ function PolarExpressStageInner({
             <CorkscrewMountain3D
               phase={phase}
               paused={paused}
-              onComplete={handleCorkscrewComplete}
+              onComplete={handleAutoAdvance}
             />
           )}
         </Suspense>

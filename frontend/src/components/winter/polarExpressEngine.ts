@@ -38,6 +38,7 @@ export interface PolarExpressEngineOptions {
   initialPaused?: boolean
   state: PolarExpressDynamicState
   onSceneChange?: (idx: number) => void
+  onSceneComplete?: (idx: number) => void
 }
 
 export interface PolarExpressController {
@@ -330,6 +331,290 @@ function drawDisembarkerCanvas(
   const bob = -Math.abs(Math.sin(tSec * 7.4)) * 2.2
   const fadeIn = Math.min(1, p / 0.08)
   drawCanvasPassenger(ctx, b, px, py + bob, 1, fadeIn, tSec * 7.4, true)
+}
+
+function drawCaribouCanvas(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  scale: number,
+  phase: number,
+  facingRight: boolean,
+  isNight: boolean,
+) {
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.scale((facingRight ? 1 : -1) * scale, scale)
+
+  const stride = Math.sin(phase)
+  const opp = Math.sin(phase + Math.PI)
+  const bob = -Math.abs(stride) * 2.2
+
+  // Ground snow shadow
+  ctx.fillStyle = isNight ? 'rgba(8, 17, 34, 0.36)' : 'rgba(30, 58, 95, 0.22)'
+  ctx.beginPath()
+  ctx.ellipse(0, 4, 30, 6.5, 0, 0, Math.PI * 2)
+  ctx.fill()
+
+  ctx.translate(0, bob)
+
+  // Back legs
+  ctx.strokeStyle = isNight ? '#3d2416' : '#4a2e1d'
+  ctx.lineWidth = 4.2
+  ctx.lineCap = 'round'
+  ctx.beginPath()
+  ctx.moveTo(-16, -18)
+  ctx.lineTo(-19 + opp * 8, -4)
+  ctx.lineTo(-17 + opp * 10, 4)
+  ctx.moveTo(14, -18)
+  ctx.lineTo(12 + stride * 8, -4)
+  ctx.lineTo(14 + stride * 10, 4)
+  ctx.stroke()
+
+  // Body (rich chestnut caribou coat)
+  ctx.fillStyle = isNight ? '#6e452b' : '#7c4d30'
+  ctx.beginPath()
+  ctx.ellipse(0, -24, 24, 11.5, -0.04, 0, Math.PI * 2)
+  ctx.fill()
+
+  // Moonlit / winter snow-cream back highlight
+  ctx.strokeStyle = isNight ? 'rgba(219, 234, 254, 0.52)' : 'rgba(255, 255, 255, 0.45)'
+  ctx.lineWidth = 2.2
+  ctx.beginPath()
+  ctx.arc(0, -23.5, 22, -Math.PI * 0.85, -Math.PI * 0.16)
+  ctx.stroke()
+
+  // Creamy white rump patch + short white tail
+  ctx.fillStyle = '#e8eef7'
+  ctx.beginPath()
+  ctx.ellipse(-21, -24, 6, 7.5, 0.2, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.beginPath()
+  ctx.ellipse(-26, -27, 4.2, 2.6, -0.4, 0, Math.PI * 2)
+  ctx.fill()
+
+  // Creamy white winter neck mane
+  ctx.fillStyle = isNight ? '#dce6f2' : '#f1f5f9'
+  ctx.beginPath()
+  ctx.moveTo(11, -31)
+  ctx.quadraticCurveTo(22, -39, 27, -45)
+  ctx.lineTo(31, -39)
+  ctx.quadraticCurveTo(24, -22, 14, -17)
+  ctx.closePath()
+  ctx.fill()
+
+  // Front legs
+  ctx.strokeStyle = isNight ? '#52321e' : '#5e3b24'
+  ctx.lineWidth = 4.4
+  ctx.beginPath()
+  ctx.moveTo(-12, -16)
+  ctx.lineTo(-14 + stride * 9, -3)
+  ctx.lineTo(-12 + stride * 11, 4.5)
+  ctx.moveTo(16, -16)
+  ctx.lineTo(15 + opp * 9, -3)
+  ctx.lineTo(17 + opp * 11, 4.5)
+  ctx.stroke()
+
+  // Head + snout
+  ctx.fillStyle = isNight ? '#5c3923' : '#6b4228'
+  ctx.beginPath()
+  ctx.ellipse(31, -44, 9.5, 5.2, 0.22, 0, Math.PI * 2)
+  ctx.fill()
+  // Ear
+  ctx.beginPath()
+  ctx.ellipse(24.5, -48.5, 3.5, 1.9, -0.7, 0, Math.PI * 2)
+  ctx.fill()
+  // Bright eye glint
+  ctx.fillStyle = '#fef3c7'
+  ctx.beginPath()
+  ctx.arc(32, -45.2, 1.2, 0, Math.PI * 2)
+  ctx.fill()
+
+  // Sweeping majestic branching caribou antlers
+  ctx.strokeStyle = isNight ? '#e8dec8' : '#d6c3a1'
+  ctx.lineWidth = 2.4
+  ctx.lineCap = 'round'
+  ctx.beginPath()
+  // Main back-sweeping beam
+  ctx.moveTo(27, -48)
+  ctx.quadraticCurveTo(18, -60, 10, -70)
+  ctx.moveTo(21, -56)
+  ctx.lineTo(13, -58)
+  ctx.moveTo(16, -63)
+  ctx.lineTo(22, -71)
+  ctx.moveTo(12, -67)
+  ctx.lineTo(5, -73)
+  // Second antler beam + brow tine
+  ctx.moveTo(29, -48)
+  ctx.quadraticCurveTo(32, -59, 25, -69)
+  ctx.moveTo(30, -54)
+  ctx.lineTo(39, -56)
+  ctx.moveTo(29, -62)
+  ctx.lineTo(35, -69)
+  ctx.stroke()
+
+  ctx.restore()
+}
+
+interface NorthPoleElf {
+  offsetFromFront: number
+  dy: number
+  tunicColor: string
+  hatColor: string
+  scale: number
+  hasLantern: boolean
+  phaseOffset: number
+  isGreeter?: boolean
+  fixedX?: number
+}
+
+function drawElfCanvas(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  elf: NorthPoleElf,
+  tSec: number,
+  walking: boolean,
+  facingRight: boolean,
+) {
+  ctx.save()
+  ctx.translate(x, y)
+  const sc = elf.scale
+  const walkRate = 8.6
+  const stride = walking ? Math.sin(tSec * walkRate + elf.phaseOffset) : 0
+  const bob = walking ? -Math.abs(stride) * 2.8 : -Math.abs(Math.sin(tSec * 4.2 + elf.phaseOffset)) * 1.4
+  const cheer = !walking ? Math.sin(tSec * 6.5 + elf.phaseOffset) : 0
+
+  // Ground shadow
+  ctx.fillStyle = 'rgba(8, 15, 28, 0.34)'
+  ctx.beginPath()
+  ctx.ellipse(0, 2, 11 * sc, 3.2 * sc, 0, 0, Math.PI * 2)
+  ctx.fill()
+
+  ctx.translate(0, bob)
+  ctx.scale((facingRight ? 1 : -1) * sc, sc)
+
+  // Striped elf legs & curled boots
+  const leftFootX = stride * 6.5
+  const rightFootX = -stride * 6.5
+  ctx.strokeStyle = '#f8fafc'
+  ctx.lineWidth = 3.2
+  ctx.lineCap = 'round'
+  ctx.beginPath()
+  ctx.moveTo(-2.5, -13)
+  ctx.lineTo(leftFootX - 1.5, -2)
+  ctx.moveTo(2.5, -13)
+  ctx.lineTo(rightFootX + 1.5, -2)
+  ctx.stroke()
+
+  // Red stripe accent on stockings
+  ctx.strokeStyle = '#dc2626'
+  ctx.lineWidth = 2.0
+  ctx.setLineDash([2.5, 2.5])
+  ctx.beginPath()
+  ctx.moveTo(-2.5, -12)
+  ctx.lineTo(leftFootX - 1.5, -3)
+  ctx.moveTo(2.5, -12)
+  ctx.lineTo(rightFootX + 1.5, -3)
+  ctx.stroke()
+  ctx.setLineDash([])
+
+  // Curled boots
+  ctx.fillStyle = '#1e293b'
+  ctx.beginPath()
+  ctx.ellipse(leftFootX + 1, -1.2, 4.5, 2.4, 0, 0, Math.PI * 2)
+  ctx.ellipse(rightFootX + 3, -1.2, 4.5, 2.4, 0, 0, Math.PI * 2)
+  ctx.fill()
+
+  // Elf tunic (flared coat)
+  ctx.fillStyle = elf.tunicColor
+  ctx.beginPath()
+  ctx.moveTo(-6, -28)
+  ctx.lineTo(6, -28)
+  ctx.lineTo(9.5, -12)
+  ctx.lineTo(-9.5, -12)
+  ctx.closePath()
+  ctx.fill()
+
+  // White jagged collar trim
+  ctx.fillStyle = '#f8fafc'
+  ctx.beginPath()
+  ctx.moveTo(-7, -28)
+  ctx.lineTo(-3, -24)
+  ctx.lineTo(0, -27)
+  ctx.lineTo(3, -24)
+  ctx.lineTo(7, -28)
+  ctx.closePath()
+  ctx.fill()
+
+  // Black belt + bright gold buckle
+  ctx.fillStyle = '#0f172a'
+  ctx.fillRect(-7.5, -19, 15, 3.2)
+  ctx.fillStyle = '#facc15'
+  ctx.fillRect(-2.4, -19.5, 4.8, 4.2)
+
+  // Head + rosy cheek
+  ctx.fillStyle = '#fed7aa'
+  ctx.beginPath()
+  ctx.arc(0, -33.5, 5.6, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.fillStyle = '#fb7185'
+  ctx.beginPath()
+  ctx.arc(2.5, -32.8, 1.4, 0, Math.PI * 2)
+  ctx.fill()
+  // Pointed elf ear
+  ctx.fillStyle = '#fed7aa'
+  ctx.beginPath()
+  ctx.moveTo(-5, -34)
+  ctx.lineTo(-8.5, -35.5)
+  ctx.lineTo(-4.8, -32)
+  ctx.closePath()
+  ctx.fill()
+
+  // Pointed elf hat with white trim & pom-pom
+  ctx.fillStyle = elf.hatColor
+  ctx.beginPath()
+  ctx.moveTo(-6.8, -36.5)
+  ctx.quadraticCurveTo(-2, -49, -10.5 + stride * 1.4, -49.5)
+  ctx.quadraticCurveTo(3, -47, 6.8, -36.5)
+  ctx.closePath()
+  ctx.fill()
+  ctx.fillStyle = '#f8fafc'
+  ctx.fillRect(-7.2, -38.2, 14.4, 2.8)
+  ctx.beginPath()
+  ctx.arc(-10.5 + stride * 1.4, -49.5, 2.5, 0, Math.PI * 2)
+  ctx.fill()
+
+  // Swinging / waving arm + optional glowing golden lantern
+  const armAngle = walking ? -0.4 + stride * 0.45 : -1.15 + cheer * 0.35
+  const handX = 4 + Math.cos(armAngle) * 10
+  const handY = -25 + Math.sin(armAngle) * 10
+  ctx.strokeStyle = elf.tunicColor
+  ctx.lineWidth = 3.2
+  ctx.beginPath()
+  ctx.moveTo(3, -25)
+  ctx.lineTo(handX, handY)
+  ctx.stroke()
+
+  if (elf.hasLantern) {
+    const lx = handX + 1.5
+    const ly = handY + 5
+    const grd = ctx.createRadialGradient(lx, ly, 1, lx, ly, 18)
+    grd.addColorStop(0, 'rgba(254, 240, 138, 0.95)')
+    grd.addColorStop(0.4, 'rgba(251, 191, 36, 0.45)')
+    grd.addColorStop(1, 'rgba(251, 191, 36, 0)')
+    ctx.fillStyle = grd
+    ctx.beginPath()
+    ctx.arc(lx, ly, 18, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = '#fef08a'
+    ctx.strokeStyle = '#92400e'
+    ctx.lineWidth = 1.1
+    ctx.fillRect(lx - 2.6, ly - 3.6, 5.2, 7.2)
+    ctx.strokeRect(lx - 2.6, ly - 3.6, 5.2, 7.2)
+  }
+
+  ctx.restore()
 }
 
 export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngineOptions): PolarExpressController {
@@ -1368,36 +1653,120 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
       for (let i = 0; i < 80; i++) glints += `M${f1(rS() * 1920)},${f1(RAIL_Y6 + 48 + rS() * 80)} h1.7 v1.7 h-1.7 Z `
       s6Tree.appendChild(elSVG('path', { d: glints, fill: '#ffffff', opacity: 0.7 }))
     }
-    const th = elSVG('g', { transform: 'translate(1700, 1000)' })
-    th.appendChild(elSVG('ellipse', { cx: 0, cy: 6, rx: 132, ry: 18, fill: '#09111e', opacity: 0.36 }))
-    th.appendChild(elSVG('circle', { cx: 0, cy: -145, r: 175, fill: 'url(#peWarmHalo)', opacity: 0.16 }))
-    th.appendChild(elSVG('rect', { x: -16, y: -38, width: 32, height: 42, rx: 3, fill: '#4a2811' }))
-    ;[
-      { top: -298, bot: -185, hw: 76, fill: '#14532d' },
-      { top: -236, bot: -118, hw: 102, fill: '#166534' },
-      { top: -172, bot: -54, hw: 126, fill: '#15803d' },
-      { top: -114, bot: -8, hw: 148, fill: '#14532d' },
-    ].forEach((tr) => {
-      th.appendChild(elSVG('path', { d: `M0,${tr.top} Q${-tr.hw * 0.45},${(tr.top + tr.bot) / 2} ${-tr.hw},${tr.bot} Q0,${tr.bot + 14} ${tr.hw},${tr.bot} Q${tr.hw * 0.45},${(tr.top + tr.bot) / 2} 0,${tr.top} Z`, fill: tr.fill }))
-      th.appendChild(elSVG('path', { d: `M${-tr.hw + 8},${tr.bot - 2} Q0,${tr.bot + 10} ${tr.hw - 8},${tr.bot - 2}`, stroke: 'var(--pe-snow)', 'stroke-width': 5.5, 'stroke-linecap': 'round', fill: 'none', opacity: 0.78 }))
+    const th = elSVG('g', { transform: 'translate(1660, 1024)' })
+    // Ground shadow + grand golden radiance behind the towering North Pole Christmas Tree
+    th.appendChild(elSVG('ellipse', { cx: 0, cy: 10, rx: 220, ry: 26, fill: '#09111e', opacity: 0.42 }))
+    th.appendChild(elSVG('circle', { cx: 0, cy: -280, r: 340, fill: 'url(#peWarmHalo)', opacity: 0.44 }))
+    th.appendChild(elSVG('circle', { cx: 0, cy: -265, r: 220, fill: 'url(#peWarmHalo)', opacity: 0.52 }))
+    th.appendChild(elSVG('rect', { x: -24, y: -56, width: 48, height: 64, rx: 5, fill: '#4a2811', stroke: '#78350f', 'stroke-width': 2 }))
+    // 6 lush towering tiers (~560px tall!) with warm golden-frosted snow rims
+    const treeTiers = [
+      { top: -555, bot: -425, hw: 86, fill: '#14532d' },
+      { top: -468, bot: -332, hw: 118, fill: '#166534' },
+      { top: -380, bot: -242, hw: 148, fill: '#15803d' },
+      { top: -292, bot: -156, hw: 176, fill: '#166534' },
+      { top: -206, bot: -78, hw: 202, fill: '#15803d' },
+      { top: -128, bot: -12, hw: 226, fill: '#14532d' },
+    ]
+    treeTiers.forEach((tr) => {
+      th.appendChild(elSVG('path', {
+        d: `M0,${tr.top} Q${-tr.hw * 0.44},${(tr.top + tr.bot) / 2} ${-tr.hw},${tr.bot} Q0,${tr.bot + 20} ${tr.hw},${tr.bot} Q${tr.hw * 0.44},${(tr.top + tr.bot) / 2} 0,${tr.top} Z`,
+        fill: tr.fill,
+      }))
+      // Warm golden-lit foliage highlight along the center-left boughs
+      th.appendChild(elSVG('path', {
+        d: `M0,${tr.top + 8} Q${-tr.hw * 0.3},${(tr.top + tr.bot) / 2} ${-tr.hw * 0.72},${tr.bot - 4} Q0,${tr.bot + 10} ${tr.hw * 0.65},${tr.bot - 6} Z`,
+        fill: '#facc15',
+        opacity: 0.14,
+      }))
+      // Frosted snow + champagne-gold rim
+      th.appendChild(elSVG('path', {
+        d: `M${-tr.hw + 10},${tr.bot - 2} Q0,${tr.bot + 14} ${tr.hw - 10},${tr.bot - 2}`,
+        stroke: '#fef9c3',
+        'stroke-width': 6.5,
+        'stroke-linecap': 'round',
+        fill: 'none',
+        opacity: 0.85,
+      }))
     })
-    th.appendChild(elSVG('path', { d: 'M-48,-205 Q0,-182 48,-205 M-78,-136 Q0,-104 78,-136 M-108,-64 Q0,-26 108,-64', stroke: '#fde68a', 'stroke-width': 2.4, 'stroke-dasharray': '3 9', fill: 'none' }))
+    // Rich sweeping metallic gold garlands + shimmering gold bead strings across all 6 tiers
+    const garlands = [
+      { y: -445, x: 64, sag: 22 },
+      { y: -358, x: 96, sag: 30 },
+      { y: -268, x: 126, sag: 38 },
+      { y: -182, x: 154, sag: 44 },
+      { y: -102, x: 180, sag: 50 },
+      { y: -34, x: 202, sag: 52 },
+    ]
+    garlands.forEach((g) => {
+      th.appendChild(elSVG('path', {
+        d: `M${-g.x},${g.y} Q0,${g.y + g.sag} ${g.x},${g.y}`,
+        stroke: '#f59e0b',
+        'stroke-width': 5.8,
+        'stroke-linecap': 'round',
+        fill: 'none',
+        opacity: 0.88,
+      }))
+      th.appendChild(elSVG('path', {
+        d: `M${-g.x},${g.y} Q0,${g.y + g.sag} ${g.x},${g.y}`,
+        stroke: '#fef08a',
+        'stroke-width': 2.8,
+        'stroke-dasharray': '4 7',
+        'stroke-linecap': 'round',
+        fill: 'none',
+      }))
+    })
+    // Dense golden & champagne baubles + warm golden fairy lights
+    const goldRnd = mulberry(7777)
+    const goldPalette = ['#facc15', '#fde047', '#f59e0b', '#fef08a', '#fbbf24', '#ef4444']
+    for (let i = 0; i < 64; i++) {
+      const f = Math.pow(goldRnd(), 0.72) // denser toward lower wider boughs
+      const oy = -525 + f * 498
+      const maxX = 24 + f * 182
+      const ox = (goldRnd() * 2 - 1) * maxX
+      const isBauble = i % 2 === 0
+      const col = goldPalette[i % goldPalette.length]
+      const rad = isBauble ? 5.5 + goldRnd() * 4.2 : 2.6 + goldRnd() * 1.8
+      th.appendChild(elSVG('circle', { cx: f1(ox), cy: f1(oy), r: f1(rad * 2.4), fill: '#fef08a', opacity: isBauble ? 0.24 : 0.42 }))
+      th.appendChild(elSVG('circle', { cx: f1(ox), cy: f1(oy), r: f1(rad), fill: col }))
+      th.appendChild(elSVG('circle', { cx: f1(ox - rad * 0.3), cy: f1(oy - rad * 0.3), r: f1(rad * 0.36), fill: '#ffffff', opacity: 0.88 }))
+    }
+    // Advent ornaments scaled onto the bigger tree as golden-rimmed jewels
     REL_TREE_ORNAMENTS.slice(0, st.ornamentCount).forEach(([ox, oy, col, rad]) => {
-      th.appendChild(elSVG('circle', { cx: ox, cy: oy, r: rad, fill: col }))
-      th.appendChild(elSVG('circle', { cx: ox - rad * 0.3, cy: oy - rad * 0.3, r: rad * 0.3, fill: '#fff', opacity: 0.75 }))
+      const sx = ox * 1.48
+      const sy = oy * 1.72
+      const sr = rad * 1.32
+      th.appendChild(elSVG('circle', { cx: f1(sx), cy: f1(sy), r: f1(sr * 2.1), fill: '#fde047', opacity: 0.25 }))
+      th.appendChild(elSVG('circle', { cx: f1(sx), cy: f1(sy), r: f1(sr), fill: col, stroke: '#fef08a', 'stroke-width': 1.2 }))
+      th.appendChild(elSVG('circle', { cx: f1(sx - sr * 0.3), cy: f1(sy - sr * 0.3), r: f1(sr * 0.32), fill: '#fff', opacity: 0.85 }))
     })
-    const starG = elSVG('g', { transform: 'translate(0, -306)' })
-    starG.appendChild(elSVG('circle', { r: 38, fill: 'url(#peWarmHalo)' }))
-    starG.appendChild(elSVG('polygon', { points: '0,-21 5,-6 21,-6 8,3 13,19 0,9 -13,19 -8,3 -21,-6 -5,-6', fill: '#fef08a', stroke: '#f59e0b', 'stroke-width': 1.5 }))
+    // Giant radiant golden starburst topper
+    const starG = elSVG('g', { transform: 'translate(0, -572)' })
+    starG.appendChild(elSVG('circle', { r: 95, fill: 'url(#peWarmHalo)', opacity: 0.92 }))
+    starG.appendChild(elSVG('circle', { r: 54, fill: '#fef08a', opacity: 0.36 }))
+    // 8-point golden sunburst rays behind the main star
+    starG.appendChild(elSVG('path', {
+      d: 'M0,-52 L6,-12 L38,-36 L14,-6 L52,0 L14,6 L38,36 L6,12 L0,52 L-6,12 L-38,36 L-14,6 L-52,0 L-14,-6 L-38,-36 L-6,-12 Z',
+      fill: '#fef9c3',
+      opacity: 0.85,
+    }))
+    starG.appendChild(elSVG('polygon', {
+      points: '0,-34 8.5,-10 34,-10 13,5 21,30 0,15 -21,30 -13,5 -34,-10 -8.5,-10',
+      fill: '#fef08a',
+      stroke: '#f59e0b',
+      'stroke-width': 2.2,
+    }))
+    starG.appendChild(elSVG('circle', { r: 8, fill: '#ffffff', opacity: 0.9 }))
     th.appendChild(starG)
-    if (st.isXmasDay || st.choresAllDone) {
-      const pg = elSVG('g', { transform: 'translate(-85, -24)' })
-      pg.appendChild(elSVG('rect', { x: 0, y: 0, width: 34, height: 28, rx: 3, fill: '#dc2626' }))
-      pg.appendChild(elSVG('rect', { x: 14, y: 0, width: 6, height: 28, fill: '#fde047' }))
-      if (st.isXmasDay) {
-        pg.appendChild(elSVG('rect', { x: 132, y: 4, width: 38, height: 26, rx: 3, fill: '#2563eb' }))
-        pg.appendChild(elSVG('rect', { x: 148, y: 4, width: 6, height: 26, fill: '#f8fafc' }))
-      }
+    // Festive wrapped gifts under the grand tree
+    {
+      const pg = elSVG('g', { transform: 'translate(-135, -34)' })
+      pg.appendChild(elSVG('rect', { x: 0, y: 4, width: 44, height: 34, rx: 4, fill: '#dc2626', stroke: '#fef08a', 'stroke-width': 1.2 }))
+      pg.appendChild(elSVG('rect', { x: 18, y: 4, width: 8, height: 34, fill: '#fde047' }))
+      pg.appendChild(elSVG('rect', { x: 52, y: 10, width: 38, height: 28, rx: 4, fill: '#f59e0b', stroke: '#fef9c3', 'stroke-width': 1.2 }))
+      pg.appendChild(elSVG('rect', { x: 67, y: 10, width: 8, height: 28, fill: '#fef9c3' }))
+      pg.appendChild(elSVG('rect', { x: 185, y: 6, width: 46, height: 32, rx: 4, fill: '#1d4ed8', stroke: '#fde047', 'stroke-width': 1.2 }))
+      pg.appendChild(elSVG('rect', { x: 204, y: 6, width: 8, height: 32, fill: '#fde047' }))
       th.appendChild(pg)
     }
     s6Tree.appendChild(th)
@@ -1428,7 +1797,7 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
       bake(s5Bg, themeCss, [0, 0, 1920, 1080]),
       bake(s5Fg, themeCss, [0, 780, 1920, 24]),
       bake(s6Bg, themeCss, [0, 0, 1920, 1080]),
-      bake(s6Tree, themeCss, [0, 660, 1920, 420]),
+      bake(s6Tree, themeCss, [0, 260, 1920, 820]),
     ])
 
     if (destroyed || myGen !== bakeGen) return
@@ -1577,6 +1946,45 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
     { coatColor: '#334155', scarfColor: '#38bdf8', hatColor: '#0f172a', scale: 1.04, hasGift: false, isChild: false, door: 1, offset: 1593, dy: 36, delay: 6.1 },
   ]
 
+  const s6Elves: NorthPoleElf[] = [
+    { offsetFromFront: -40, dy: 38, tunicColor: '#15803d', hatColor: '#dc2626', scale: 1.05, hasLantern: true, phaseOffset: 0.2 },
+    { offsetFromFront: -150, dy: 46, tunicColor: '#b91c1c', hatColor: '#15803d', scale: 0.96, hasLantern: false, phaseOffset: 1.1 },
+    { offsetFromFront: -270, dy: 35, tunicColor: '#166534', hatColor: '#b91c1c', scale: 1.02, hasLantern: true, phaseOffset: 2.3 },
+    { offsetFromFront: -395, dy: 48, tunicColor: '#dc2626', hatColor: '#166534', scale: 0.94, hasLantern: false, phaseOffset: 3.4 },
+    { offsetFromFront: -520, dy: 38, tunicColor: '#047857', hatColor: '#dc2626', scale: 1.0, hasLantern: true, phaseOffset: 4.5 },
+    { offsetFromFront: -655, dy: 45, tunicColor: '#991b1b', hatColor: '#047857', scale: 0.95, hasLantern: false, phaseOffset: 5.2 },
+    { offsetFromFront: -785, dy: 36, tunicColor: '#15803d', hatColor: '#dc2626', scale: 1.04, hasLantern: true, phaseOffset: 0.9 },
+    // Two excited greeter elves welcoming the train beside the giant golden tree
+    { offsetFromFront: 0, dy: 42, tunicColor: '#dc2626', hatColor: '#15803d', scale: 1.05, hasLantern: true, phaseOffset: 1.8, isGreeter: true, fixedX: 1468 },
+    { offsetFromFront: 0, dy: 48, tunicColor: '#15803d', hatColor: '#dc2626', scale: 0.98, hasLantern: true, phaseOffset: 3.7, isGreeter: true, fixedX: 1518 },
+  ]
+
+  // Animated caribou herd definitions for Scene 02 (both midground ridge and prominent foreground meadow)
+  const s2MidCaribou = [
+    { baseX: 280, y: 904, scale: 0.8, speed: 34, facingRight: true, phase: 0.4 },
+    { baseX: 520, y: 908, scale: 0.74, speed: 28, facingRight: true, phase: 2.1 },
+    { baseX: 1120, y: 902, scale: 0.82, speed: 32, facingRight: false, phase: 1.2 },
+    { baseX: 1680, y: 906, scale: 0.78, speed: 36, facingRight: true, phase: 3.8 },
+  ]
+  const s2ForeCaribou = [
+    { baseX: 240, y: 1032, scale: 1.28, speed: 58, facingRight: true, phase: 0.0 },
+    { baseX: 510, y: 1018, scale: 1.08, speed: 52, facingRight: true, phase: 1.6 },
+    { baseX: 820, y: 1044, scale: 1.36, speed: 64, facingRight: true, phase: 3.1 },
+    { baseX: 1180, y: 1024, scale: 1.16, speed: 54, facingRight: true, phase: 4.5 },
+    { baseX: 1490, y: 1038, scale: 1.24, speed: 60, facingRight: true, phase: 2.4 },
+    { baseX: 1790, y: 1020, scale: 1.12, speed: 56, facingRight: true, phase: 5.2 },
+  ]
+
+  // Live shimmering golden tree twinkles for North Pole Grand Station
+  const s6TreeTwinkles = Array.from({ length: isAndroid ? 20 : 38 }, (_, i) => {
+    const r = mulberry(9100 + i * 17)
+    const f = Math.pow(r(), 0.78)
+    const y = 485 + f * 510
+    const maxW = 28 + f * 185
+    const x = 1660 + (r() * 2 - 1) * maxW
+    return { x, y, r: 2.4 + r() * 3.2, w: 2.2 + r() * 3.8, ph: r() * Math.PI * 2 }
+  })
+
   // =========================================================================
   // 3. PER-SCENE STATE & CANVAS RENDERERS
   // =========================================================================
@@ -1585,7 +1993,7 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
   let s2Dist = 0, s2LastChuff = 0
   let s3Dist = 0, s3FxAcc = 0
   let sCorkTime = 1.6, sCorkFxAcc = 0
-  let s4Dist = 0, s4FxAcc = 0
+  let s4Dist = 0, s4FxAcc = 0, s4Completed = false
   let s5X = 1190 / 0.74 - CONSIST_FRONT_X, s5PuffAcc = 0
   let s6PrevX = -CONSIST_FRONT_X - 80, s6Dist = 0, s6SteamAcc = 0
 
@@ -1594,6 +2002,10 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
     if (idx === 3) {
       sCorkTime = 1.6
       sCorkFxAcc = 0
+    }
+    if (idx === 4) {
+      s4Completed = false
+      s4FxAcc = 0
     }
     if (idx === 5) s5X = 1190 / 0.74 - CONSIST_FRONT_X
     if (idx === 6) s6PrevX = -CONSIST_FRONT_X - 80
@@ -1833,6 +2245,12 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
       c.beginPath()
       c.moveTo(0, 912); c.quadraticCurveTo(520, 898, 1080, 910); c.lineTo(1920, 906); c.lineTo(1920, 1080); c.lineTo(0, 1080); c.closePath()
       c.fill()
+      // Midground caribou herd trotting along the snow meadow behind the tracks
+      const isNightS2 = dynState.phase === 'night'
+      for (const cb of s2MidCaribou) {
+        const cx = (((cb.baseX - s2Dist * 0.42 + (cb.facingRight ? tSec * cb.speed : -tSec * cb.speed)) % 2120) + 2120) % 2120 - 100
+        drawCaribouCanvas(c, cx, cb.y, cb.scale, tSec * 6.8 + cb.phase, cb.facingRight, isNightS2)
+      }
       drawTiledX(c, assets.s2Poles, -(s2Dist * 0.85), 400, 780, 180)
 
       // Track + scrolling ties + live train
@@ -1844,6 +2262,12 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
       c.restore()
       drawTrainAt(c, 0, RAIL_Y, S, 0, TRAIN_X, s2Dist)
       drawTiledX(c, assets.s2Near, -(s2Dist * 1.35), 1920, 960, 120)
+
+      // Prominent foreground caribou herd bounding across the snowy meadow in front of the tracks
+      for (const cb of s2ForeCaribou) {
+        const cx = (((cb.baseX - s2Dist * 0.58 + tSec * cb.speed) % 2200) + 2200) % 2200 - 140
+        drawCaribouCanvas(c, cx, cb.y, cb.scale, tSec * 8.2 + cb.phase, cb.facingRight, isNightS2)
+      }
 
       const chuff = Math.floor(s2Dist / 36)
       if (chuff !== s2LastChuff) {
@@ -2086,6 +2510,11 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
         const [px, py] = toScreen(0, RAIL_Y, S, 0, CONSIST_FRONT_X - 10, -4, TRAIN_X)
         spawnSpark(px, py, -60 - Math.random() * 90, -40 - Math.random() * 30, true)
       }
+      // Run Frozen Ice Lake Drift for 8 seconds, then automatically advance to the next scene
+      if (!s4Completed && elapsed >= 8.0) {
+        s4Completed = true
+        options.onSceneComplete?.(4)
+      }
     } else if (activeIdx === 5) {
       // SCENE 06 — GRAND ILLUMINATED VIADUCT
       const S = 0.74, DECK_Y = 786
@@ -2120,8 +2549,40 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
 
       if (assets.s6Bg) c.drawImage(assets.s6Bg, 0, 0, 1920, 1080)
       drawTrainAt(c, 0, RAIL_Y, S, 0, x, s6Dist, !arriving)
-      if (assets.s6Tree) c.drawImage(assets.s6Tree, 0, 660, 1920, 420)
+      if (assets.s6Tree) c.drawImage(assets.s6Tree, 0, 260, 1920, 820)
       drawSparkleList(c, s6Sparkles, tSec)
+
+      // Live shimmering golden lights & starburst pulse across the towering North Pole Christmas tree
+      c.save()
+      c.globalCompositeOperation = 'lighter'
+      for (const tw of s6TreeTwinkles) {
+        const pulse = 0.5 + 0.5 * Math.sin(tSec * tw.w + tw.ph)
+        const alpha = 0.25 + pulse * pulse * 0.72
+        c.fillStyle = `rgba(254, 240, 138, ${alpha.toFixed(3)})`
+        c.beginPath()
+        c.arc(tw.x, tw.y, tw.r * (0.8 + pulse * 0.6), 0, Math.PI * 2)
+        c.fill()
+        if (pulse > 0.78) {
+          const arm = tw.r * 3.2
+          c.fillStyle = `rgba(255, 251, 235, ${((pulse - 0.78) * 3.8).toFixed(3)})`
+          c.fillRect(tw.x - arm, tw.y - 0.8, arm * 2, 1.6)
+          c.fillRect(tw.x - 0.8, tw.y - arm, 1.6, arm * 2)
+        }
+      }
+      c.restore()
+
+      // Cheerful North Pole elves walking alongside the arriving train & cheering at the platform
+      const [trainFrontScreenX] = toScreen(0, RAIL_Y, S, 0, CONSIST_FRONT_X, 0, x)
+      for (const elf of s6Elves) {
+        if (elf.isGreeter && elf.fixedX !== undefined) {
+          drawElfCanvas(c, elf.fixedX, RAIL_Y + elf.dy, elf, tSec, false, false)
+        } else {
+          const ex = trainFrontScreenX + elf.offsetFromFront
+          if (ex > -60 && ex < 1455) {
+            drawElfCanvas(c, ex, RAIL_Y + elf.dy, elf, tSec, arriving, true)
+          }
+        }
+      }
 
       const tDisembark = arriving ? -1 : elapsed - T_ARRIVE
       for (const b of s6Pax) {
