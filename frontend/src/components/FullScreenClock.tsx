@@ -1129,18 +1129,21 @@ function ClockFace({
           <g transform="translate(11.0, 15.0)">
             <g transform={secRot}>
               <g opacity={p.shadowSoft}>
-                <line x1="220" y1="268" x2="220" y2="59" stroke="#000000" strokeWidth="7.4" strokeLinecap="round" />
-                <circle cx="220" cy="253" r="6.3" fill="none" stroke="#000000" strokeWidth="5.8" />
+                <path d="M 216.6,247.5 L 217.4,59.5 Q 220,56.5 222.6,59.5 L 223.4,247.5 Z" fill="#000000" />
+                <circle cx="220" cy="253" r="5.5" fill="none" stroke="#000000" strokeWidth="5.2" />
+                <line x1="220" y1="259.5" x2="220" y2="267.5" stroke="#000000" strokeWidth="5.0" strokeLinecap="round" />
                 <circle cx="220" cy="220" r="8.5" fill="#000000" />
               </g>
               <g opacity={p.shadowMid}>
-                <line x1="220" y1="267" x2="220" y2="60" stroke="#000000" strokeWidth="4.6" strokeLinecap="round" />
-                <circle cx="220" cy="253" r="5.8" fill="none" stroke="#000000" strokeWidth="3.8" />
+                <path d="M 217.5,247.5 L 218.2,60 Q 220,57.5 221.8,60 L 222.5,247.5 Z" fill="#000000" />
+                <circle cx="220" cy="253" r="5.5" fill="none" stroke="#000000" strokeWidth="3.8" />
+                <line x1="220" y1="259" x2="220" y2="267" stroke="#000000" strokeWidth="3.6" strokeLinecap="round" />
                 <circle cx="220" cy="220" r="7.0" fill="#000000" />
               </g>
               <g opacity={p.shadowCore}>
-                <line x1="220" y1="266" x2="220" y2="61" stroke="#000000" strokeWidth="2.6" strokeLinecap="round" />
-                <circle cx="220" cy="253" r="5.5" fill="none" stroke="#000000" strokeWidth="2.3" />
+                <path d="M 218.3,247.5 L 219.0,60.5 Q 220,58.5 221.0,60.5 L 221.7,247.5 Z" fill="#000000" />
+                <circle cx="220" cy="253" r="5.5" fill="none" stroke="#000000" strokeWidth="2.8" />
+                <line x1="220" y1="258.5" x2="220" y2="266.5" stroke="#000000" strokeWidth="2.5" strokeLinecap="round" />
                 <circle cx="220" cy="220" r="5.8" fill="#000000" />
               </g>
             </g>
