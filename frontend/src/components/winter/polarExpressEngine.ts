@@ -487,6 +487,408 @@ function getLanternGlowSprite(): HTMLCanvasElement | null {
   return c
 }
 
+/**
+ * Pre-bakes a cinematic, movie-authentic Polar Express North Pole Christmas Tree onto a
+ * dedicated offscreen canvas (centered at world x=1655, baseY=1026; local rect x=1260..1920, y=220..1080).
+ * Combines 460+ layered organic spruce boughs, internal honey-gold volumetric glow, 18 cascading
+ * catenary light garlands (~1,200 incandescent white-gold fairy lights), champagne-gold glass
+ * baubles, 4-point optical diffraction cross-flares, plaza light spill, and an anamorphic summit star.
+ */
+function buildMovieChristmasTreeCanvas(phase: SkyPhase, renderScale: number): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null
+  const W = 660
+  const H = 860
+  const c = document.createElement('canvas')
+  c.width = Math.max(1, Math.round(W * renderScale))
+  c.height = Math.max(1, Math.round(H * renderScale))
+  const g = c.getContext('2d')
+  if (!g) return null
+  g.scale(renderScale, renderScale)
+
+  const cx = 395 // world x = 1260 + 395 = 1655
+  const baseY = 806 // world y = 220 + 806 = 1026
+  const treeH = 635 // summit at local y = 171 (world y = 391)
+  const topY = baseY - treeH
+  const baseR = 188 // slender, stately Polar Express spire silhouette
+  const isDay = phase === 'day'
+  const glowBoost = isDay ? 0.55 : phase === 'night' ? 1.0 : 0.85
+  const rnd = mulberry(20041110)
+
+  const coneRadiusAt = (v: number) => {
+    return 5 + Math.pow(v, 0.92) * baseR * (0.94 + 0.08 * Math.sin(v * Math.PI * 0.5))
+  }
+
+  // Helper: draw crisp 4-point optical diffraction cross-star (Polar Express signature look)
+  const drawCrossFlare = (x: number, y: number, armLen: number, alpha: number, warmTint = true) => {
+    g.save()
+    g.globalCompositeOperation = 'lighter'
+    const hr = armLen * 0.65
+    const hGrd = g.createRadialGradient(x, y, 0, x, y, hr)
+    hGrd.addColorStop(0, `rgba(255, 253, 240, ${(alpha * 0.95).toFixed(3)})`)
+    hGrd.addColorStop(0.28, warmTint ? `rgba(254, 232, 130, ${(alpha * 0.55).toFixed(3)})` : `rgba(255, 250, 220, ${(alpha * 0.5).toFixed(3)})`)
+    hGrd.addColorStop(1, 'rgba(251, 191, 36, 0)')
+    g.fillStyle = hGrd
+    g.beginPath()
+    g.arc(x, y, hr, 0, Math.PI * 2)
+    g.fill()
+
+    const hLine = g.createLinearGradient(x - armLen, y, x + armLen, y)
+    hLine.addColorStop(0, 'rgba(255, 245, 195, 0)')
+    hLine.addColorStop(0.5, `rgba(255, 253, 242, ${(alpha * 0.95).toFixed(3)})`)
+    hLine.addColorStop(1, 'rgba(255, 245, 195, 0)')
+    g.strokeStyle = hLine
+    g.lineWidth = Math.max(1.0, armLen * 0.055)
+    g.beginPath()
+    g.moveTo(x - armLen, y)
+    g.lineTo(x + armLen, y)
+    g.stroke()
+
+    const vLen = armLen * 0.85
+    const vLine = g.createLinearGradient(x, y - vLen, x, y + vLen)
+    vLine.addColorStop(0, 'rgba(255, 245, 195, 0)')
+    vLine.addColorStop(0.5, `rgba(255, 253, 242, ${(alpha * 0.92).toFixed(3)})`)
+    vLine.addColorStop(1, 'rgba(255, 245, 195, 0)')
+    g.strokeStyle = vLine
+    g.beginPath()
+    g.moveTo(x, y - vLen)
+    g.lineTo(x, y + vLen)
+    g.stroke()
+
+    g.fillStyle = `rgba(255, 255, 255, ${Math.min(1, alpha * 1.15).toFixed(3)})`
+    g.beginPath()
+    g.arc(x, y, Math.max(1.2, armLen * 0.09), 0, Math.PI * 2)
+    g.fill()
+    g.restore()
+  }
+
+  // 1. Wide atmospheric golden aura behind the spire + blazing golden snow plaza spill
+  g.save()
+  g.globalCompositeOperation = 'lighter'
+  for (let i = 0; i < 6; i++) {
+    const v = 0.14 + (i / 5) * 0.84
+    const hy = topY + v * treeH
+    const hr = 115 + v * 215
+    const grd = g.createRadialGradient(cx, hy, 8, cx, hy, hr)
+    grd.addColorStop(0, `rgba(255, 224, 118, ${(0.24 * glowBoost).toFixed(3)})`)
+    grd.addColorStop(0.45, `rgba(245, 168, 42, ${(0.11 * glowBoost).toFixed(3)})`)
+    grd.addColorStop(1, 'rgba(217, 119, 6, 0)')
+    g.fillStyle = grd
+    g.beginPath()
+    g.arc(cx, hy, hr, 0, Math.PI * 2)
+    g.fill()
+  }
+  g.save()
+  g.translate(cx, baseY + 12)
+  g.scale(1, 0.22)
+  const spill = g.createRadialGradient(0, 0, 12, 0, 0, 340)
+  spill.addColorStop(0, `rgba(255, 244, 185, ${(0.88 * glowBoost).toFixed(3)})`)
+  spill.addColorStop(0.38, `rgba(251, 191, 36, ${(0.45 * glowBoost).toFixed(3)})`)
+  spill.addColorStop(0.75, `rgba(217, 119, 6, ${(0.16 * glowBoost).toFixed(3)})`)
+  spill.addColorStop(1, 'rgba(180, 83, 9, 0)')
+  g.fillStyle = spill
+  g.beginPath()
+  g.arc(0, 0, 340, 0, Math.PI * 2)
+  g.fill()
+  g.restore()
+  g.restore()
+
+  // 2. Illuminated circular stone plaza plinth ring around the base (from film5011.png)
+  g.save()
+  g.fillStyle = 'rgba(12, 18, 30, 0.55)'
+  g.beginPath()
+  g.ellipse(cx, baseY + 8, baseR + 28, 24, 0, 0, Math.PI * 2)
+  g.fill()
+  g.strokeStyle = 'rgba(254, 240, 138, 0.65)'
+  g.lineWidth = 2.6
+  g.beginPath()
+  g.ellipse(cx, baseY + 6, baseR + 24, 21, 0, 0.08 * Math.PI, 0.92 * Math.PI)
+  g.stroke()
+  for (let i = 0; i < 11; i++) {
+    const a = 0.14 * Math.PI + (i / 10) * 0.72 * Math.PI
+    const ux = cx + Math.cos(a) * (baseR + 24)
+    const uy = baseY + 6 + Math.sin(a) * 21
+    g.fillStyle = '#fef9c3'
+    g.beginPath()
+    g.arc(ux, uy, 2.3, 0, Math.PI * 2)
+    g.fill()
+  }
+  g.restore()
+
+  // 3. Solid dark evergreen core
+  const coreGrd = g.createLinearGradient(cx - baseR, topY, cx + baseR, baseY)
+  coreGrd.addColorStop(0, '#071a0e')
+  coreGrd.addColorStop(0.5, '#12361f')
+  coreGrd.addColorStop(1, '#06150c')
+  g.fillStyle = coreGrd
+  g.beginPath()
+  g.moveTo(cx, topY + 6)
+  g.lineTo(cx - baseR * 0.93, baseY - 2)
+  g.quadraticCurveTo(cx, baseY + 18, cx + baseR * 0.93, baseY - 2)
+  g.closePath()
+  g.fill()
+
+  // 4. 32 overlapping rows of feathery organic spruce boughs with pine-needle frond tips
+  const ROWS = 32
+  for (let row = ROWS - 1; row >= 0; row--) {
+    const v = (row + 0.35) / ROWS
+    const rowY = topY + 12 + v * (treeH - 18)
+    const rowR = coneRadiusAt(v)
+    const branchCount = Math.max(8, Math.round(8 + v * 20))
+    for (let b = 0; b < branchCount; b++) {
+      const frac = branchCount === 1 ? 0 : (b / (branchCount - 1)) * 2 - 1
+      const jitterX = (rnd() - 0.5) * (9 + v * 11)
+      const jitterY = (rnd() - 0.5) * 9
+      const bx = cx + frac * rowR * 0.94 + jitterX
+      const by = rowY + Math.cos(frac * Math.PI * 0.5) * (9 + v * 14) + jitterY
+      const bLen = (15 + v * 30) * (0.82 + rnd() * 0.4)
+      const bWid = 6.5 + v * 9.5
+      const dir = frac >= 0 ? 1 : -1
+      const angle = frac * 0.54 + (rnd() - 0.5) * 0.18
+
+      g.save()
+      g.translate(bx, by)
+      g.rotate(angle)
+
+      // Deep pine shadow pocket beneath each bough (creates rich 3D depth)
+      g.fillStyle = '#04120a'
+      g.beginPath()
+      g.moveTo(0, -bWid * 0.45)
+      g.quadraticCurveTo(dir * bLen * 0.55, -bWid * 0.1, dir * bLen * 1.04, bWid * 0.65)
+      g.quadraticCurveTo(0, bWid * 0.78, 0, -bWid * 0.45)
+      g.fill()
+
+      // Rich dark Arctic spruce foliage with subtle warm inner bounce-light
+      const warmth = Math.max(0, 1 - Math.abs(frac) * 0.78)
+      const rCol = Math.round(10 + warmth * 26)
+      const gCol = Math.round(36 + warmth * 28)
+      const bCol = Math.round(18 + warmth * 6)
+      g.fillStyle = `rgb(${rCol}, ${gCol}, ${bCol})`
+      g.beginPath()
+      g.moveTo(0, -bWid * 0.62)
+      g.quadraticCurveTo(dir * bLen * 0.52, -bWid * 0.3, dir * bLen * 0.96, bWid * 0.34)
+      g.quadraticCurveTo(dir * bLen * 0.4, bWid * 0.48, 0, bWid * 0.18)
+      g.closePath()
+      g.fill()
+
+      // Feathered pine-needle sub-fronds along outer silhouette for organic fir texture
+      if (Math.abs(frac) > 0.45) {
+        g.strokeStyle = `rgb(${rCol + 14}, ${gCol + 18}, ${bCol + 8})`
+        g.lineWidth = 1.6
+        g.beginPath()
+        g.moveTo(dir * bLen * 0.35, -bWid * 0.15)
+        g.lineTo(dir * bLen * 0.88, -bWid * 0.38)
+        g.moveTo(dir * bLen * 0.5, 0)
+        g.lineTo(dir * bLen * 1.08, bWid * 0.18)
+        g.stroke()
+      }
+
+      // Delicate warm champagne-gold light catch on upper needle tips
+      if (rnd() < 0.62) {
+        g.strokeStyle = 'rgba(254, 240, 175, 0.22)'
+        g.lineWidth = 1.2
+        g.beginPath()
+        g.moveTo(0, -bWid * 0.34)
+        g.lineTo(dir * bLen * 0.8, bWid * 0.14)
+        g.stroke()
+      }
+      g.restore()
+    }
+  }
+
+  // 5. Metallic champagne-gold & warm amber glass ornaments nestled INSIDE the boughs (behind front garlands)
+  const baubleCols: Array<[string, string, string]> = [
+    ['#fffbeb', '#fde047', '#92400e'],
+    ['#fef9c3', '#f59e0b', '#78350f'],
+    ['#ffffff', '#fef08a', '#a16207'],
+    ['#fde68a', '#d97706', '#6b2f0b'],
+  ]
+  for (let i = 0; i < 86; i++) {
+    const v = 0.09 + Math.pow(rnd(), 0.74) * 0.88
+    const r = coneRadiusAt(v) * 0.84
+    const bx = cx + (rnd() * 2 - 1) * r
+    const by = topY + v * treeH + (rnd() - 0.5) * 14
+    const rad = 2.6 + v * 3.4 + rnd() * 2.4
+    const [hi, mid, dark] = baubleCols[i % baubleCols.length]
+
+    const bg = g.createRadialGradient(bx - rad * 0.35, by - rad * 0.35, rad * 0.08, bx, by, rad)
+    bg.addColorStop(0, hi)
+    bg.addColorStop(0.42, mid)
+    bg.addColorStop(1, dark)
+    g.fillStyle = bg
+    g.beginPath()
+    g.arc(bx, by, rad, 0, Math.PI * 2)
+    g.fill()
+
+    g.fillStyle = 'rgba(255, 255, 255, 0.92)'
+    g.beginPath()
+    g.arc(bx - rad * 0.32, by - rad * 0.34, rad * 0.24, 0, Math.PI * 2)
+    g.fill()
+  }
+
+  // 6. Subtle warm honey-gold internal core glow (preserves dark spruce contrast!)
+  g.save()
+  g.globalCompositeOperation = 'lighter'
+  for (let i = 0; i < 12; i++) {
+    const v = 0.1 + (i / 11) * 0.86
+    const gy = topY + v * treeH
+    const gr = coneRadiusAt(v) * 0.86
+    const ig = g.createRadialGradient(cx, gy, 2, cx, gy, gr)
+    ig.addColorStop(0, `rgba(255, 226, 130, ${(0.18 * glowBoost).toFixed(3)})`)
+    ig.addColorStop(0.55, `rgba(245, 168, 38, ${(0.1 * glowBoost).toFixed(3)})`)
+    ig.addColorStop(1, 'rgba(217, 119, 6, 0)')
+    g.fillStyle = ig
+    g.beginPath()
+    g.ellipse(cx, gy, gr, gr * 0.45, 0, 0, Math.PI * 2)
+    g.fill()
+  }
+  g.restore()
+
+  // 7. 20 delicate sweeping catenary garlands of pinpoint incandescent golden-white fairy lights (~1,400 bulbs!)
+  const GARLAND_ROWS = 20
+  const flareCandidates: Array<{ x: number; y: number; s: number }> = []
+  g.save()
+  g.globalCompositeOperation = 'lighter'
+  for (let row = 0; row < GARLAND_ROWS; row++) {
+    const v = 0.05 + (row / (GARLAND_ROWS - 1)) * 0.925
+    const y0 = topY + v * treeH
+    const r = coneRadiusAt(v) * 0.97
+    const swags = Math.max(2, Math.round(2 + v * 4))
+    const sagAmt = 8 + v * 17
+    const phaseOff = (row % 2) * 0.18
+
+    // Whisper-fine golden shimmer thread (never a thick solid tube)
+    g.strokeStyle = `rgba(255, 206, 86, ${(0.22 * glowBoost).toFixed(3)})`
+    g.lineWidth = 1.6 + v * 1.4
+    g.lineCap = 'round'
+    g.beginPath()
+    const steps = 56
+    for (let s = 0; s <= steps; s++) {
+      const t = s / steps
+      const theta = (t - 0.5) * Math.PI
+      const px = cx + Math.sin(theta) * r
+      const sag = Math.abs(Math.sin((t + phaseOff) * swags * Math.PI)) * sagAmt
+      const curve3D = Math.cos(theta) * (6 + v * 13)
+      const py = y0 + curve3D + sag
+      if (s === 0) g.moveTo(px, py)
+      else g.lineTo(px, py)
+    }
+    g.stroke()
+
+    // Crisp pinpoint incandescent fairy light bulbs along the catenary arc
+    const bulbCount = Math.max(20, Math.round(20 + v * 78))
+    for (let b = 0; b <= bulbCount; b++) {
+      const t = b / bulbCount
+      const theta = (t - 0.5) * Math.PI
+      const px = cx + Math.sin(theta) * r + (rnd() - 0.5) * 3.6
+      const sag = Math.abs(Math.sin((t + phaseOff) * swags * Math.PI)) * sagAmt
+      const curve3D = Math.cos(theta) * (6 + v * 13)
+      const py = y0 + curve3D + sag + (rnd() - 0.5) * 3.6
+      const bright = 0.5 + rnd() * 0.5
+      const rad = 0.95 + rnd() * 1.35
+
+      // Warm amber pinpoint halo
+      g.fillStyle = `rgba(251, 191, 36, ${(0.34 * bright * glowBoost).toFixed(3)})`
+      g.beginPath()
+      g.arc(px, py, rad * 3.2, 0, Math.PI * 2)
+      g.fill()
+
+      // White-hot diamond core
+      g.fillStyle = `rgba(255, 253, 236, ${(0.96 * bright).toFixed(3)})`
+      g.beginPath()
+      g.arc(px, py, rad, 0, Math.PI * 2)
+      g.fill()
+
+      if (rnd() < 0.05 && Math.abs(theta) < 1.32) {
+        flareCandidates.push({ x: px, y: py, s: 13 + rnd() * 20 })
+      }
+    }
+  }
+
+  // 8. 420 interior twinkling micro-lights nestled deep in the dark pine valleys
+  for (let i = 0; i < 420; i++) {
+    const v = Math.pow(rnd(), 0.7) * 0.94 + 0.04
+    const r = coneRadiusAt(v) * 0.9
+    const ang = (rnd() - 0.5) * Math.PI
+    const px = cx + Math.sin(ang) * r
+    const py = topY + v * treeH + Math.cos(ang) * (5 + v * 12)
+    const rad = 0.85 + rnd() * 1.4
+    g.fillStyle = `rgba(254, 215, 102, ${(0.3 * glowBoost).toFixed(3)})`
+    g.beginPath()
+    g.arc(px, py, rad * 2.9, 0, Math.PI * 2)
+    g.fill()
+    g.fillStyle = '#fffbeb'
+    g.beginPath()
+    g.arc(px, py, rad, 0, Math.PI * 2)
+    g.fill()
+  }
+  g.restore()
+
+  // 9. Signature Polar Express 4-point optical diffraction flares scattered across the tree
+  for (const fl of flareCandidates.slice(0, 68)) {
+    drawCrossFlare(fl.x, fl.y, fl.s, 0.78 * glowBoost, true)
+  }
+
+  // 10. Blazing White-Gold North Pole Summit Star with Anamorphic Cinema Rays
+  const starY = topY - 4
+  g.save()
+  g.globalCompositeOperation = 'lighter'
+  const sCorona = g.createRadialGradient(cx, starY, 2, cx, starY, 138)
+  sCorona.addColorStop(0, 'rgba(255, 255, 255, 1)')
+  sCorona.addColorStop(0.16, `rgba(255, 250, 210, ${(0.95 * glowBoost).toFixed(3)})`)
+  sCorona.addColorStop(0.42, `rgba(254, 215, 102, ${(0.46 * glowBoost).toFixed(3)})`)
+  sCorona.addColorStop(0.75, `rgba(245, 158, 11, ${(0.14 * glowBoost).toFixed(3)})`)
+  sCorona.addColorStop(1, 'rgba(245, 158, 11, 0)')
+  g.fillStyle = sCorona
+  g.beginPath()
+  g.arc(cx, starY, 138, 0, Math.PI * 2)
+  g.fill()
+
+  const hRay = g.createLinearGradient(cx - 175, starY, cx + 175, starY)
+  hRay.addColorStop(0, 'rgba(255, 250, 220, 0)')
+  hRay.addColorStop(0.35, `rgba(254, 240, 170, ${(0.55 * glowBoost).toFixed(3)})`)
+  hRay.addColorStop(0.5, 'rgba(255, 255, 255, 1)')
+  hRay.addColorStop(0.65, `rgba(254, 240, 170, ${(0.55 * glowBoost).toFixed(3)})`)
+  hRay.addColorStop(1, 'rgba(255, 250, 220, 0)')
+  g.fillStyle = hRay
+  g.beginPath()
+  g.ellipse(cx, starY, 175, 4.2, 0, 0, Math.PI * 2)
+  g.fill()
+
+  const vRay = g.createLinearGradient(cx, starY - 125, cx, starY + 125)
+  vRay.addColorStop(0, 'rgba(255, 250, 220, 0)')
+  vRay.addColorStop(0.35, `rgba(254, 240, 170, ${(0.52 * glowBoost).toFixed(3)})`)
+  vRay.addColorStop(0.5, 'rgba(255, 255, 255, 1)')
+  vRay.addColorStop(0.65, `rgba(254, 240, 170, ${(0.52 * glowBoost).toFixed(3)})`)
+  vRay.addColorStop(1, 'rgba(255, 250, 220, 0)')
+  g.fillStyle = vRay
+  g.beginPath()
+  g.ellipse(cx, starY, 3.6, 125, 0, 0, Math.PI * 2)
+  g.fill()
+
+  for (const ang of [Math.PI * 0.25, -Math.PI * 0.25]) {
+    g.save()
+    g.translate(cx, starY)
+    g.rotate(ang)
+    const dRay = g.createLinearGradient(-72, 0, 72, 0)
+    dRay.addColorStop(0, 'rgba(255, 245, 195, 0)')
+    dRay.addColorStop(0.5, 'rgba(255, 255, 245, 0.92)')
+    dRay.addColorStop(1, 'rgba(255, 245, 195, 0)')
+    g.fillStyle = dRay
+    g.beginPath()
+    g.ellipse(0, 0, 72, 2.2, 0, 0, Math.PI * 2)
+    g.fill()
+    g.restore()
+  }
+
+  g.fillStyle = '#ffffff'
+  g.beginPath()
+  g.arc(cx, starY, 13, 0, Math.PI * 2)
+  g.fill()
+  g.restore()
+
+  return c
+}
+
 function drawElfCanvas(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -682,6 +1084,7 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
     s5Fg: HTMLCanvasElement | null
     s6Bg: HTMLCanvasElement | null
     s6Tree: HTMLCanvasElement | null
+    s6MovieTree: HTMLCanvasElement | null
   }
 
   const assets: BakedAssets = {
@@ -712,6 +1115,7 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
     s5Fg: null,
     s6Bg: null,
     s6Tree: null,
+    s6MovieTree: null,
   }
 
   const bake = (node: SVGElement, themeCss: string, vb: [number, number, number, number]) =>
@@ -1652,7 +2056,7 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
     buf.appendChild(elSVG('circle', { cx: -5, cy: -40, r: 12, fill: 'url(#peWarmHalo)', opacity: 0.5 }))
     s6Bg.appendChild(buf)
 
-    // Scene 06 Foreground platform + Hero Advent Tree
+    // Scene 06 Foreground platform & snow strip (the colossal golden movie tree is baked on Canvas in s6MovieTree)
     const s6Tree = elSVG('g')
     s6Tree.appendChild(elSVG('rect', { x: 0, y: RAIL_Y6 + 16, width: 1520, height: 26, fill: '#526074' }))
     s6Tree.appendChild(elSVG('rect', { x: 0, y: RAIL_Y6 + 14, width: 1520, height: 4, fill: '#fde047', opacity: 0.55 }))
@@ -1668,123 +2072,6 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
       for (let i = 0; i < 80; i++) glints += `M${f1(rS() * 1920)},${f1(RAIL_Y6 + 48 + rS() * 80)} h1.7 v1.7 h-1.7 Z `
       s6Tree.appendChild(elSVG('path', { d: glints, fill: '#ffffff', opacity: 0.7 }))
     }
-    const th = elSVG('g', { transform: 'translate(1660, 1024)' })
-    // Ground shadow + grand golden radiance behind the towering North Pole Christmas Tree
-    th.appendChild(elSVG('ellipse', { cx: 0, cy: 10, rx: 220, ry: 26, fill: '#09111e', opacity: 0.42 }))
-    th.appendChild(elSVG('circle', { cx: 0, cy: -280, r: 340, fill: 'url(#peWarmHalo)', opacity: 0.44 }))
-    th.appendChild(elSVG('circle', { cx: 0, cy: -265, r: 220, fill: 'url(#peWarmHalo)', opacity: 0.52 }))
-    th.appendChild(elSVG('rect', { x: -24, y: -56, width: 48, height: 64, rx: 5, fill: '#4a2811', stroke: '#78350f', 'stroke-width': 2 }))
-    // 6 lush towering tiers (~560px tall!) with warm golden-frosted snow rims
-    const treeTiers = [
-      { top: -555, bot: -425, hw: 86, fill: '#14532d' },
-      { top: -468, bot: -332, hw: 118, fill: '#166534' },
-      { top: -380, bot: -242, hw: 148, fill: '#15803d' },
-      { top: -292, bot: -156, hw: 176, fill: '#166534' },
-      { top: -206, bot: -78, hw: 202, fill: '#15803d' },
-      { top: -128, bot: -12, hw: 226, fill: '#14532d' },
-    ]
-    treeTiers.forEach((tr) => {
-      th.appendChild(elSVG('path', {
-        d: `M0,${tr.top} Q${-tr.hw * 0.44},${(tr.top + tr.bot) / 2} ${-tr.hw},${tr.bot} Q0,${tr.bot + 20} ${tr.hw},${tr.bot} Q${tr.hw * 0.44},${(tr.top + tr.bot) / 2} 0,${tr.top} Z`,
-        fill: tr.fill,
-      }))
-      // Warm golden-lit foliage highlight along the center-left boughs
-      th.appendChild(elSVG('path', {
-        d: `M0,${tr.top + 8} Q${-tr.hw * 0.3},${(tr.top + tr.bot) / 2} ${-tr.hw * 0.72},${tr.bot - 4} Q0,${tr.bot + 10} ${tr.hw * 0.65},${tr.bot - 6} Z`,
-        fill: '#facc15',
-        opacity: 0.14,
-      }))
-      // Frosted snow + champagne-gold rim
-      th.appendChild(elSVG('path', {
-        d: `M${-tr.hw + 10},${tr.bot - 2} Q0,${tr.bot + 14} ${tr.hw - 10},${tr.bot - 2}`,
-        stroke: '#fef9c3',
-        'stroke-width': 6.5,
-        'stroke-linecap': 'round',
-        fill: 'none',
-        opacity: 0.85,
-      }))
-    })
-    // Rich sweeping metallic gold garlands + shimmering gold bead strings across all 6 tiers
-    const garlands = [
-      { y: -445, x: 64, sag: 22 },
-      { y: -358, x: 96, sag: 30 },
-      { y: -268, x: 126, sag: 38 },
-      { y: -182, x: 154, sag: 44 },
-      { y: -102, x: 180, sag: 50 },
-      { y: -34, x: 202, sag: 52 },
-    ]
-    garlands.forEach((g) => {
-      th.appendChild(elSVG('path', {
-        d: `M${-g.x},${g.y} Q0,${g.y + g.sag} ${g.x},${g.y}`,
-        stroke: '#f59e0b',
-        'stroke-width': 5.8,
-        'stroke-linecap': 'round',
-        fill: 'none',
-        opacity: 0.88,
-      }))
-      th.appendChild(elSVG('path', {
-        d: `M${-g.x},${g.y} Q0,${g.y + g.sag} ${g.x},${g.y}`,
-        stroke: '#fef08a',
-        'stroke-width': 2.8,
-        'stroke-dasharray': '4 7',
-        'stroke-linecap': 'round',
-        fill: 'none',
-      }))
-    })
-    // Dense golden & champagne baubles + warm golden fairy lights
-    const goldRnd = mulberry(7777)
-    const goldPalette = ['#facc15', '#fde047', '#f59e0b', '#fef08a', '#fbbf24', '#ef4444']
-    for (let i = 0; i < 64; i++) {
-      const f = Math.pow(goldRnd(), 0.72) // denser toward lower wider boughs
-      const oy = -525 + f * 498
-      const maxX = 24 + f * 182
-      const ox = (goldRnd() * 2 - 1) * maxX
-      const isBauble = i % 2 === 0
-      const col = goldPalette[i % goldPalette.length]
-      const rad = isBauble ? 5.5 + goldRnd() * 4.2 : 2.6 + goldRnd() * 1.8
-      th.appendChild(elSVG('circle', { cx: f1(ox), cy: f1(oy), r: f1(rad * 2.4), fill: '#fef08a', opacity: isBauble ? 0.24 : 0.42 }))
-      th.appendChild(elSVG('circle', { cx: f1(ox), cy: f1(oy), r: f1(rad), fill: col }))
-      th.appendChild(elSVG('circle', { cx: f1(ox - rad * 0.3), cy: f1(oy - rad * 0.3), r: f1(rad * 0.36), fill: '#ffffff', opacity: 0.88 }))
-    }
-    // Advent ornaments scaled onto the bigger tree as golden-rimmed jewels
-    REL_TREE_ORNAMENTS.slice(0, st.ornamentCount).forEach(([ox, oy, col, rad]) => {
-      const sx = ox * 1.48
-      const sy = oy * 1.72
-      const sr = rad * 1.32
-      th.appendChild(elSVG('circle', { cx: f1(sx), cy: f1(sy), r: f1(sr * 2.1), fill: '#fde047', opacity: 0.25 }))
-      th.appendChild(elSVG('circle', { cx: f1(sx), cy: f1(sy), r: f1(sr), fill: col, stroke: '#fef08a', 'stroke-width': 1.2 }))
-      th.appendChild(elSVG('circle', { cx: f1(sx - sr * 0.3), cy: f1(sy - sr * 0.3), r: f1(sr * 0.32), fill: '#fff', opacity: 0.85 }))
-    })
-    // Giant radiant golden starburst topper
-    const starG = elSVG('g', { transform: 'translate(0, -572)' })
-    starG.appendChild(elSVG('circle', { r: 95, fill: 'url(#peWarmHalo)', opacity: 0.92 }))
-    starG.appendChild(elSVG('circle', { r: 54, fill: '#fef08a', opacity: 0.36 }))
-    // 8-point golden sunburst rays behind the main star
-    starG.appendChild(elSVG('path', {
-      d: 'M0,-52 L6,-12 L38,-36 L14,-6 L52,0 L14,6 L38,36 L6,12 L0,52 L-6,12 L-38,36 L-14,6 L-52,0 L-14,-6 L-38,-36 L-6,-12 Z',
-      fill: '#fef9c3',
-      opacity: 0.85,
-    }))
-    starG.appendChild(elSVG('polygon', {
-      points: '0,-34 8.5,-10 34,-10 13,5 21,30 0,15 -21,30 -13,5 -34,-10 -8.5,-10',
-      fill: '#fef08a',
-      stroke: '#f59e0b',
-      'stroke-width': 2.2,
-    }))
-    starG.appendChild(elSVG('circle', { r: 8, fill: '#ffffff', opacity: 0.9 }))
-    th.appendChild(starG)
-    // Festive wrapped gifts under the grand tree
-    {
-      const pg = elSVG('g', { transform: 'translate(-135, -34)' })
-      pg.appendChild(elSVG('rect', { x: 0, y: 4, width: 44, height: 34, rx: 4, fill: '#dc2626', stroke: '#fef08a', 'stroke-width': 1.2 }))
-      pg.appendChild(elSVG('rect', { x: 18, y: 4, width: 8, height: 34, fill: '#fde047' }))
-      pg.appendChild(elSVG('rect', { x: 52, y: 10, width: 38, height: 28, rx: 4, fill: '#f59e0b', stroke: '#fef9c3', 'stroke-width': 1.2 }))
-      pg.appendChild(elSVG('rect', { x: 67, y: 10, width: 8, height: 28, fill: '#fef9c3' }))
-      pg.appendChild(elSVG('rect', { x: 185, y: 6, width: 46, height: 32, rx: 4, fill: '#1d4ed8', stroke: '#fde047', 'stroke-width': 1.2 }))
-      pg.appendChild(elSVG('rect', { x: 204, y: 6, width: 8, height: 32, fill: '#fde047' }))
-      th.appendChild(pg)
-    }
-    s6Tree.appendChild(th)
 
     const results = await Promise.all([
       bake(skyNode, themeCss, [0, 0, 1920, 1080]),
@@ -1812,11 +2099,12 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
       bake(s5Bg, themeCss, [0, 0, 1920, 1080]),
       bake(s5Fg, themeCss, [0, 780, 1920, 24]),
       bake(s6Bg, themeCss, [0, 0, 1920, 1080]),
-      bake(s6Tree, themeCss, [0, 260, 1920, 820]),
+      bake(s6Tree, themeCss, [0, 950, 1920, 130]),
     ])
 
     if (destroyed || myGen !== bakeGen) return
     assets.grade = buildGradeCanvas(st.phase, renderScale)
+    assets.s6MovieTree = buildMovieChristmasTreeCanvas(st.phase, renderScale)
     ;[
       assets.skyBase,
       assets.auroraGlow,
@@ -2020,14 +2308,14 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
     { baseX: 1790, y: 1020, scale: 1.12, speed: 56, facingRight: true, phase: 5.2 },
   ]
 
-  // Live shimmering golden tree twinkles for North Pole Grand Station
-  const s6TreeTwinkles = Array.from({ length: isAndroid ? 20 : 38 }, (_, i) => {
+  // Live shimmering 4-point optical diffraction cross-stars across the movie Christmas tree
+  const s6TreeTwinkles = Array.from({ length: isAndroid ? 28 : 48 }, (_, i) => {
     const r = mulberry(9100 + i * 17)
-    const f = Math.pow(r(), 0.78)
-    const y = 485 + f * 510
-    const maxW = 28 + f * 185
-    const x = 1660 + (r() * 2 - 1) * maxW
-    return { x, y, r: 2.4 + r() * 3.2, w: 2.2 + r() * 3.8, ph: r() * Math.PI * 2 }
+    const f = Math.pow(r(), 0.72)
+    const y = 415 + f * 595
+    const maxW = 10 + Math.pow(f, 0.92) * 174
+    const x = 1655 + (r() * 2 - 1) * maxW
+    return { x, y, r: 2.0 + r() * 2.6, arm: 10 + r() * 18, w: 2.0 + r() * 3.6, ph: r() * Math.PI * 2 }
   })
 
   // =========================================================================
@@ -2594,26 +2882,61 @@ export function mountPolarExpress(host: HTMLElement, options: PolarExpressEngine
 
       if (assets.s6Bg) c.drawImage(assets.s6Bg, 0, 0, 1920, 1080)
       drawTrainAt(c, 0, RAIL_Y, S, 0, x, s6Dist, !arriving)
-      if (assets.s6Tree) c.drawImage(assets.s6Tree, 0, 260, 1920, 820)
+      if (assets.s6Tree) c.drawImage(assets.s6Tree, 0, 950, 1920, 130)
+      if (assets.s6MovieTree) c.drawImage(assets.s6MovieTree, 1260, 220, 660, 860)
       drawSparkleList(c, s6Sparkles, tSec)
 
-      // Live shimmering golden lights & starburst pulse across the towering North Pole Christmas tree
+      // Live breathing white-gold 4-point optical diffraction cross-stars + summit star pulse
       c.save()
       c.globalCompositeOperation = 'lighter'
       for (const tw of s6TreeTwinkles) {
         const pulse = 0.5 + 0.5 * Math.sin(tSec * tw.w + tw.ph)
-        const alpha = 0.25 + pulse * pulse * 0.72
-        c.fillStyle = `rgba(254, 240, 138, ${alpha.toFixed(3)})`
+        const p2 = pulse * pulse
+        const alpha = 0.22 + p2 * 0.76
+        c.fillStyle = `rgba(255, 250, 210, ${alpha.toFixed(3)})`
         c.beginPath()
-        c.arc(tw.x, tw.y, tw.r * (0.8 + pulse * 0.6), 0, Math.PI * 2)
+        c.arc(tw.x, tw.y, tw.r * (0.75 + pulse * 0.65), 0, Math.PI * 2)
         c.fill()
-        if (pulse > 0.78) {
-          const arm = tw.r * 3.2
-          c.fillStyle = `rgba(255, 251, 235, ${((pulse - 0.78) * 3.8).toFixed(3)})`
-          c.fillRect(tw.x - arm, tw.y - 0.8, arm * 2, 1.6)
-          c.fillRect(tw.x - 0.8, tw.y - arm, 1.6, arm * 2)
+        if (pulse > 0.55) {
+          const arm = tw.arm * (0.5 + p2 * 0.85)
+          const fa = ((pulse - 0.55) / 0.45) * 0.88
+          c.fillStyle = `rgba(255, 253, 240, ${fa.toFixed(3)})`
+          // Tapered diamond 4-point diffraction star (razor-fine tips, no hard rectangle ends)
+          c.beginPath()
+          c.moveTo(tw.x - arm, tw.y)
+          c.lineTo(tw.x, tw.y - 1.1)
+          c.lineTo(tw.x + arm, tw.y)
+          c.lineTo(tw.x, tw.y + 1.1)
+          c.closePath()
+          c.fill()
+          c.beginPath()
+          c.moveTo(tw.x, tw.y - arm * 0.85)
+          c.lineTo(tw.x + 1.1, tw.y)
+          c.lineTo(tw.x, tw.y + arm * 0.85)
+          c.lineTo(tw.x - 1.1, tw.y)
+          c.closePath()
+          c.fill()
         }
       }
+      // Subtle living shimmer pulse on the North Pole summit star (tapered diamond rays)
+      const starPulse = 0.5 + 0.5 * Math.sin(tSec * 2.8)
+      const sArmH = 145 + starPulse * 58
+      const sArmV = 98 + starPulse * 38
+      c.fillStyle = `rgba(255, 253, 238, ${(0.28 + starPulse * 0.36).toFixed(3)})`
+      c.beginPath()
+      c.moveTo(1655 - sArmH, 387)
+      c.lineTo(1655, 384.5)
+      c.lineTo(1655 + sArmH, 387)
+      c.lineTo(1655, 389.5)
+      c.closePath()
+      c.fill()
+      c.beginPath()
+      c.moveTo(1655, 387 - sArmV)
+      c.lineTo(1657.2, 387)
+      c.lineTo(1655, 387 + sArmV)
+      c.lineTo(1652.8, 387)
+      c.closePath()
+      c.fill()
       c.restore()
 
       // Cheerful North Pole elves walking alongside the arriving train & cheering at the platform
