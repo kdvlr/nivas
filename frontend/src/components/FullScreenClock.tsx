@@ -834,36 +834,20 @@ export default function FullScreenClock({ now, onDismiss }: FullScreenClockProps
             {dateText}
           </div>
 
-          <div className="mt-6 md:mt-8 flex flex-wrap items-center justify-center gap-3">
-            <button
-              type="button"
-              onClick={(e) => handleStartQuiz(e, 'normal')}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-base md:text-lg font-bold cursor-pointer transition-all duration-200 hover:scale-[1.04] active:scale-[0.96] focus:outline-none"
-              style={{
-                background: 'var(--sc)',
-                color: 'var(--on-surface)',
-                border: '1px solid var(--outline-var)',
-                boxShadow: 'var(--shadow-1)',
-              }}
-            >
-              <span>🎯</span>
-              <span>Quiz Mode</span>
-            </button>
-            <button
-              type="button"
-              onClick={(e) => handleStartQuiz(e, 'hard')}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-base md:text-lg font-bold cursor-pointer transition-all duration-200 hover:scale-[1.04] active:scale-[0.96] focus:outline-none"
-              style={{
-                background: 'var(--sc)',
-                color: 'var(--on-surface)',
-                border: '1px solid var(--outline-var)',
-                boxShadow: 'var(--shadow-1)',
-              }}
-            >
-              <span>🔥</span>
-              <span>Hard Quiz</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={(e) => handleStartQuiz(e, 'normal')}
+            className="mt-6 md:mt-8 inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-base md:text-lg font-bold cursor-pointer transition-all duration-200 hover:scale-[1.04] active:scale-[0.96] focus:outline-none"
+            style={{
+              background: 'var(--sc)',
+              color: 'var(--on-surface)',
+              border: '1px solid var(--outline-var)',
+              boxShadow: 'var(--shadow-1)',
+            }}
+          >
+            <span>🎯</span>
+            <span>Quiz Mode</span>
+          </button>
         </div>
       )}
     </div>
