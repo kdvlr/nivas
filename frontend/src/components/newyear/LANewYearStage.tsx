@@ -1,11 +1,9 @@
 import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { getQueryParam } from '../sky/queryParam'
 import type { SkyPhase } from '../sky/skyEngine'
+import { LA_PLATES } from './cinematic/sceneConfigs'
 
-const SantaMonicaPier3D = lazy(() => import('./SantaMonicaPier3D'))
-const GriffithHollywood3D = lazy(() => import('./GriffithHollywood3D'))
-const DowntownLA3D = lazy(() => import('./DowntownLA3D'))
-const RoseParadeLA3D = lazy(() => import('./RoseParadeLA3D'))
+const CinematicPlateScene = lazy(() => import('./cinematic/CinematicPlateScene'))
 
 export interface LANewYearStageProps {
   phase: SkyPhase
@@ -112,40 +110,16 @@ function LANewYearStageInner({ phase, paused, isNewYearsDay = false }: LANewYear
         style={{ zIndex: 1, background: stageBg }}
         aria-hidden="true"
       >
-        {/* Strictly mount ONE 3D WebGL scene at a time so Android WebView stays within context limits */}
+        {/* Strictly mount ONE WebGL canvas at a time so Android WebView stays within context limits */}
         <Suspense fallback={null}>
-          {sceneIdx === 0 && (
-            <SantaMonicaPier3D
-              phase={phase}
-              paused={paused}
-              isNewYearsDay={isNewYearsDay}
-              onSceneComplete={handleSceneComplete}
-            />
-          )}
-          {sceneIdx === 1 && (
-            <GriffithHollywood3D
-              phase={phase}
-              paused={paused}
-              isNewYearsDay={isNewYearsDay}
-              onSceneComplete={handleSceneComplete}
-            />
-          )}
-          {sceneIdx === 2 && (
-            <DowntownLA3D
-              phase={phase}
-              paused={paused}
-              isNewYearsDay={isNewYearsDay}
-              onSceneComplete={handleSceneComplete}
-            />
-          )}
-          {sceneIdx === 3 && (
-            <RoseParadeLA3D
-              phase={phase}
-              paused={paused}
-              isNewYearsDay={isNewYearsDay}
-              onSceneComplete={handleSceneComplete}
-            />
-          )}
+          <CinematicPlateScene
+            key={activeScene.id}
+            config={LA_PLATES[sceneIdx] ?? LA_PLATES[0]}
+            phase={phase}
+            paused={paused}
+            isNewYearsDay={isNewYearsDay}
+            onSceneComplete={handleSceneComplete}
+          />
         </Suspense>
 
         {/* Soft Golden-Twilight Scene Transition Veil */}
