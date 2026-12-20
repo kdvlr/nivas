@@ -80,6 +80,26 @@ export function isChristmasDayActive(
   return decemberDayOfMonth(d, forcedDay) === 25
 }
 
+/**
+ * True during the off-duty / tired elf period (Dec 25–30 inclusive) or explicit
+ * preview overrides (?holiday=christmas, ?holiday=dec26, ?holiday=tiredelves).
+ * Dec 1–24 are busy Scout Elves; Dec 25–30 are tired, napping, cocoa-sipping elves.
+ */
+export function isOffDutyElfPeriod(
+  d: Date,
+  forcedDay?: number | null,
+  forcedOverride?: string | null,
+): boolean {
+  const o = forcedOverride?.toLowerCase()
+  if (o === 'xmaseve' || o === 'christmaseve') return false
+  if (o === 'christmas' || o === 'santa' || o === 'dec25' || o === 'dec26' || o === 'tiredelves') return true
+  if (typeof forcedDay === 'number' && Number.isFinite(forcedDay)) {
+    const day = Math.floor(forcedDay)
+    return day >= 25 && day <= 30
+  }
+  return d.getMonth() === 11 && d.getDate() >= 25 && d.getDate() <= 30
+}
+
 /** Maps local evening hour (17..23) on Christmas Eve to Santa's 7-stop world route. */
 export function getSantaRouteStop(d: Date, forcedHour?: number | null): SantaRouteStop {
   const hour = typeof forcedHour === 'number' && Number.isFinite(forcedHour) ? forcedHour : d.getHours()

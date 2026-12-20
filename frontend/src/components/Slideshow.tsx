@@ -9,6 +9,7 @@ import { WoodlandBackdrop } from './fall/WoodlandBackdrop'
 import { WoodlandStage, GratitudeNote } from './fall/WoodlandStage'
 import { HarvestExpressStage } from './thanksgiving/HarvestExpressStage'
 import { PolarExpressStage } from './winter/PolarExpressStage'
+import { LANewYearStage } from './newyear/LANewYearStage'
 import {
   ChristmasRibbon,
   GingerbreadTopper,
@@ -22,8 +23,8 @@ import {
   ChristmasTopElfMode,
   christmasPhotoYear,
   computeDailyChoresComplete,
-  isChristmasDayActive,
   isChristmasEveEvening,
+  isOffDutyElfPeriod,
   pickBottomElfLeftPercent,
   pickChristmasTopElfMode,
   pickFrameElfPlacement,
@@ -792,8 +793,8 @@ function NewYearBallDropTopper({ seed = 0 }: { seed?: number }) {
 
   return (
     <svg
-      width="116"
-      height="184"
+      width="70"
+      height="112"
       viewBox="0 0 96 155"
       className="pointer-events-none filter drop-shadow-[0_6px_16px_rgba(0,0,0,0.35)]"
       aria-hidden="true"
@@ -6303,11 +6304,11 @@ function PhotoRig({ item, phase, kind, index, pair, pairIdx, quality, videoActiv
 
   const forcedDecDayRaw = getQueryParam('decday')
   const forcedDecDay = forcedDecDayRaw !== null && forcedDecDayRaw !== '' ? Number(forcedDecDayRaw) : null
-  const isXmasDay = isChristmasDayActive(seasonalNow, forcedDecDay, getHolidayOverride())
+  const isOffDutyElf = isOffDutyElfPeriod(seasonalNow, forcedDecDay, getHolidayOverride())
   const hasFrameElf = isElfSeason(seasonalNow) && !isNewYearSeason(seasonalNow)
   const seedOffset = seed + pairIdx * 3 + index
-  const elfPlacement = hasFrameElf ? pickFrameElfPlacement(seedOffset, getQueryParam('elfpos'), isXmasDay) : 'none'
-  const topElfChristmasMode = isXmasDay ? pickChristmasTopElfMode(seedOffset, getQueryParam('elfmode')) : null
+  const elfPlacement = hasFrameElf ? pickFrameElfPlacement(seedOffset, getQueryParam('elfpos'), isOffDutyElf) : 'none'
+  const topElfChristmasMode = isOffDutyElf ? pickChristmasTopElfMode(seedOffset, getQueryParam('elfmode')) : null
   const elfSlot = Math.abs(Math.trunc(seedOffset / 3)) % 3
   const topElfPosClass = elfSlot === 0 ? 'left-6' : elfSlot === 1 ? 'left-1/2 -translate-x-1/2' : 'right-6'
   const elfFlip = elfSlot === 0
@@ -6392,7 +6393,7 @@ function PhotoRig({ item, phase, kind, index, pair, pairIdx, quality, videoActiv
             posClass={elfPlacement === 'bottom' ? bottomElfPosClass : sideElfPosClass}
             leftPercent={elfPlacement === 'bottom' ? bottomElfLeftPercent : undefined}
             startleParam={getQueryParam('elfphase')}
-            isChristmasDay={isXmasDay}
+            isChristmasDay={isOffDutyElf}
           />
         )}
       </div>
@@ -6450,7 +6451,7 @@ function PhotoRig({ item, phase, kind, index, pair, pairIdx, quality, videoActiv
     }
   } else if (isNewYearSeason(seasonalNow)) {
     topElement = (
-      <div className="absolute bottom-[calc(100%-14px)] pointer-events-none select-none z-10">
+      <div className="absolute bottom-[calc(100%-22px)] pointer-events-none select-none z-10">
         <NewYearBallDropTopper seed={seedOffset} />
       </div>
     )
@@ -6652,6 +6653,7 @@ export default function Slideshow({
   const thanksgivingExpress = isThanksgivingWeek(seasonalDate)
   const autumnScene = isAutumnScene(seasonalDate) && !thanksgivingExpress
   const winterVillage = isChristmasSeason(seasonalDate) && !thanksgivingExpress && !autumnScene
+  const laNewYear = isNewYearSeason(seasonalDate) && !winterVillage && !thanksgivingExpress && !autumnScene
   const { data: gratitudeData } = useData<{ notes: GratitudeNote[] }>('/api/setup/gratitude', ['gratitude'])
   const gratitudeNotes = useMemo(() => (autumnScene ? gratitudeData?.notes ?? [] : []), [autumnScene, gratitudeData])
   // Live daily chores status for the December Eiffel Tower Christmas Tree shimmer!
@@ -6730,8 +6732,8 @@ export default function Slideshow({
     }
   }, [])
 
-  const starsHidden = autumnScene || thanksgivingExpress || winterVillage
-  const fxHidden = thanksgivingExpress && kind !== 'rainy' && kind !== 'stormy' && kind !== 'snowy'
+  const starsHidden = autumnScene || thanksgivingExpress || winterVillage || laNewYear
+  const fxHidden = (thanksgivingExpress || laNewYear) && kind !== 'rainy' && kind !== 'stormy' && kind !== 'snowy'
   const starsHiddenRef = useRef(starsHidden)
   starsHiddenRef.current = starsHidden
   const fxHiddenRef = useRef(fxHidden)
@@ -6910,8 +6912,8 @@ export default function Slideshow({
   }, [currentIdx, slides.length, quality])
 
   // Live FPS / frame-time beacon for Apolosign kiosk (or ?telemetry=1), zero React re-renders
-  const telemetryMetaRef = useRef({ quality, winterVillage, autumnScene, thanksgivingExpress, shimmer: dailyChoresStatus.allDone })
-  telemetryMetaRef.current = { quality, winterVillage, autumnScene, thanksgivingExpress, shimmer: dailyChoresStatus.allDone }
+  const telemetryMetaRef = useRef({ quality, winterVillage, laNewYear, autumnScene, thanksgivingExpress, shimmer: dailyChoresStatus.allDone })
+  telemetryMetaRef.current = { quality, winterVillage, laNewYear, autumnScene, thanksgivingExpress, shimmer: dailyChoresStatus.allDone }
 
   useEffect(() => {
     if (hidden) return
@@ -6941,9 +6943,11 @@ export default function Slideshow({
       const jankFrames = sorted.filter((d) => d > 33.3).length
       const meta = telemetryMetaRef.current
       const polarEl = document.querySelector<HTMLElement>('[data-polar-scene]')
+      const laEl = document.querySelector<HTMLElement>('[data-la-scene]')
       const sceneLabel =
         polarEl?.dataset.polarScene ??
-        (meta.thanksgivingExpress ? 'thanksgiving-express' : meta.autumnScene ? 'autumn' : meta.winterVillage ? 'winter' : 'slideshow')
+        laEl?.dataset.laScene ??
+        (meta.laNewYear ? 'la-newyear' : meta.thanksgivingExpress ? 'thanksgiving-express' : meta.autumnScene ? 'autumn' : meta.winterVillage ? 'winter' : 'slideshow')
       const shimmerActive = polarEl ? polarEl.dataset.polarShimmer === '1' : meta.shimmer
       const heapRaw = (performance as any)?.memory?.usedJSHeapSize
       const payload = {
@@ -7228,12 +7232,12 @@ export default function Slideshow({
         style={{ background: 'radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,0.26) 100%)' }}
       />
 
-      {!autumnScene && !thanksgivingExpress && !winterVillage && <MemoCelestialGlow phase={phase} kind={kind} />}
+      {!autumnScene && !thanksgivingExpress && !winterVillage && !laNewYear && <MemoCelestialGlow phase={phase} kind={kind} />}
 
-      {/* Stars + shooting stars (behind photos; woodland, Harvest Express & Winter Village paint their own sky) */}
-      <canvas ref={starRef} className={`absolute inset-0 w-full h-full pointer-events-none ${autumnScene || thanksgivingExpress || winterVillage ? 'hidden' : ''}`} />
+      {/* Stars + shooting stars (behind photos; woodland, Harvest Express, Winter Village & LA New Year paint their own sky) */}
+      <canvas ref={starRef} className={`absolute inset-0 w-full h-full pointer-events-none ${starsHidden ? 'hidden' : ''}`} />
 
-      {!autumnScene && !thanksgivingExpress && !winterVillage && <MemoCloudLayer phase={phase} kind={kind} quality={quality} />}
+      {!autumnScene && !thanksgivingExpress && !winterVillage && !laNewYear && <MemoCloudLayer phase={phase} kind={kind} quality={quality} />}
 
       {/* Thanksgiving Week Coast-to-Coast Harvest Express Stage */}
       {thanksgivingExpress && (
@@ -7257,6 +7261,15 @@ export default function Slideshow({
         />
       )}
 
+      {/* LA New Year Trip 4-Landmark 3D Pixar Stage (Dec 31–Jan 2) */}
+      {laNewYear && (
+        <LANewYearStage
+          phase={phase}
+          paused={!!skyState.paused}
+          isNewYearsDay={isNewYearsDay(seasonalDate)}
+        />
+      )}
+
       {/* November Storybook Woodland Backdrop (behind photos) */}
       {autumnScene && (
         <WoodlandBackdrop
@@ -7277,7 +7290,7 @@ export default function Slideshow({
       )}
 
       {/* Background delights & distant bats (flying behind photos) */}
-      <canvas ref={bgFxRef} className={`absolute inset-0 w-full h-full pointer-events-none ${thanksgivingExpress || winterVillage ? 'hidden' : ''}`} />
+      <canvas ref={bgFxRef} className={`absolute inset-0 w-full h-full pointer-events-none ${thanksgivingExpress || winterVillage || laNewYear ? 'hidden' : ''}`} />
 
       {/* Photos. Plain sync presence: every layer here is already absolutely
           positioned, so popLayout's layout projection was measuring for
@@ -7286,7 +7299,7 @@ export default function Slideshow({
         {showPhotos && activeSlide && <motion.div
           key={activeSlide.id}
           className={`absolute inset-0 pointer-events-none flex items-center justify-center ${
-            thanksgivingExpress || winterVillage
+            thanksgivingExpress || winterVillage || laNewYear
               ? 'gap-8 px-10 pt-[4vh] pb-[24vh]'
               : 'gap-12 p-10'
           }`}
@@ -7305,7 +7318,7 @@ export default function Slideshow({
               quality={quality}
               videoActive={activeVideoSlot === idx}
               seasonalDate={seasonalDate}
-              compactStage={winterVillage}
+              compactStage={winterVillage || laNewYear}
               onOpenVideo={setSelectedVideo}
             />
           ))}
@@ -7315,9 +7328,7 @@ export default function Slideshow({
       {/* Weather + delights (rain, snow, fireflies, birds — in front of photos) */}
       <canvas
         ref={fxRef}
-        className={`absolute inset-0 w-full h-full pointer-events-none ${
-          thanksgivingExpress && kind !== 'rainy' && kind !== 'stormy' && kind !== 'snowy' ? 'hidden' : ''
-        }`}
+        className={`absolute inset-0 w-full h-full pointer-events-none ${fxHidden ? 'hidden' : ''}`}
         style={{ zIndex: isDiwaliSeason(seasonalDate) ? 26 : 20 }}
       />
 
@@ -7378,10 +7389,10 @@ export default function Slideshow({
 
       {/* Swara's Grand Birthday Fanfare & Confetti Blast is handled globally in App.tsx */}
 
-      {/* Holiday Delights (Scout Elf visits, Dec 1-25 — reveals Nice List on Christmas Day!) */}
+      {/* Holiday Delights (Scout Elf visits Dec 1–24; tired / off-duty elves Dec 25–30) */}
       {isElfSeason(seasonalDate) && !isNewYearSeason(seasonalDate) && (
         <MemoRunningElf
-          isChristmasDay={isChristmasDayActive(
+          isChristmasDay={isOffDutyElfPeriod(
             seasonalDate,
             (() => {
               const raw = getQueryParam('decday')
@@ -7502,7 +7513,7 @@ export default function Slideshow({
         </div>
       )}
 
-      {!thanksgivingExpress && !winterVillage && (
+      {!thanksgivingExpress && !winterVillage && !laNewYear && (
         <div className="absolute bottom-6 left-6 text-white/35 text-xs font-light tracking-wider z-30 pointer-events-none">
           Tap screen to return
         </div>

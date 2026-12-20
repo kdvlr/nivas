@@ -9,10 +9,17 @@ import {
   getSantaRouteStop,
   isChristmasDayActive,
   isChristmasEveEvening,
+  isOffDutyElfPeriod,
   pickBottomElfLeftPercent,
   pickChristmasTopElfMode,
   pickFrameElfPlacement,
 } from './decemberMagic.ts'
+import {
+  isChristmasSeason,
+  isElfSeason,
+  isNewYearSeason,
+  isNewYearsDay,
+} from '../components/sky/queryParam.ts'
 
 describe('December & Christmas slideshow helpers', () => {
   it('grows ornaments from 1 on Dec 1 to 24 on Dec 24 and Dec 25', () => {
@@ -125,5 +132,53 @@ describe('December & Christmas slideshow helpers', () => {
     assert.equal(pickChristmasTopElfMode(1, 'sleeping'), 'sleeping')
     assert.equal(pickChristmasTopElfMode(0, 'lying'), 'lying')
     assert.equal(pickChristmasTopElfMode(3, 'cocoa'), 'cocoa')
+  })
+
+  it('keeps off-duty tired elves active Dec 25-30 while disabling Polar Express on Dec 26-30, then switches to LA New Year Dec 31-Jan 2', () => {
+    const dec24 = new Date(2026, 11, 24, 12, 0)
+    const dec25 = new Date(2026, 11, 25, 12, 0)
+    const dec26 = new Date(2026, 11, 26, 12, 0)
+    const dec30 = new Date(2026, 11, 30, 23, 0)
+    const dec31 = new Date(2026, 11, 31, 12, 0)
+    const jan1 = new Date(2027, 0, 1, 12, 0)
+    const jan2 = new Date(2027, 0, 2, 12, 0)
+    const jan3 = new Date(2027, 0, 3, 12, 0)
+
+    // Dec 24: busy Scout Elves + Christmas season
+    assert.equal(isChristmasSeason(dec24), true)
+    assert.equal(isElfSeason(dec24), true)
+    assert.equal(isOffDutyElfPeriod(dec24), false)
+    assert.equal(isNewYearSeason(dec24), false)
+
+    // Dec 25: Christmas Day + off-duty elves
+    assert.equal(isChristmasSeason(dec25), true)
+    assert.equal(isElfSeason(dec25), true)
+    assert.equal(isOffDutyElfPeriod(dec25), true)
+    assert.equal(isNewYearSeason(dec25), false)
+
+    // Dec 26 - Dec 30: Polar Express OFF, tired/off-duty elves ON, LA New Year OFF
+    for (const d of [dec26, dec30]) {
+      assert.equal(isChristmasSeason(d), false)
+      assert.equal(isElfSeason(d), true)
+      assert.equal(isOffDutyElfPeriod(d), true)
+      assert.equal(isNewYearSeason(d), false)
+    }
+    assert.equal(isOffDutyElfPeriod(dec24, null, 'dec26'), true)
+    assert.equal(isOffDutyElfPeriod(dec24, null, 'tiredelves'), true)
+
+    // Dec 31 - Jan 2: LA New Year ON, Polar Express OFF, elves OFF
+    for (const d of [dec31, jan1, jan2]) {
+      assert.equal(isChristmasSeason(d), false)
+      assert.equal(isElfSeason(d), false)
+      assert.equal(isOffDutyElfPeriod(d), false)
+      assert.equal(isNewYearSeason(d), true)
+    }
+    assert.equal(isNewYearsDay(dec31), false)
+    assert.equal(isNewYearsDay(jan1), true)
+    assert.equal(isNewYearsDay(jan2), false)
+
+    // Jan 3: back to normal
+    assert.equal(isNewYearSeason(jan3), false)
+    assert.equal(isElfSeason(jan3), false)
   })
 })

@@ -81,7 +81,13 @@ export function getSeasonalDate(now: Date = new Date()): Date {
     if (o === 'christmas' || o === 'dec25' || o === 'santa') {
       return new Date(2026, 11, 25)
     }
-    if (o === 'newyear' || o === 'jan1' || o === 'fireworks' || o === 'balldrop' || o === 'nye') {
+    if (o === 'dec26' || o === 'tiredelves') {
+      return new Date(2026, 11, 26)
+    }
+    if (o === 'jan1') {
+      return new Date(2027, 0, 1)
+    }
+    if (o === 'newyear' || o === 'la' || o === 'fireworks' || o === 'balldrop' || o === 'nye') {
       return new Date(2026, 11, 31)
     }
   }
@@ -137,8 +143,8 @@ export function isDecember(d?: Date): boolean {
 export function isChristmasSeason(d?: Date): boolean {
   const date = d ?? getSeasonalDate()
   const override = getHolidayOverride()?.toLowerCase()
-  if (override === 'christmas' || override === 'santa' || override === 'xmaseve' || override === 'christmaseve') return true
-  // Christmas season with string lights & winter village runs Dec 1 through Dec 25 (removed on Dec 26)
+  if (override === 'christmas' || override === 'santa' || override === 'dec25' || override === 'xmaseve' || override === 'christmaseve') return true
+  // Christmas season with string lights & Polar Express runs Dec 1 through Dec 25 (removed on Dec 26)
   return date.getMonth() === 11 && date.getDate() >= 1 && date.getDate() <= 25
 }
 
@@ -152,13 +158,16 @@ export function isElfSeason(d?: Date): boolean {
     override === 'christmaseve' ||
     override === 'christmas' ||
     override === 'santa' ||
+    override === 'dec25' ||
     override === 'xmasday' ||
-    override === 'christmasday'
+    override === 'christmasday' ||
+    override === 'dec26' ||
+    override === 'tiredelves'
   ) {
     return true
   }
-  // Elves run Dec 1 through Dec 25 (off-duty celebration on Christmas Day; removed on Dec 26)
-  return date.getMonth() === 11 && date.getDate() >= 1 && date.getDate() <= 25
+  // Elves run Dec 1 through Dec 30 (Dec 1–24 busy Scout Elves; Dec 25–30 off-duty tired/napping elves; removed Dec 31)
+  return date.getMonth() === 11 && date.getDate() >= 1 && date.getDate() <= 30
 }
 
 export function isChristmasDay(d?: Date): boolean {
@@ -168,15 +177,17 @@ export function isChristmasDay(d?: Date): boolean {
 
 export function isNewYearsDay(d?: Date): boolean {
   const date = d ?? getSeasonalDate()
+  const override = getHolidayOverride()?.toLowerCase()
+  if (override === 'jan1') return true
   return date.getMonth() === 0 && date.getDate() === 1
 }
 
 export function isNewYearSeason(d?: Date): boolean {
   const date = d ?? getSeasonalDate()
   const override = getHolidayOverride()?.toLowerCase()
-  if (override === 'newyear' || override === 'balldrop' || override === 'nye' || override === 'jan1') return true
+  if (override === 'newyear' || override === 'la' || override === 'balldrop' || override === 'nye' || override === 'jan1') return true
   const m = date.getMonth()
   const day = date.getDate()
-  // Dec 26 through Jan 2: New Year celebrations and Ball Drop
-  return (m === 11 && day >= 26) || (m === 0 && day <= 2)
+  // Dec 31 through Jan 2 (inclusive): LA New Year Trip & Ball Drop
+  return (m === 11 && day >= 31) || (m === 0 && day <= 2)
 }
