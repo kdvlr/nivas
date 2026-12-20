@@ -51,13 +51,19 @@ jobs:
             ~/.local/bin/crane
           key: fe-crane-v1-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json') }}
 
-      - name: Set up Python and uv (when backend changed)
+      - name: Cache backend venv (when backend changed)
         if: steps.changes.outputs.backend == 'true'
+        id: cache-be
+        uses: actions/cache@v4
+        with:
+          path: backend/.venv
+          key: be-venv-v1-${{ runner.os }}-${{ hashFiles('backend/pyproject.toml') }}
+
+      - name: Set up uv (when backend venv not cached)
+        if: steps.changes.outputs.backend == 'true' && steps.cache-be.outputs.cache-hit != 'true'
         uses: astral-sh/setup-uv@v6
         with:
-          python-version: "3.12"
-          enable-cache: true
-          cache-dependency-glob: "backend/pyproject.toml"
+          enable-cache: false
 
       - name: Build frontend, run tests, and package OCI app layer
         shell: bash
@@ -75,21 +81,25 @@ jobs:
           ) &
           PID_CRANE=$!
 
-          # Frontend tests + single tsc -b && vite build directly into staging layer
-          (
-            if [ ! -d frontend/node_modules ]; then
-              npm ci --prefix frontend --prefer-offline --no-audit --no-fund
-            fi
-            npm --prefix frontend test -- --run
-            npm --prefix frontend run build -- --outDir /tmp/nivas-layer/app/static --emptyOutDir
-          ) > /tmp/frontend-build.log 2>&1 &
-          PID_FE=$!
+          # Ensure frontend dependencies exist (skipped on cache hit)
+          if [ ! -d frontend/node_modules ]; then
+            npm ci --prefix frontend --prefer-offline --no-audit --no-fund
+          fi
+
+          # Run frontend tests AND production build in parallel!
+          npm --prefix frontend test -- --run > /tmp/frontend-test.log 2>&1 &
+          PID_FE_TEST=$!
+
+          npm --prefix frontend run build -- --outDir /tmp/nivas-layer/app/static --emptyOutDir > /tmp/frontend-build.log 2>&1 &
+          PID_FE_BUILD=$!
 
           # Backend tests (only when backend/ changed; split slow player_engine file in parallel)
           PID_BE=""
           if [ "${{ steps.changes.outputs.backend }}" = "true" ]; then
             (
-              uv sync --project backend --extra dev --frozen --quiet || uv sync --project backend --extra dev --quiet
+              if [ ! -x backend/.venv/bin/pytest ]; then
+                uv sync --project backend --python /usr/bin/python3 --extra dev --frozen --quiet || uv sync --project backend --python /usr/bin/python3 --extra dev --quiet
+              fi
               PYTHONPATH=backend backend/.venv/bin/pytest backend/tests/test_player_engine.py -q > /tmp/be1.log 2>&1 &
               P1=$!
               PYTHONPATH=backend backend/.venv/bin/pytest backend/tests --ignore=backend/tests/test_player_engine.py -q > /tmp/be2.log 2>&1 &
@@ -103,20 +113,24 @@ jobs:
             PID_BE=$!
           fi
 
-          RC_CRANE=0; RC_FE=0; RC_BE=0
+          RC_CRANE=0; RC_FE_TEST=0; RC_FE_BUILD=0; RC_BE=0
           wait "$PID_CRANE" || RC_CRANE=$?
-          wait "$PID_FE" || RC_FE=$?
+          wait "$PID_FE_TEST" || RC_FE_TEST=$?
+          wait "$PID_FE_BUILD" || RC_FE_BUILD=$?
           if [ -n "$PID_BE" ]; then
             wait "$PID_BE" || RC_BE=$?
             echo "::group::Backend tests (exit $RC_BE)"
             cat /tmp/backend-test.log
             echo "::endgroup::"
           fi
-          echo "::group::Frontend tests & build (exit $RC_FE)"
+          echo "::group::Frontend tests (exit $RC_FE_TEST)"
+          cat /tmp/frontend-test.log
+          echo "::endgroup::"
+          echo "::group::Frontend build (exit $RC_FE_BUILD)"
           cat /tmp/frontend-build.log
           echo "::endgroup::"
 
-          if [ "$RC_CRANE" -ne 0 ] || [ "$RC_FE" -ne 0 ] || [ "$RC_BE" -ne 0 ]; then
+          if [ "$RC_CRANE" -ne 0 ] || [ "$RC_FE_TEST" -ne 0 ] || [ "$RC_FE_BUILD" -ne 0 ] || [ "$RC_BE" -ne 0 ]; then
             exit 1
           fi
 
