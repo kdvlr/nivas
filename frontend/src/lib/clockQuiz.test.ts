@@ -70,3 +70,26 @@ test('generateClockQuizQuestion hard mode picks non-cardinal minutes and tight d
     prev = q.answer
   }
 })
+
+test('generateClockQuizQuestion extra-hard mode picks non-cardinal minutes and tight distractors', () => {
+  let seed = 2027
+  const rng = () => {
+    seed = (seed * 1664525 + 1013904223) % 4294967296
+    return seed / 4294967296
+  }
+
+  let prev: string | undefined
+  for (let i = 0; i < 40; i++) {
+    const q = generateClockQuizQuestion(rng, prev, 'extra-hard')
+    assert.ok(q.hour >= 1 && q.hour <= 12)
+    assert.equal(q.minute % 5, 0)
+    assert.notEqual(q.minute % 15, 0)
+    assert.equal(q.options.length, 4)
+    assert.equal(new Set(q.options).size, 4)
+    assert.ok(q.options.includes(q.answer))
+    assert.ok(q.options.includes(formatQuizTime(q.hour, q.minute + 5)))
+    assert.ok(q.options.includes(formatQuizTime(q.hour, q.minute - 5)))
+    if (prev) assert.notEqual(q.answer, prev)
+    prev = q.answer
+  }
+})

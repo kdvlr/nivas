@@ -546,9 +546,11 @@ export default function FullScreenClock({ now, onDismiss }: FullScreenClockProps
   const activeDialMode: ClockDialMode = quizMode
     ? quizPeekNumbers
       ? 'full'
-      : quizDifficulty === 'hard'
-        ? 'cardinal-only'
-        : 'no-numbers'
+      : quizDifficulty === 'extra-hard'
+        ? 'blank'
+        : quizDifficulty === 'hard'
+          ? 'cardinal-only'
+          : 'no-numbers'
     : dialMode
   const hideDigital = dialMode !== 'full'
   const showSecondHand = !quizMode
@@ -668,6 +670,24 @@ export default function FullScreenClock({ now, onDismiss }: FullScreenClockProps
                 }
               >
                 🔥 Hard
+              </button>
+              <button
+                type="button"
+                onClick={(e) => handleSwitchDifficulty(e, 'extra-hard')}
+                className="px-3.5 py-1 rounded-full text-sm md:text-base font-bold cursor-pointer transition-all"
+                style={
+                  quizDifficulty === 'extra-hard'
+                    ? {
+                        background: 'var(--primary)',
+                        color: 'var(--on-primary)',
+                      }
+                    : {
+                        background: 'transparent',
+                        color: 'var(--on-surface-var)',
+                      }
+                }
+              >
+                ⚡ Extra Hard
               </button>
             </div>
             <span
@@ -873,9 +893,11 @@ function ClockFace({
 }) {
   const showNumbers = dialMode === 'full'
   const visibleTicks =
-    dialMode === 'cardinal-only'
-      ? DIAL_TICKS.filter((t) => t.isCardinal)
-      : DIAL_TICKS
+    dialMode === 'blank'
+      ? []
+      : dialMode === 'cardinal-only'
+        ? DIAL_TICKS.filter((t) => t.isCardinal)
+        : DIAL_TICKS
   const hourRot = `rotate(${hourDeg} 220 220)`
   const minRot = `rotate(${minuteDeg} 220 220)`
   const secRot = `rotate(${secondDeg} 220 220)`

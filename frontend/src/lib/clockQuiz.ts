@@ -1,11 +1,12 @@
 /**
  * Pure helper utilities for the interactive Analog Clock & Quiz Mode.
- * Supports 3-stage dial clue cycling ('full' -> 'no-numbers' -> 'cardinal-only')
- * and Normal vs Hard quiz difficulty with pedagogically smart distractors.
+ * Supports 3-stage dial clue cycling ('full' -> 'no-numbers' -> 'cardinal-only'),
+ * a completely unmarked 'blank' dial for Extra Hard quiz mode, and
+ * Normal vs Hard vs Extra Hard quiz difficulty with pedagogically smart distractors.
  */
 
-export type ClockDialMode = 'full' | 'no-numbers' | 'cardinal-only'
-export type ClockQuizDifficulty = 'normal' | 'hard'
+export type ClockDialMode = 'full' | 'no-numbers' | 'cardinal-only' | 'blank'
+export type ClockQuizDifficulty = 'normal' | 'hard' | 'extra-hard'
 
 export interface ClockQuizQuestion {
   hour: number // 1..12
@@ -50,10 +51,12 @@ export function generateClockQuizQuestion(
   let minute = 0
   let answer = '1:00'
 
+  const isHardTier = difficulty === 'hard' || difficulty === 'extra-hard'
+
   // Avoid repeating the exact same question back-to-back
   for (let attempt = 0; attempt < 8; attempt++) {
     hour = Math.floor(rng() * 12) + 1
-    if (difficulty === 'hard') {
+    if (isHardTier) {
       // Non-cardinal 5-minute marks land in the blank spaces between 12, 3, 6, and 9
       minute = HARD_NON_CARDINAL_MINUTES[Math.floor(rng() * HARD_NON_CARDINAL_MINUTES.length)]
     } else {
@@ -71,8 +74,8 @@ export function generateClockQuizQuestion(
     }
   }
 
-  if (difficulty === 'hard') {
-    // Tighter distractors for Hard Mode (cardinal-only dial):
+  if (isHardTier) {
+    // Tighter distractors for Hard & Extra Hard Modes:
     // 1. Off-by-one hour trap (next hour when minute >= 35, else previous hour)
     addIfNew(minute >= 35 ? hour + 1 : hour - 1, minute)
     // 2 & 3. Both adjacent +/- 5 minute ticks around the unmarked target
