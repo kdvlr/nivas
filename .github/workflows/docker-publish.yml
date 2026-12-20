@@ -86,11 +86,14 @@ jobs:
             npm ci --prefix frontend --prefer-offline --no-audit --no-fund
           fi
 
-          # Run frontend tests AND production build in parallel!
-          npm --prefix frontend test -- --run > /tmp/frontend-test.log 2>&1 &
+          # Run frontend tests, TypeScript check, AND Vite build in parallel!
+          npm --prefix frontend test > /tmp/frontend-test.log 2>&1 &
           PID_FE_TEST=$!
 
-          npm --prefix frontend run build -- --outDir /tmp/nivas-layer/app/static --emptyOutDir > /tmp/frontend-build.log 2>&1 &
+          ./frontend/node_modules/.bin/tsc -b frontend > /tmp/frontend-tsc.log 2>&1 &
+          PID_FE_TSC=$!
+
+          (cd frontend && ./node_modules/.bin/vite build --outDir /tmp/nivas-layer/app/static --emptyOutDir) > /tmp/frontend-build.log 2>&1 &
           PID_FE_BUILD=$!
 
           # Backend tests (only when backend/ changed; split slow player_engine file in parallel)
@@ -113,9 +116,10 @@ jobs:
             PID_BE=$!
           fi
 
-          RC_CRANE=0; RC_FE_TEST=0; RC_FE_BUILD=0; RC_BE=0
+          RC_CRANE=0; RC_FE_TEST=0; RC_FE_TSC=0; RC_FE_BUILD=0; RC_BE=0
           wait "$PID_CRANE" || RC_CRANE=$?
           wait "$PID_FE_TEST" || RC_FE_TEST=$?
+          wait "$PID_FE_TSC" || RC_FE_TSC=$?
           wait "$PID_FE_BUILD" || RC_FE_BUILD=$?
           if [ -n "$PID_BE" ]; then
             wait "$PID_BE" || RC_BE=$?
@@ -126,11 +130,14 @@ jobs:
           echo "::group::Frontend tests (exit $RC_FE_TEST)"
           cat /tmp/frontend-test.log
           echo "::endgroup::"
+          echo "::group::Frontend typecheck (exit $RC_FE_TSC)"
+          cat /tmp/frontend-tsc.log
+          echo "::endgroup::"
           echo "::group::Frontend build (exit $RC_FE_BUILD)"
           cat /tmp/frontend-build.log
           echo "::endgroup::"
 
-          if [ "$RC_CRANE" -ne 0 ] || [ "$RC_FE_TEST" -ne 0 ] || [ "$RC_FE_BUILD" -ne 0 ] || [ "$RC_BE" -ne 0 ]; then
+          if [ "$RC_CRANE" -ne 0 ] || [ "$RC_FE_TEST" -ne 0 ] || [ "$RC_FE_TSC" -ne 0 ] || [ "$RC_FE_BUILD" -ne 0 ] || [ "$RC_BE" -ne 0 ]; then
             exit 1
           fi
 
