@@ -10,7 +10,7 @@ export interface LASceneProps {
 }
 
 // ---------------------------------------------------------------------------
-// Deterministic PRNG & Procedural Noise
+// Deterministic PRNG & Multi-Octave Procedural Noise
 // ---------------------------------------------------------------------------
 function mulberry32(seed: number): () => number {
   let s = seed | 0
@@ -41,33 +41,36 @@ function noise2(x: number, z: number): number {
   return a + (b - a) * ux + (c - a) * uz + (a - b - c + d) * ux * uz
 }
 
-function fbm(x: number, z: number, oct = 4): number {
+function fbm(x: number, z: number, oct = 5): number {
   let v = 0
   let amp = 0.5
   let freq = 1
   for (let i = 0; i < oct; i++) {
     v += amp * noise2(x * freq, z * freq)
-    freq *= 2.03
-    amp *= 0.5
+    freq *= 2.04
+    amp *= 0.49
   }
   return v
 }
 
-function ridgeNoise(x: number, z: number, oct = 4): number {
+function ridgeNoise(x: number, z: number, oct = 5): number {
   let v = 0
   let amp = 0.54
   let freq = 1
+  let weight = 1
   for (let i = 0; i < oct; i++) {
-    const n = 1 - Math.abs(noise2(x * freq, z * freq) * 2 - 1)
-    v += amp * n * n
-    freq *= 2.06
+    let n = 1 - Math.abs(noise2(x * freq, z * freq) * 2 - 1)
+    n = n * n * weight
+    weight = Math.min(1, Math.max(0.25, n * 1.8))
+    v += amp * n
+    freq *= 2.07
     amp *= 0.48
   }
   return v
 }
 
 // ---------------------------------------------------------------------------
-// Procedural Canvas Textures
+// Painterly Canvas Texture Generators (Pixar / Studio Ghibli Aesthetic)
 // ---------------------------------------------------------------------------
 function makeRadialTexture(stops: Array<[number, string]>, size = 128): THREE.CanvasTexture {
   const c = document.createElement('canvas')
@@ -83,13 +86,8 @@ function makeRadialTexture(stops: Array<[number, string]>, size = 128): THREE.Ca
   return tex
 }
 
-function makeFloralBlanketTexture(
-  palette: string[],
-  bgHex: string,
-  trimHex: string,
-  seed: number,
-  withGarland = true,
-): THREE.CanvasTexture {
+/** Painterly backlit cumulus cloud texture with warm sunlit rim & soft lavender base */
+function makePainterlyCloudTexture(seed: number): THREE.CanvasTexture {
   const W = 512
   const H = 256
   const c = document.createElement('canvas')
@@ -98,325 +96,659 @@ function makeFloralBlanketTexture(
   const ctx = c.getContext('2d')!
   const rnd = mulberry32(seed)
 
-  const grad = ctx.createLinearGradient(0, 0, 0, H)
-  grad.addColorStop(0, bgHex)
-  grad.addColorStop(0.55, bgHex)
-  grad.addColorStop(1, '#153a23')
-  ctx.fillStyle = grad
+  ctx.clearRect(0, 0, W, H)
+
+  // Soft shadowed under-body puffs
+  const puffs: Array<{ x: number; y: number; rx: number; ry: number }> = []
+  for (let i = 0; i < 22; i++) {
+    const t = i / 21
+    const arch = Math.sin(t * Math.PI)
+    const x = 75 + t * (W - 150) + (rnd() - 0.5) * 44
+    const y = H * 0.64 - arch * (42 + rnd() * 34) + (rnd() - 0.5) * 18
+    const rx = 36 + arch * 44 + rnd() * 24
+    const ry = 22 + arch * 28 + rnd() * 14
+    puffs.push({ x, y, rx, ry })
+  }
+
+  // Pass 1: Cool atmospheric lavender-periwinkle base shadow
+  for (const p of puffs) {
+    const g = ctx.createRadialGradient(p.x, p.y + p.ry * 0.2, p.rx * 0.1, p.x, p.y + p.ry * 0.15, p.rx)
+    g.addColorStop(0, 'rgba(218, 212, 236, 0.55)')
+    g.addColorStop(0.55, 'rgba(212, 218, 238, 0.28)')
+    g.addColorStop(1, 'rgba(212, 218, 238, 0)')
+    ctx.fillStyle = g
+    ctx.save()
+    ctx.translate(p.x, p.y + 8)
+    ctx.scale(1, p.ry / p.rx)
+    ctx.beginPath()
+    ctx.arc(0, 0, p.rx, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.restore()
+  }
+
+  // Pass 2: Warm sunlit cream-ivory cloud volume
+  for (const p of puffs) {
+    const g = ctx.createRadialGradient(p.x - p.rx * 0.18, p.y - p.ry * 0.28, p.rx * 0.05, p.x, p.y, p.rx * 0.92)
+    g.addColorStop(0, 'rgba(255, 252, 244, 0.92)')
+    g.addColorStop(0.5, 'rgba(255, 245, 232, 0.62)')
+    g.addColorStop(1, 'rgba(255, 240, 224, 0)')
+    ctx.fillStyle = g
+    ctx.save()
+    ctx.translate(p.x, p.y - 4)
+    ctx.scale(1, p.ry / p.rx)
+    ctx.beginPath()
+    ctx.arc(0, 0, p.rx * 0.94, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.restore()
+  }
+
+  // Pass 3: Golden-apricot sunlit upper rim highlight
+  for (let i = 0; i < puffs.length; i += 2) {
+    const p = puffs[i]
+    const g = ctx.createRadialGradient(
+      p.x - p.rx * 0.25,
+      p.y - p.ry * 0.45,
+      2,
+      p.x - p.rx * 0.12,
+      p.y - p.ry * 0.35,
+      p.rx * 0.62,
+    )
+    g.addColorStop(0, 'rgba(255, 246, 212, 0.85)')
+    g.addColorStop(0.5, 'rgba(255, 228, 178, 0.32)')
+    g.addColorStop(1, 'rgba(255, 220, 165, 0)')
+    ctx.fillStyle = g
+    ctx.beginPath()
+    ctx.arc(p.x - p.rx * 0.12, p.y - p.ry * 0.35, p.rx * 0.62, 0, Math.PI * 2)
+    ctx.fill()
+  }
+
+  const tex = new THREE.CanvasTexture(c)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.needsUpdate = true
+  return tex
+}
+
+/** Volumetric golden morning sunbeam texture */
+function makeSunbeamTexture(): THREE.CanvasTexture {
+  const W = 256
+  const H = 512
+  const c = document.createElement('canvas')
+  c.width = W
+  c.height = H
+  const ctx = c.getContext('2d')!
+  ctx.clearRect(0, 0, W, H)
+
+  // Vertical fade from upper source down into the valley
+  const vGrad = ctx.createLinearGradient(0, 0, 0, H)
+  vGrad.addColorStop(0, 'rgba(255, 236, 178, 0)')
+  vGrad.addColorStop(0.18, 'rgba(255, 236, 178, 0.9)')
+  vGrad.addColorStop(0.58, 'rgba(255, 222, 146, 0.55)')
+  vGrad.addColorStop(1, 'rgba(255, 206, 122, 0)')
+
+  // Horizontal soft shaft profile with subtle internal filaments
+  ctx.save()
+  ctx.globalCompositeOperation = 'source-over'
+  const hGrad = ctx.createLinearGradient(0, 0, W, 0)
+  hGrad.addColorStop(0, 'rgba(255, 240, 195, 0)')
+  hGrad.addColorStop(0.28, 'rgba(255, 240, 195, 0.42)')
+  hGrad.addColorStop(0.46, 'rgba(255, 248, 218, 0.85)')
+  hGrad.addColorStop(0.62, 'rgba(255, 236, 185, 0.52)')
+  hGrad.addColorStop(0.82, 'rgba(255, 232, 178, 0.22)')
+  hGrad.addColorStop(1, 'rgba(255, 232, 178, 0)')
+  ctx.fillStyle = hGrad
   ctx.fillRect(0, 0, W, H)
 
-  // Dense mosaic of stylized rose & marigold blossoms
-  for (let i = 0; i < 660; i++) {
-    const x = rnd() * W
-    const y = 14 + rnd() * (H - 32)
-    const r = 4.5 + rnd() * 8.5
-    ctx.fillStyle = palette[Math.floor(rnd() * palette.length)]
-    ctx.beginPath()
-    ctx.arc(x, y, r, 0, Math.PI * 2)
-    ctx.fill()
+  ctx.globalCompositeOperation = 'destination-in'
+  ctx.fillStyle = vGrad
+  ctx.fillRect(0, 0, W, H)
+  ctx.restore()
 
-    // Inner bright spiral highlight
-    ctx.fillStyle = 'rgba(255, 250, 232, 0.36)'
-    ctx.beginPath()
-    ctx.arc(x - r * 0.22, y - r * 0.22, r * 0.44, 0, Math.PI * 2)
-    ctx.fill()
-  }
+  const tex = new THREE.CanvasTexture(c)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.needsUpdate = true
+  return tex
+}
 
-  // Cascading emerald ivy along the lower skirt
-  for (let x = 0; x < W; x += 14) {
-    const leafH = 16 + Math.sin(x * 0.08 + seed) * 7
-    ctx.fillStyle = x % 28 === 0 ? '#1b6b3a' : '#268449'
-    ctx.beginPath()
-    ctx.ellipse(x + 7, H - 10, 9.5, leafH, 0.18, 0, Math.PI * 2)
-    ctx.fill()
-  }
+/**
+ * High-res 512x512 hand-painted alpha-cutout California oak / eucalyptus / jacaranda foliage cluster.
+ * ZERO smooth spheres — organic leafy silhouette with dappled sunlit highlights & deep shadow clusters!
+ */
+function makePainterlyFoliageTexture(
+  variant: 'oak' | 'jacaranda',
+  seed: number,
+): THREE.CanvasTexture {
+  const S = 512
+  const c = document.createElement('canvas')
+  c.width = S
+  c.height = S
+  const ctx = c.getContext('2d')!
+  const rnd = mulberry32(seed)
+  ctx.clearRect(0, 0, S, S)
 
-  if (withGarland) {
-    ctx.strokeStyle = trimHex
-    ctx.lineWidth = 7
-    ctx.beginPath()
-    const swags = 8
-    const sw = W / swags
-    for (let i = 0; i < swags; i++) {
-      const sx = i * sw
-      ctx.moveTo(sx, 26)
-      ctx.quadraticCurveTo(sx + sw * 0.5, 90, sx + sw, 26)
-    }
-    ctx.stroke()
+  const shadowColors =
+    variant === 'oak'
+      ? ['#1c3826', '#21422c', '#284d32', '#1f3d2b']
+      : ['#2b2a4a', '#35345c', '#233c34', '#3f3668']
+  const midColors =
+    variant === 'oak'
+      ? ['#3b693c', '#4a7a42', '#335c37', '#558447', '#44723d']
+      : ['#6b5ca5', '#7e6bc4', '#58744a', '#8c75d4', '#4d6b43']
+  const litColors =
+    variant === 'oak'
+      ? ['#84a852', '#a6be5c', '#c8cf6e', '#769c4c', '#e0d67e']
+      : ['#b59cf0', '#ccb8fa', '#e5d4ff', '#9cb868', '#f0c8e8']
 
-    ctx.fillStyle = trimHex
-    ctx.fillRect(0, 0, W, 13)
-    ctx.fillRect(0, H - 13, W, 13)
+  // Generate 7 organic sub-bough cluster centers
+  const boughs: Array<{ x: number; y: number; r: number }> = [
+    { x: S * 0.5, y: S * 0.44, r: 118 },
+    { x: S * 0.32, y: S * 0.52, r: 96 },
+    { x: S * 0.68, y: S * 0.5, r: 98 },
+    { x: S * 0.42, y: S * 0.3, r: 88 },
+    { x: S * 0.6, y: S * 0.32, r: 84 },
+    { x: S * 0.26, y: S * 0.64, r: 70 },
+    { x: S * 0.74, y: S * 0.63, r: 72 },
+  ]
 
-    ctx.fillStyle = '#fff8dc'
-    for (let x = 12; x < W; x += 24) {
+  const drawLeafCluster = (
+    count: number,
+    palette: string[],
+    biasX: number,
+    biasY: number,
+    minLen: number,
+    maxLen: number,
+    alpha: number,
+  ) => {
+    ctx.globalAlpha = alpha
+    for (let i = 0; i < count; i++) {
+      const b = boughs[Math.floor(rnd() * boughs.length)]
+      const ang = rnd() * Math.PI * 2
+      const dist = Math.sqrt(rnd()) * b.r
+      const x = b.x + Math.cos(ang) * dist + biasX
+      const y = b.y + Math.sin(ang) * dist + biasY
+      const len = minLen + rnd() * (maxLen - minLen)
+      const wid = len * (0.42 + rnd() * 0.24)
+      const rot = rnd() * Math.PI * 2
+      ctx.fillStyle = palette[Math.floor(rnd() * palette.length)]
+      ctx.save()
+      ctx.translate(x, y)
+      ctx.rotate(rot)
       ctx.beginPath()
-      ctx.arc(x, 6.5, 3.8, 0, Math.PI * 2)
+      ctx.moveTo(-len * 0.5, 0)
+      ctx.quadraticCurveTo(0, -wid, len * 0.55, 0)
+      ctx.quadraticCurveTo(0, wid, -len * 0.5, 0)
+      ctx.fill()
+      ctx.restore()
+    }
+    ctx.globalAlpha = 1
+  }
+
+  // Pass 1: Deep shadowed interior foliage (slightly lower-right)
+  drawLeafCluster(420, shadowColors, 10, 18, 18, 34, 0.94)
+  // Pass 2: Rich midtone botanical leaves
+  drawLeafCluster(520, midColors, 0, 2, 15, 29, 0.92)
+  // Pass 3: Sunlit golden-hour rim leaves (shifted upper-left toward morning sun)
+  drawLeafCluster(340, litColors, -14, -18, 12, 24, 0.88)
+
+  // Subtle dark woody twigs peeking near the lower center
+  ctx.strokeStyle = '#3b2b1e'
+  ctx.lineWidth = 4
+  ctx.lineCap = 'round'
+  for (let i = 0; i < 4; i++) {
+    ctx.beginPath()
+    ctx.moveTo(S * 0.5 + (i - 1.5) * 14, S * 0.82)
+    ctx.quadraticCurveTo(S * 0.5 + (i - 1.5) * 32, S * 0.65, S * 0.5 + (i - 1.5) * 58, S * 0.52)
+    ctx.stroke()
+  }
+
+  const tex = new THREE.CanvasTexture(c)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.anisotropy = 4
+  tex.needsUpdate = true
+  return tex
+}
+
+/** High-res 256x512 serrated-leaflet California palm frond alpha-cutout texture */
+function makeSerratedPalmFrondTexture(): THREE.CanvasTexture {
+  const W = 256
+  const H = 512
+  const c = document.createElement('canvas')
+  c.width = W
+  c.height = H
+  const ctx = c.getContext('2d')!
+  ctx.clearRect(0, 0, W, H)
+
+  // Central golden-olive rachis stem
+  const stemGrad = ctx.createLinearGradient(0, H, 0, 0)
+  stemGrad.addColorStop(0, '#7c6e3a')
+  stemGrad.addColorStop(0.5, '#6a8e3d')
+  stemGrad.addColorStop(1, '#9ab850')
+  ctx.strokeStyle = stemGrad
+  ctx.lineWidth = 7
+  ctx.lineCap = 'round'
+  ctx.beginPath()
+  ctx.moveTo(W * 0.5, H - 10)
+  ctx.lineTo(W * 0.5, 16)
+  ctx.stroke()
+
+  // Individual serrated drooping leaflets along both sides of the rachis
+  const pairs = 34
+  for (let i = 0; i < pairs; i++) {
+    const t = i / (pairs - 1) // 0 at base, 1 at tip
+    const y = H - 36 - t * (H - 58)
+    const env = Math.sin(Math.pow(t, 0.72) * Math.PI)
+    const reach = (24 + env * 96) * (1 - t * 0.12)
+    const droop = 18 + (1 - t) * 26
+    const width = 5.5 + env * 3.8
+
+    for (const side of [-1, 1]) {
+      const tipX = W * 0.5 + side * reach
+      const tipY = y - 14 + droop * 0.42
+
+      // Sunlit side slightly warmer golden-green, shaded side richer emerald
+      const lg = ctx.createLinearGradient(W * 0.5, y, tipX, tipY)
+      if (side < 0) {
+        lg.addColorStop(0, '#3a6b35')
+        lg.addColorStop(0.55, '#689643')
+        lg.addColorStop(1, '#b8cc62')
+      } else {
+        lg.addColorStop(0, '#2a5429')
+        lg.addColorStop(0.55, '#4c7c39')
+        lg.addColorStop(1, '#8ead4d')
+      }
+      ctx.fillStyle = lg
+      ctx.beginPath()
+      ctx.moveTo(W * 0.5, y + width * 0.35)
+      ctx.quadraticCurveTo(W * 0.5 + side * reach * 0.55, y - 16, tipX, tipY)
+      ctx.quadraticCurveTo(W * 0.5 + side * reach * 0.5, y - 4, W * 0.5, y - width * 0.45)
+      ctx.closePath()
       ctx.fill()
     }
   }
 
   const tex = new THREE.CanvasTexture(c)
-  tex.wrapS = THREE.RepeatWrapping
-  tex.wrapT = THREE.ClampToEdgeWrapping
   tex.colorSpace = THREE.SRGBColorSpace
   tex.anisotropy = 4
+  tex.needsUpdate = true
   return tex
 }
 
-function makeCastleTowerTexture(seed: number): THREE.CanvasTexture {
-  const W = 256
-  const H = 256
+/**
+ * 512x512 Painterly Botanical Rose, Poppy & Marigold Blanket Texture
+ * Dense overlapping spiral roses with ambient occlusion & warm petal rim highlights!
+ */
+function makePainterlyFloralBlanketTexture(
+  mode: 'crimson_poppy' | 'ivory_blush' | 'garland' | 'marigold_bouquet',
+  seed: number,
+): THREE.CanvasTexture {
+  const S = 512
   const c = document.createElement('canvas')
-  c.width = W
-  c.height = H
+  c.width = S
+  c.height = S
   const ctx = c.getContext('2d')!
   const rnd = mulberry32(seed)
 
-  // Soft blush-rose & cream floral masonry base
-  const grad = ctx.createLinearGradient(0, 0, 0, H)
-  grad.addColorStop(0, '#ffe4e6')
-  grad.addColorStop(0.55, '#fecdd3')
-  grad.addColorStop(1, '#fda4af')
-  ctx.fillStyle = grad
-  ctx.fillRect(0, 0, W, H)
-
-  // Soft floral petals woven into tower walls
-  const cols = ['#fff1f2', '#fda4af', '#fb7185', '#fef3c7', '#f43f5e']
-  for (let i = 0; i < 360; i++) {
-    ctx.fillStyle = cols[Math.floor(rnd() * cols.length)]
-    ctx.globalAlpha = 0.55
-    ctx.beginPath()
-    ctx.arc(rnd() * W, rnd() * H, 3.5 + rnd() * 6, 0, Math.PI * 2)
-    ctx.fill()
+  // Deep botanical shadow ground
+  if (mode === 'ivory_blush') {
+    ctx.fillStyle = '#f7f0ea'
+  } else if (mode === 'garland') {
+    ctx.fillStyle = '#143320'
+  } else if (mode === 'marigold_bouquet') {
+    ctx.fillStyle = '#2d3b1c'
+  } else {
+    ctx.fillStyle = '#380914'
   }
-  ctx.globalAlpha = 1
+  ctx.fillRect(0, 0, S, S)
 
-  // Golden gothic-storybook arched windows around the tower
-  for (let i = 0; i < 4; i++) {
-    const wx = 32 + i * 64
-    const wy = 92
-    ctx.fillStyle = '#d97706'
-    ctx.beginPath()
-    ctx.arc(wx, wy, 14, Math.PI, 0)
-    ctx.lineTo(wx + 14, wy + 34)
-    ctx.lineTo(wx - 14, wy + 34)
-    ctx.closePath()
-    ctx.fill()
-
-    const wg = ctx.createLinearGradient(0, wy - 12, 0, wy + 32)
-    wg.addColorStop(0, '#fffbeb')
-    wg.addColorStop(0.55, '#fde047')
-    wg.addColorStop(1, '#f59e0b')
-    ctx.fillStyle = wg
-    ctx.beginPath()
-    ctx.arc(wx, wy + 1, 10, Math.PI, 0)
-    ctx.lineTo(wx + 10, wy + 30)
-    ctx.lineTo(wx - 10, wy + 30)
-    ctx.closePath()
-    ctx.fill()
+  // Layer 1: Soft dark foliage / petal AO pockets
+  if (mode !== 'ivory_blush') {
+    for (let i = 0; i < 240; i++) {
+      const x = rnd() * S
+      const y = rnd() * S
+      const len = 14 + rnd() * 20
+      ctx.fillStyle = rnd() > 0.45 ? '#1c4f2d' : '#286438'
+      ctx.save()
+      ctx.translate(x, y)
+      ctx.rotate(rnd() * Math.PI * 2)
+      ctx.beginPath()
+      ctx.ellipse(0, 0, len, len * 0.42, 0, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.restore()
+    }
   }
 
-  // Gilded crown trim & vine band
-  ctx.fillStyle = '#f59e0b'
-  ctx.fillRect(0, 0, W, 14)
-  ctx.fillRect(0, H - 14, W, 14)
-  ctx.strokeStyle = '#15803d'
-  ctx.lineWidth = 6
-  ctx.beginPath()
-  for (let x = 0; x <= W; x += 16) {
-    const y = 185 + Math.sin(x * 0.08) * 14
-    if (x === 0) ctx.moveTo(x, y)
-    else ctx.lineTo(x, y)
+  // Helper to paint a layered painterly rose/poppy blossom with AO + spiral petals
+  const paintRose = (
+    x: number,
+    y: number,
+    r: number,
+    deep: string,
+    mid: string,
+    light: string,
+    rim: string,
+  ) => {
+    // Contact AO shadow beneath flower (delicate pearl-blush shadow for ivory swan)
+    ctx.fillStyle = mode === 'ivory_blush' ? 'rgba(186, 148, 142, 0.15)' : 'rgba(20, 6, 12, 0.34)'
+    ctx.beginPath()
+    ctx.arc(x + r * 0.14, y + r * 0.18, r * 1.06, 0, Math.PI * 2)
+    ctx.fill()
+
+    // Outer petals (5 ruffled arcs)
+    const baseRot = rnd() * Math.PI * 2
+    for (let p = 0; p < 5; p++) {
+      const a = baseRot + (p / 5) * Math.PI * 2
+      const px = x + Math.cos(a) * r * 0.38
+      const py = y + Math.sin(a) * r * 0.38
+      ctx.fillStyle = p % 2 === 0 ? deep : mid
+      ctx.beginPath()
+      ctx.arc(px, py, r * 0.64, 0, Math.PI * 2)
+      ctx.fill()
+    }
+
+    // Mid-cup petals
+    for (let p = 0; p < 4; p++) {
+      const a = baseRot + 0.4 + (p / 4) * Math.PI * 2
+      const px = x + Math.cos(a) * r * 0.22
+      const py = y + Math.sin(a) * r * 0.22
+      ctx.fillStyle = light
+      ctx.beginPath()
+      ctx.arc(px, py, r * 0.44, 0, Math.PI * 2)
+      ctx.fill()
+    }
+
+    // Center bud & sunlit upper-left petal rim highlight
+    ctx.fillStyle = deep
+    ctx.beginPath()
+    ctx.arc(x, y, r * 0.22, 0, Math.PI * 2)
+    ctx.fill()
+
+    ctx.strokeStyle = rim
+    ctx.lineWidth = Math.max(1.2, r * 0.11)
+    ctx.beginPath()
+    ctx.arc(x - r * 0.1, y - r * 0.1, r * 0.42, Math.PI * 0.9, Math.PI * 1.85)
+    ctx.stroke()
   }
-  ctx.stroke()
+
+  const palettes =
+    mode === 'ivory_blush'
+      ? [
+          ['#ead4cf', '#fbf0ec', '#fffaf7', '#ffffff'],
+          ['#eedcc2', '#fcf3e4', '#fffcf5', '#ffffff'],
+          ['#e8c6cf', '#fae0e6', '#fff2f5', '#ffffff'],
+        ]
+      : mode === 'garland'
+        ? [
+            ['#7c0e26', '#be183c', '#e63958', '#ffb3c1'],
+            ['#9e1832', '#d62849', '#f55c78', '#ffd2db'],
+            ['#b85b0c', '#e88b1a', '#f7b733', '#fff0b3'],
+          ]
+        : mode === 'marigold_bouquet'
+          ? [
+              ['#a84208', '#e67812', '#f9ae26', '#fff0a6'], // California Marigold
+              ['#bd560e', '#f08e1a', '#ffc83d', '#fff7c2'], // Golden Poppy
+              ['#8c112b', '#cc2042', '#f24b6a', '#ffc7d1'], // Pasadena Rose accent
+              ['#b52b44', '#e8556e', '#ff8fa3', '#ffe0e8'], // Coral-blush rose
+            ]
+          : [
+              ['#6e0a20', '#b51536', '#e03152', '#ffa6b6'],
+              ['#8c112b', '#cc2042', '#f24b6a', '#ffc7d1'],
+              ['#b84a0c', '#ea7b14', '#fbb02d', '#ffeaa3'], // California Poppy / Marigold
+              ['#c26d18', '#f09c24', '#ffd052', '#fff6cc'],
+            ]
+
+  const count = mode === 'garland' ? 280 : 420
+  for (let i = 0; i < count; i++) {
+    const x = rnd() * S
+    const y = rnd() * S
+    const r = mode === 'ivory_blush' ? 10 + rnd() * 11 : 9 + rnd() * 11
+    const pal = palettes[Math.floor(rnd() * palettes.length)]
+    // Tile-wrap edges so wrapS / wrapT is seamless
+    for (const ox of [-S, 0, S]) {
+      for (const oy of [-S, 0, S]) {
+        if (x + ox > -30 && x + ox < S + 30 && y + oy > -30 && y + oy < S + 30) {
+          paintRose(x + ox, y + oy, r, pal[0], pal[1], pal[2], pal[3])
+        }
+      }
+    }
+  }
+
+  // Extra delicate sunlit eucalyptus leaves peeking between blooms
+  if (mode !== 'ivory_blush') {
+    for (let i = 0; i < 95; i++) {
+      const x = rnd() * S
+      const y = rnd() * S
+      ctx.fillStyle = rnd() > 0.5 ? '#2f7a44' : '#4d9654'
+      ctx.save()
+      ctx.translate(x, y)
+      ctx.rotate(rnd() * Math.PI * 2)
+      ctx.beginPath()
+      ctx.ellipse(0, 0, 11, 4.5, 0, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.restore()
+    }
+  }
 
   const tex = new THREE.CanvasTexture(c)
   tex.wrapS = THREE.RepeatWrapping
+  tex.wrapT = THREE.RepeatWrapping
   tex.colorSpace = THREE.SRGBColorSpace
+  tex.anisotropy = 4
+  tex.needsUpdate = true
   return tex
 }
 
-function make2027CrestTexture(): THREE.CanvasTexture {
-  const W = 512
-  const H = 256
+/** Embossed Museum-Grade Gold & Crimson "2027" Pasadena Medallion Texture */
+function make2027MedallionTexture(): THREE.CanvasTexture {
+  const S = 512
   const c = document.createElement('canvas')
-  c.width = W
-  c.height = H
+  c.width = S
+  c.height = S
   const ctx = c.getContext('2d')!
-  const rnd = mulberry32(2027)
+  const cx = S / 2
+  const cy = S / 2
 
-  const bg = ctx.createRadialGradient(W / 2, H / 2, 16, W / 2, H / 2, W * 0.58)
-  bg.addColorStop(0, '#9f1239')
-  bg.addColorStop(0.55, '#6b0d2a')
-  bg.addColorStop(1, '#3b0718')
+  ctx.clearRect(0, 0, S, S)
+
+  // Deep velvety burgundy-crimson medallion center
+  const bg = ctx.createRadialGradient(cx - 24, cy - 30, 18, cx, cy, S * 0.46)
+  bg.addColorStop(0, '#9c1434')
+  bg.addColorStop(0.55, '#680b23')
+  bg.addColorStop(1, '#360412')
   ctx.fillStyle = bg
-  ctx.fillRect(0, 0, W, H)
+  ctx.beginPath()
+  ctx.arc(cx, cy, S * 0.46, 0, Math.PI * 2)
+  ctx.fill()
 
-  const roseCols = ['#be123c', '#e11d48', '#f43f5e', '#fb7185']
-  for (let i = 0; i < 190; i++) {
-    ctx.fillStyle = roseCols[Math.floor(rnd() * roseCols.length)]
-    ctx.globalAlpha = 0.25
-    ctx.beginPath()
-    ctx.arc(rnd() * W, rnd() * H, 4 + rnd() * 7, 0, Math.PI * 2)
-    ctx.fill()
-  }
-  ctx.globalAlpha = 1
-
-  ctx.strokeStyle = '#fbbf24'
-  ctx.lineWidth = 10
-  ctx.strokeRect(12, 12, W - 24, H - 24)
-  ctx.strokeStyle = '#fef08a'
-  ctx.lineWidth = 3
-  ctx.strokeRect(22, 22, W - 44, H - 44)
-
-  const corners: Array<[number, number]> = [
-    [36, 36],
-    [W - 36, 36],
-    [36, H - 36],
-    [W - 36, H - 36],
-  ]
-  for (const [cx, cy] of corners) {
-    ctx.fillStyle = '#166534'
-    ctx.beginPath()
-    ctx.arc(cx, cy, 20, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.fillStyle = '#f43f5e'
-    ctx.beginPath()
-    ctx.arc(cx, cy, 13, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.fillStyle = '#fecdd3'
-    ctx.beginPath()
-    ctx.arc(cx - 3, cy - 3, 5, 0, Math.PI * 2)
-    ctx.fill()
-  }
-
-  ctx.fillStyle = '#fde68a'
-  ctx.font = 'bold 24px Georgia, serif'
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  ctx.fillText('PASADENA • ROSE PARADE', W / 2, 52)
-
+  // Subtle Art Deco sunburst filigree lines inside the medallion
   ctx.save()
-  ctx.font = '900 128px Georgia, "Times New Roman", serif'
-  ctx.lineWidth = 12
-  ctx.strokeStyle = '#78350f'
-  ctx.strokeText('2027', W / 2, 152)
-
-  const numGrad = ctx.createLinearGradient(0, 86, 0, 205)
-  numGrad.addColorStop(0, '#fffbeb')
-  numGrad.addColorStop(0.32, '#fde047')
-  numGrad.addColorStop(0.68, '#f59e0b')
-  numGrad.addColorStop(1, '#fef08a')
-  ctx.fillStyle = numGrad
-  ctx.fillText('2027', W / 2, 152)
-
-  ctx.lineWidth = 2.5
-  ctx.strokeStyle = '#ffffff'
-  ctx.strokeText('2027', W / 2, 152)
+  ctx.translate(cx, cy)
+  ctx.strokeStyle = 'rgba(251, 198, 88, 0.16)'
+  ctx.lineWidth = 2
+  for (let i = 0; i < 36; i++) {
+    const a = (i / 36) * Math.PI * 2
+    ctx.beginPath()
+    ctx.moveTo(Math.cos(a) * 52, Math.sin(a) * 52)
+    ctx.lineTo(Math.cos(a) * 212, Math.sin(a) * 212)
+    ctx.stroke()
+  }
   ctx.restore()
 
-  ctx.fillStyle = '#fda4af'
-  ctx.font = 'italic bold 20px Georgia, serif'
-  ctx.fillText('Happy New Year', W / 2, 218)
+  // Double antique-gold filigree border rings
+  const goldGrad = ctx.createLinearGradient(0, 30, 0, S - 30)
+  goldGrad.addColorStop(0, '#fff7cc')
+  goldGrad.addColorStop(0.35, '#f5c242')
+  goldGrad.addColorStop(0.7, '#c78816')
+  goldGrad.addColorStop(1, '#fae084')
+
+  ctx.strokeStyle = goldGrad
+  ctx.lineWidth = 14
+  ctx.beginPath()
+  ctx.arc(cx, cy, S * 0.455, 0, Math.PI * 2)
+  ctx.stroke()
+
+  ctx.strokeStyle = '#fde68a'
+  ctx.lineWidth = 3
+  ctx.beginPath()
+  ctx.arc(cx, cy, S * 0.415, 0, Math.PI * 2)
+  ctx.stroke()
+
+  // Delicate laurel/rose-bud dots around the inner ring
+  for (let i = 0; i < 32; i++) {
+    const a = (i / 32) * Math.PI * 2
+    ctx.fillStyle = i % 2 === 0 ? '#fde68a' : '#f43f5e'
+    ctx.beginPath()
+    ctx.arc(cx + Math.cos(a) * S * 0.435, cy + Math.sin(a) * S * 0.435, i % 2 === 0 ? 3.5 : 4.5, 0, Math.PI * 2)
+    ctx.fill()
+  }
+
+  // Top & bottom Pasadena typography
+  ctx.fillStyle = '#fde68a'
+  ctx.font = 'bold 26px Georgia, serif'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillText('PASADENA', cx, cy - 102)
+
+  ctx.fillStyle = '#fecdd3'
+  ctx.font = 'italic 22px Georgia, serif'
+  ctx.fillText('Tournament of Roses', cx, cy + 104)
+
+  // Embossed sculptural gold "2027"
+  ctx.save()
+  ctx.font = '900 132px Georgia, "Times New Roman", serif'
+  // Drop shadow
+  ctx.fillStyle = 'rgba(28, 4, 10, 0.72)'
+  ctx.fillText('2027', cx + 4, cy + 10)
+  // Dark bronze outline
+  ctx.lineWidth = 10
+  ctx.strokeStyle = '#6b3808'
+  ctx.strokeText('2027', cx, cy + 4)
+  // Beveled gold gradient fill
+  const numGrad = ctx.createLinearGradient(0, cy - 64, 0, cy + 68)
+  numGrad.addColorStop(0, '#fffdf0')
+  numGrad.addColorStop(0.28, '#fde047')
+  numGrad.addColorStop(0.62, '#d98a12')
+  numGrad.addColorStop(1, '#fef08a')
+  ctx.fillStyle = numGrad
+  ctx.fillText('2027', cx, cy + 4)
+  // Specular top bevel highlight
+  ctx.lineWidth = 2
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.82)'
+  ctx.strokeText('2027', cx, cy + 4)
+  ctx.restore()
 
   const tex = new THREE.CanvasTexture(c)
   tex.colorSpace = THREE.SRGBColorSpace
   tex.anisotropy = 4
+  tex.needsUpdate = true
   return tex
 }
 
-function makeAwningTexture(): THREE.CanvasTexture {
-  const W = 256
-  const H = 128
+/** Warm Sunlit Historic Pasadena Stucco & Travertine Texture */
+function makePasadenaStuccoTexture(): THREE.CanvasTexture {
+  const S = 256
   const c = document.createElement('canvas')
-  c.width = W
-  c.height = H
+  c.width = S
+  c.height = S
   const ctx = c.getContext('2d')!
-  const stripes = 8
-  const sw = W / stripes
-  for (let i = 0; i < stripes; i++) {
-    ctx.fillStyle = i % 2 === 0 ? '#c81e3a' : '#fff7ed'
-    ctx.fillRect(i * sw, 0, sw, H)
-  }
-  // Golden scalloped trim along front edge
-  ctx.fillStyle = '#f59e0b'
-  ctx.fillRect(0, H - 12, W, 12)
-  const tex = new THREE.CanvasTexture(c)
-  tex.wrapS = THREE.RepeatWrapping
-  tex.wrapT = THREE.ClampToEdgeWrapping
-  tex.colorSpace = THREE.SRGBColorSpace
-  return tex
-}
+  const rnd = mulberry32(9012)
 
-function makeValleyLawnTexture(): THREE.CanvasTexture {
-  const W = 256
-  const H = 256
-  const c = document.createElement('canvas')
-  c.width = W
-  c.height = H
-  const ctx = c.getContext('2d')!
-  const rnd = mulberry32(5512)
-  const grad = ctx.createLinearGradient(0, 0, 0, H)
-  grad.addColorStop(0, '#5a7852')
-  grad.addColorStop(0.5, '#4b6e44')
-  grad.addColorStop(1, '#3f613b')
+  const grad = ctx.createLinearGradient(0, 0, 0, S)
+  grad.addColorStop(0, '#f7ebd8')
+  grad.addColorStop(0.65, '#ead8be')
+  grad.addColorStop(1, '#d4bea0')
   ctx.fillStyle = grad
-  ctx.fillRect(0, 0, W, H)
+  ctx.fillRect(0, 0, S, S)
 
-  // Sun-dappled California parkland mottling
-  for (let i = 0; i < 140; i++) {
-    const x = rnd() * W
-    const y = rnd() * H
-    const r = 10 + rnd() * 26
-    ctx.fillStyle = rnd() > 0.5 ? 'rgba(130, 158, 92, 0.22)' : 'rgba(38, 66, 42, 0.22)'
+  // Warm Spanish-Colonial plaster mottling
+  for (let i = 0; i < 420; i++) {
+    const x = rnd() * S
+    const y = rnd() * S
+    const r = 4 + rnd() * 16
+    ctx.fillStyle = rnd() > 0.5 ? 'rgba(255, 248, 234, 0.16)' : 'rgba(165, 135, 102, 0.12)'
     ctx.beginPath()
     ctx.arc(x, y, r, 0, Math.PI * 2)
     ctx.fill()
   }
+
+  // Subtle carved limestone courses
+  ctx.strokeStyle = 'rgba(148, 120, 88, 0.24)'
+  ctx.lineWidth = 2
+  for (let y = 32; y < S; y += 64) {
+    ctx.beginPath()
+    ctx.moveTo(0, y)
+    ctx.lineTo(S, y)
+    ctx.stroke()
+  }
+
   const tex = new THREE.CanvasTexture(c)
   tex.wrapS = THREE.RepeatWrapping
   tex.wrapT = THREE.RepeatWrapping
-  tex.repeat.set(8, 4)
   tex.colorSpace = THREE.SRGBColorSpace
+  tex.needsUpdate = true
   return tex
 }
 
-function makeRoadTexture(): THREE.CanvasTexture {
+/** Warm Sunlit Colorado Boulevard California Asphalt with Golden Sun Sheen & Rose Petals */
+function makeColoradoBlvdTexture(): THREE.CanvasTexture {
   const W = 512
   const H = 512
   const c = document.createElement('canvas')
   c.width = W
   c.height = H
   const ctx = c.getContext('2d')!
-  const rnd = mulberry32(414)
+  const rnd = mulberry32(4141)
 
-  ctx.fillStyle = '#33363f'
+  // Warm sunlit grey-taupe California asphalt (NOT flat black!)
+  const baseGrad = ctx.createLinearGradient(0, 0, 0, H)
+  baseGrad.addColorStop(0, '#6a625c')
+  baseGrad.addColorStop(0.18, '#595452')
+  baseGrad.addColorStop(0.5, '#645d59')
+  baseGrad.addColorStop(0.82, '#595452')
+  baseGrad.addColorStop(1, '#6a625c')
+  ctx.fillStyle = baseGrad
   ctx.fillRect(0, 0, W, H)
 
-  for (let i = 0; i < 1800; i++) {
-    const lum = 44 + Math.floor(rnd() * 28)
-    ctx.fillStyle = `rgb(${lum},${lum + 1},${lum + 5})`
-    ctx.fillRect(rnd() * W, rnd() * H, 2 + rnd() * 3, 2 + rnd() * 3)
+  // Subtle sun-warmed mineral aggregate grain
+  for (let i = 0; i < 2400; i++) {
+    const lum = 76 + Math.floor(rnd() * 34)
+    ctx.fillStyle = `rgba(${lum + 6},${lum + 2},${lum - 2}, 0.45)`
+    ctx.fillRect(rnd() * W, rnd() * H, 2 + rnd() * 3, 2 + rnd() * 2)
   }
 
-  ctx.fillStyle = '#e8dcc8'
-  ctx.fillRect(0, 0, W, 24)
-  ctx.fillRect(0, H - 24, W, 24)
+  // Clean sunlit travertine-sandstone curbs along both edges
+  const curbTop = ctx.createLinearGradient(0, 0, 0, 26)
+  curbTop.addColorStop(0, '#f3e5cf')
+  curbTop.addColorStop(0.75, '#e2cfb4')
+  curbTop.addColorStop(1, '#9c8a74')
+  ctx.fillStyle = curbTop
+  ctx.fillRect(0, 0, W, 26)
 
-  ctx.fillStyle = '#f59e0b'
-  ctx.fillRect(0, H / 2 - 8, W, 5)
-  ctx.fillRect(0, H / 2 + 3, W, 5)
+  const curbBot = ctx.createLinearGradient(0, H - 26, 0, H)
+  curbBot.addColorStop(0, '#9c8a74')
+  curbBot.addColorStop(0.25, '#e2cfb4')
+  curbBot.addColorStop(1, '#f3e5cf')
+  ctx.fillStyle = curbBot
+  ctx.fillRect(0, H - 26, W, 26)
 
-  ctx.fillStyle = 'rgba(244, 63, 94, 0.58)'
+  // Iconic subtle Pasadena Rose Parade rose-tinted centerline flanked by muted warm amber
+  ctx.fillStyle = 'rgba(235, 178, 72, 0.72)'
+  ctx.fillRect(0, H / 2 - 7, W, 3.5)
+  ctx.fillRect(0, H / 2 + 3.5, W, 3.5)
+  ctx.fillStyle = 'rgba(224, 92, 118, 0.52)'
   ctx.fillRect(0, H / 2 - 2, W, 4)
 
-  const petalCols = ['#f43f5e', '#fb7185', '#fbbf24', '#fda4af', '#fff1f2']
-  for (let i = 0; i < 110; i++) {
+  // Soft sunlit rose petals scattered delicately near the curbs & lanes
+  const petalCols = ['#e63958', '#f78fa7', '#ffd166', '#ffe4e6', '#fb7185']
+  for (let i = 0; i < 140; i++) {
+    const nearCurb = rnd() < 0.65
+    const py = nearCurb
+      ? rnd() < 0.5
+        ? 30 + rnd() * 64
+        : H - 94 + rnd() * 64
+      : 90 + rnd() * (H - 180)
     ctx.fillStyle = petalCols[Math.floor(rnd() * petalCols.length)]
-    ctx.globalAlpha = 0.65
+    ctx.globalAlpha = 0.72
     ctx.beginPath()
-    ctx.ellipse(rnd() * W, 32 + rnd() * (H - 64), 3 + rnd() * 3, 1.5 + rnd() * 2, rnd() * Math.PI, 0, Math.PI * 2)
+    ctx.ellipse(rnd() * W, py, 3 + rnd() * 3.5, 1.5 + rnd() * 2, rnd() * Math.PI, 0, Math.PI * 2)
     ctx.fill()
   }
   ctx.globalAlpha = 1
@@ -427,62 +759,43 @@ function makeRoadTexture(): THREE.CanvasTexture {
   tex.repeat.set(16, 1)
   tex.colorSpace = THREE.SRGBColorSpace
   tex.anisotropy = 4
+  tex.needsUpdate = true
   return tex
 }
 
-function makeBuntingTexture(): THREE.CanvasTexture {
-  const W = 512
-  const H = 128
+/** Warm Sun-Dappled Pasadena Parkland Ground Texture */
+function makeParklandTexture(): THREE.CanvasTexture {
+  const S = 256
   const c = document.createElement('canvas')
-  c.width = W
-  c.height = H
+  c.width = S
+  c.height = S
   const ctx = c.getContext('2d')!
+  const rnd = mulberry32(7112)
 
-  ctx.clearRect(0, 0, W, H)
-  const count = 4
-  const sw = W / count
-  for (let i = 0; i < count; i++) {
-    const cx = i * sw + sw / 2
-    ctx.fillStyle = '#c81e3a'
+  ctx.fillStyle = '#5c724c'
+  ctx.fillRect(0, 0, S, S)
+
+  for (let i = 0; i < 180; i++) {
+    const x = rnd() * S
+    const y = rnd() * S
+    const r = 12 + rnd() * 28
+    ctx.fillStyle =
+      rnd() > 0.45 ? 'rgba(154, 168, 96, 0.22)' : 'rgba(54, 78, 48, 0.24)'
     ctx.beginPath()
-    ctx.arc(cx, 6, sw * 0.49, 0, Math.PI)
-    ctx.closePath()
+    ctx.arc(x, y, r, 0, Math.PI * 2)
     ctx.fill()
-
-    ctx.fillStyle = '#f59e0b'
-    ctx.beginPath()
-    ctx.arc(cx, 6, sw * 0.36, 0, Math.PI)
-    ctx.closePath()
-    ctx.fill()
-
-    ctx.fillStyle = '#fff7ed'
-    ctx.beginPath()
-    ctx.arc(cx, 6, sw * 0.22, 0, Math.PI)
-    ctx.closePath()
-    ctx.fill()
-
-    ctx.fillStyle = '#e11d48'
-    ctx.beginPath()
-    ctx.arc(cx, 24, 9, 0, Math.PI * 2)
-    ctx.fill()
-
-    ctx.strokeStyle = '#fde047'
-    ctx.lineWidth = 4
-    ctx.beginPath()
-    ctx.arc(cx, 6, sw * 0.48, 0.08, Math.PI - 0.08)
-    ctx.stroke()
   }
-
-  ctx.fillStyle = '#fbbf24'
-  ctx.fillRect(0, 0, W, 8)
 
   const tex = new THREE.CanvasTexture(c)
   tex.wrapS = THREE.RepeatWrapping
-  tex.wrapT = THREE.ClampToEdgeWrapping
+  tex.wrapT = THREE.RepeatWrapping
+  tex.repeat.set(10, 6)
   tex.colorSpace = THREE.SRGBColorSpace
+  tex.needsUpdate = true
   return tex
 }
 
+/** Organic Ringed California Palm Bark Texture */
 function makePalmBarkTexture(): THREE.CanvasTexture {
   const W = 128
   const H = 256
@@ -490,110 +803,132 @@ function makePalmBarkTexture(): THREE.CanvasTexture {
   c.width = W
   c.height = H
   const ctx = c.getContext('2d')!
-  ctx.fillStyle = '#7c5c43'
+  ctx.fillStyle = '#7f6249'
   ctx.fillRect(0, 0, W, H)
-  for (let y = 0; y < H; y += 12) {
-    ctx.fillStyle = y % 24 === 0 ? '#5c412e' : '#8f6b4e'
-    ctx.fillRect(0, y, W, 5)
-    ctx.fillStyle = 'rgba(255, 228, 196, 0.14)'
-    ctx.fillRect(0, y + 5, W, 2)
+  for (let y = 0; y < H; y += 10) {
+    ctx.fillStyle = y % 20 === 0 ? '#5c4432' : '#96765a'
+    ctx.fillRect(0, y, W, 4)
+    ctx.fillStyle = 'rgba(255, 232, 200, 0.18)'
+    ctx.fillRect(0, y + 4, W, 2)
   }
   const tex = new THREE.CanvasTexture(c)
   tex.wrapS = THREE.RepeatWrapping
   tex.wrapT = THREE.RepeatWrapping
-  tex.repeat.set(1, 5)
+  tex.repeat.set(1, 6)
   tex.colorSpace = THREE.SRGBColorSpace
+  tex.needsUpdate = true
   return tex
 }
 
 // ---------------------------------------------------------------------------
-// Theme Palette (Day Pasadena Sun, Dusk Alpenglow, Night Illuminated Parade)
+// Theme Palette (Golden-Hour Pasadena Morning / Alpenglow Dusk / Starlit Night)
 // ---------------------------------------------------------------------------
 const THEMES = {
   day: {
-    top: 0x1d68cf,
-    mid: 0x67b5f5,
-    horizon: 0xffe9cb,
-    sunGlow: 0xfff0c2,
-    sunStrength: 0.48,
-    fog: 0xd9e8f8,
-    fogDensity: 0.0022,
+    top: 0x2d74c8,
+    mid: 0x7ab8e8,
+    horizon: 0xfbe4b8,
+    sunGlow: 0xffe8b6,
+    sunStrength: 0.72,
+    fog: 0xefe8da,
+    fogDensity: 0.0017,
     stars: 0.0,
     moonOp: 0.0,
-    sunOp: 0.85,
+    sunOp: 0.94,
+    sunbeamOp: 0.36,
     cloudTint: 0xffffff,
-    cloudOp: 0.86,
-    hazeTint: 0xfff1e0,
-    hazeOp: 0.34,
-    keyColor: 0xfff4d8,
-    keyIntensity: 2.25,
-    rimColor: 0xffc675,
-    rimIntensity: 0.9,
-    hemiSky: 0x9cd3ff,
-    hemiGround: 0x866d52,
-    hemiIntensity: 1.25,
-    lampGlow: 0.16,
-    lampLight: 0.12,
-    fairyGlow: 0.14,
-    floatEmissive: 0.12,
+    cloudOp: 0.88,
+    mistTint: 0xfff0d8,
+    mistOp: 0.32,
+    keyColor: 0xfff1d6,
+    keyIntensity: 2.65,
+    rimColor: 0xffc472,
+    rimIntensity: 1.12,
+    hemiSky: 0xb6dcff,
+    hemiGround: 0x9c7e5c,
+    hemiIntensity: 1.38,
+    // Mountain shader palette (crisp sunlit ivory snow, warm ochre slopes, periwinkle canyons)
+    mtnSun: 0xfff0cc,
+    mtnShadow: 0x6170a6,
+    mtnSnow: 0xffffff,
+    mtnRock: 0xbd956e,
+    mtnFoliage: 0x5c7450,
+    mtnMist: 0xfaebd2,
+    lampGlow: 0.2,
+    lampLight: 0.15,
+    floatEmissive: 0.14,
     fireworks: false,
-    exposure: 1.04,
+    exposure: 1.09,
   },
   dusk: {
-    top: 0x1a1c4d,
-    mid: 0x783868,
-    horizon: 0xff8f5e,
+    top: 0x1b1e4b,
+    mid: 0x7a3d6e,
+    horizon: 0xff8c5a,
     sunGlow: 0xffb36b,
-    sunStrength: 0.52,
-    fog: 0x5c3658,
+    sunStrength: 0.62,
+    fog: 0x5f3a5c,
     fogDensity: 0.0025,
     stars: 0.45,
-    moonOp: 0.48,
-    sunOp: 0.45,
-    cloudTint: 0xffb996,
-    cloudOp: 0.72,
-    hazeTint: 0xffa685,
-    hazeOp: 0.36,
-    keyColor: 0xffb478,
-    keyIntensity: 1.65,
-    rimColor: 0xff7799,
-    rimIntensity: 1.35,
-    hemiSky: 0x7a5691,
+    moonOp: 0.45,
+    sunOp: 0.48,
+    sunbeamOp: 0.22,
+    cloudTint: 0xffb592,
+    cloudOp: 0.78,
+    mistTint: 0xffa082,
+    mistOp: 0.36,
+    keyColor: 0xffad70,
+    keyIntensity: 1.75,
+    rimColor: 0xff7096,
+    rimIntensity: 1.3,
+    hemiSky: 0x845c96,
     hemiGround: 0x452b38,
     hemiIntensity: 0.95,
-    lampGlow: 0.88,
-    lampLight: 1.85,
-    fairyGlow: 0.88,
-    floatEmissive: 0.42,
+    // Alpenglow dusk mountains!
+    mtnSun: 0xff9f75,
+    mtnShadow: 0x3b315e,
+    mtnSnow: 0xffd7cc,
+    mtnRock: 0x8f575c,
+    mtnFoliage: 0x3d3e4f,
+    mtnMist: 0xc26e78,
+    lampGlow: 0.9,
+    lampLight: 1.8,
+    floatEmissive: 0.38,
     fireworks: true,
-    exposure: 1.1,
+    exposure: 1.08,
   },
   night: {
-    top: 0x05091d,
-    mid: 0x111f47,
+    top: 0x05091c,
+    mid: 0x122048,
     horizon: 0x26396b,
     sunGlow: 0x3b5998,
     sunStrength: 0.12,
-    fog: 0x111d3d,
-    fogDensity: 0.0028,
-    stars: 0.96,
-    moonOp: 0.95,
+    fog: 0x111e3e,
+    fogDensity: 0.0024,
+    stars: 1.0,
+    moonOp: 0.96,
     sunOp: 0.0,
-    cloudTint: 0x3b4f7d,
-    cloudOp: 0.32,
-    hazeTint: 0x344a7a,
-    hazeOp: 0.28,
-    keyColor: 0x9ec5ff,
-    keyIntensity: 1.05,
-    rimColor: 0xffb866,
-    rimIntensity: 1.2,
-    hemiSky: 0x334e8c,
+    sunbeamOp: 0.0,
+    cloudTint: 0x415685,
+    cloudOp: 0.34,
+    mistTint: 0x2e4372,
+    mistOp: 0.28,
+    keyColor: 0xa4c8ff,
+    keyIntensity: 1.08,
+    rimColor: 0xffb664,
+    rimIntensity: 1.15,
+    hemiSky: 0x35508e,
     hemiGround: 0x261d24,
-    hemiIntensity: 0.88,
+    hemiIntensity: 0.85,
+    // Moonlit snow-capped San Gabriel mountains
+    mtnSun: 0x9ec2f5,
+    mtnShadow: 0x141d38,
+    mtnSnow: 0xd9e8ff,
+    mtnRock: 0x364466,
+    mtnFoliage: 0x1e2c3d,
+    mtnMist: 0x1f3159,
     lampGlow: 1.0,
-    lampLight: 2.6,
-    fairyGlow: 1.0,
-    floatEmissive: 0.58,
+    lampLight: 2.5,
+    floatEmissive: 0.56,
     fireworks: true,
     exposure: 1.14,
   },
@@ -605,12 +940,122 @@ type ThemeKey = keyof typeof THEMES
 // Curved Colorado Boulevard Path Helper
 // ---------------------------------------------------------------------------
 function getBoulevardZ(x: number): number {
-  return 16.5 + Math.sin(x * 0.026) * 3.4 + x * 0.012
+  return 15.0 + Math.sin(x * 0.024) * 3.0 + x * 0.01
 }
 
 function getBoulevardAngle(x: number): number {
-  const dzdx = Math.cos(x * 0.026) * 3.4 * 0.026 + 0.012
+  const dzdx = Math.cos(x * 0.024) * 3.0 * 0.024 + 0.01
   return -Math.atan2(dzdx, 1)
+}
+
+// ---------------------------------------------------------------------------
+// Painterly Mountain Custom Shader Material
+// ---------------------------------------------------------------------------
+function createPainterlyMountainMaterial(
+  snowLine: number,
+  snowBlend: number,
+  mistStrength: number,
+  sunDir: THREE.Vector3,
+): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uSunDir: { value: sunDir.clone() },
+      uSunColor: { value: new THREE.Color(0xffe6ba) },
+      uShadowColor: { value: new THREE.Color(0x5c6696) },
+      uSnowColor: { value: new THREE.Color(0xfff8ed) },
+      uRockColor: { value: new THREE.Color(0xb58d68) },
+      uFoliageColor: { value: new THREE.Color(0x586d4c) },
+      uMistColor: { value: new THREE.Color(0xf7dfc6) },
+      uSnowLine: { value: snowLine },
+      uSnowBlend: { value: snowBlend },
+      uMistStrength: { value: mistStrength },
+    },
+    vertexShader: `
+      varying vec3 vWorldPos;
+      varying vec3 vWorldNormal;
+      varying float vElev;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        vWorldNormal = normalize(mat3(modelMatrix) * normal);
+        vElev = position.y;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uSunDir;
+      uniform vec3 uSunColor;
+      uniform vec3 uShadowColor;
+      uniform vec3 uSnowColor;
+      uniform vec3 uRockColor;
+      uniform vec3 uFoliageColor;
+      uniform vec3 uMistColor;
+      uniform float uSnowLine;
+      uniform float uSnowBlend;
+      uniform float uMistStrength;
+
+      varying vec3 vWorldPos;
+      varying vec3 vWorldNormal;
+      varying float vElev;
+
+      void main() {
+        vec3 N = normalize(vWorldNormal);
+        vec3 L = normalize(uSunDir);
+        float ndl = dot(N, L);
+        // Soft painterly half-Lambert wrap for animated-film shading
+        float sunLit = smoothstep(-0.22, 0.72, ndl);
+        float slope = clamp(1.0 - N.y, 0.0, 1.0);
+
+        // Foliage on lower gentler slopes, warm granite rock on steeper faces
+        float rockMask = smoothstep(0.18, 0.56, slope) + smoothstep(uSnowLine * 0.55, uSnowLine * 0.95, vElev) * 0.55;
+        vec3 baseCol = mix(uFoliageColor, uRockColor, clamp(rockMask, 0.0, 1.0));
+
+        // Snow-dusted high ridges (accumulates more on flatter / sunlit high crests)
+        float snowHeight = smoothstep(uSnowLine - uSnowBlend, uSnowLine + uSnowBlend, vElev + (1.0 - slope) * 5.5);
+        float snowMask = snowHeight * (1.0 - smoothstep(0.62, 0.88, slope));
+        baseCol = mix(baseCol, uSnowColor, clamp(snowMask, 0.0, 1.0));
+
+        // Warm golden sunlit faces vs cool periwinkle-violet canyon shadows
+        vec3 shaded = baseCol * mix(uShadowColor * 1.15, uSunColor * 1.18, sunLit);
+
+        // Warm golden rim-light along high sunlit crests
+        float rim = pow(clamp(1.0 - max(N.z, 0.0), 0.0, 1.0), 2.4) * smoothstep(0.0, 0.6, ndl);
+        shaded += uSunColor * rim * 0.22;
+
+        // Atmospheric distance & valley-floor mist
+        float valleyMist = (1.0 - smoothstep(0.0, 26.0, vElev)) * 0.62;
+        float distMist = clamp((-vWorldPos.z - 60.0) / 280.0, 0.0, 0.75);
+        float totalMist = clamp(max(valleyMist, distMist) * uMistStrength, 0.0, 0.88);
+        vec3 finalCol = mix(shaded, uMistColor, totalMist);
+
+        gl_FragColor = vec4(finalCol, 1.0);
+      }
+    `,
+  })
+}
+
+// ---------------------------------------------------------------------------
+// Fractal-Displaced Mountain Range Builder
+// ---------------------------------------------------------------------------
+function buildMountainRangeGeometry(
+  width: number,
+  depth: number,
+  segX: number,
+  segZ: number,
+  heightFn: (x: number, zNorm: number) => number,
+): THREE.BufferGeometry {
+  const geo = new THREE.PlaneGeometry(width, depth, segX, segZ)
+  geo.rotateX(-Math.PI / 2)
+  const pos = geo.attributes.position as THREE.BufferAttribute
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i)
+    const z = pos.getZ(i)
+    const zNorm = (z + depth * 0.5) / depth // 0 = back, 1 = front
+    const h = heightFn(x, zNorm)
+    pos.setY(i, h)
+  }
+  geo.computeVertexNormals()
+  return geo
 }
 
 // ---------------------------------------------------------------------------
@@ -647,12 +1092,12 @@ export default function RoseParadeLA3D({
 
     const isAndroid = typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent)
 
-    // Renderer (tablet-optimized DPR cap <= 1.35, ACESFilmic tone mapping)
+    // Renderer (ACESFilmic tone mapping, DPR <= 1.35, 1.0 on Android)
     const renderer = new THREE.WebGLRenderer({
       antialias: !isAndroid,
       powerPreference: 'high-performance',
     })
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.35))
+    renderer.setPixelRatio(isAndroid ? 1.0 : Math.min(window.devicePixelRatio || 1, 1.35))
     const initW = container.clientWidth || window.innerWidth || 1920
     const initH = Math.max(1, container.clientHeight || window.innerHeight || 1080)
     renderer.setSize(initW, initH)
@@ -662,12 +1107,12 @@ export default function RoseParadeLA3D({
     container.appendChild(renderer.domElement)
 
     const scene = new THREE.Scene()
-    const fog = new THREE.FogExp2(0xd9e8f8, 0.0022)
+    const fog = new THREE.FogExp2(0xe6decb, 0.0021)
     scene.fog = fog
 
-    const camera = new THREE.PerspectiveCamera(42, initW / initH, 0.5, 850)
-    camera.position.set(-14, 15.2, 57.5)
-    camera.lookAt(2, 10.2, -16)
+    const camera = new THREE.PerspectiveCamera(40, initW / initH, 0.5, 900)
+    camera.position.set(-12, 11.4, 46.5)
+    camera.lookAt(1, 8.2, -14)
 
     const texturesToDispose: THREE.Texture[] = []
     const trackTex = <T extends THREE.Texture>(t: T): T => {
@@ -675,91 +1120,102 @@ export default function RoseParadeLA3D({
       return t
     }
 
+    // Shared procedural textures
+    const sunHaloTex = trackTex(
+      makeRadialTexture([
+        [0, 'rgba(255, 252, 224, 0.96)'],
+        [0.16, 'rgba(255, 232, 162, 0.72)'],
+        [0.45, 'rgba(255, 198, 112, 0.22)'],
+        [1, 'rgba(255, 175, 85, 0)'],
+      ]),
+    )
+    const moonGlowTex = trackTex(
+      makeRadialTexture([
+        [0, 'rgba(245, 250, 255, 0.96)'],
+        [0.24, 'rgba(205, 228, 255, 0.62)'],
+        [0.58, 'rgba(130, 175, 245, 0.18)'],
+        [1, 'rgba(100, 145, 225, 0)'],
+      ]),
+    )
     const warmGlowTex = trackTex(
       makeRadialTexture([
-        [0, 'rgba(255, 248, 210, 1)'],
-        [0.24, 'rgba(255, 198, 72, 0.8)'],
-        [0.55, 'rgba(245, 128, 32, 0.26)'],
+        [0, 'rgba(255, 248, 212, 1)'],
+        [0.25, 'rgba(255, 202, 86, 0.76)'],
+        [0.58, 'rgba(245, 134, 38, 0.24)'],
         [1, 'rgba(245, 110, 20, 0)'],
       ]),
     )
-    const sparkleTex = trackTex(
+    const bokehMoteTex = trackTex(
       makeRadialTexture(
         [
-          [0, 'rgba(255, 255, 255, 1)'],
-          [0.3, 'rgba(255, 244, 196, 0.85)'],
-          [0.65, 'rgba(255, 210, 120, 0.22)'],
+          [0, 'rgba(255, 252, 228, 1)'],
+          [0.35, 'rgba(255, 234, 168, 0.75)'],
+          [0.7, 'rgba(255, 208, 118, 0.2)'],
           [1, 'rgba(255, 190, 90, 0)'],
         ],
         64,
       ),
     )
-    const softCloudTex = trackTex(
+    const mistBandTex = trackTex(
       makeRadialTexture(
         [
-          [0, 'rgba(255, 255, 255, 0.9)'],
-          [0.44, 'rgba(255, 250, 244, 0.64)'],
-          [0.78, 'rgba(248, 238, 232, 0.16)'],
-          [1, 'rgba(248, 238, 232, 0)'],
+          [0, 'rgba(255, 244, 228, 0.72)'],
+          [0.48, 'rgba(255, 236, 212, 0.34)'],
+          [1, 'rgba(255, 232, 205, 0)'],
         ],
         128,
       ),
     )
-    const sunHaloTex = trackTex(
-      makeRadialTexture(
-        [
-          [0, 'rgba(255, 252, 224, 0.95)'],
-          [0.16, 'rgba(255, 232, 162, 0.72)'],
-          [0.45, 'rgba(255, 198, 112, 0.22)'],
-          [1, 'rgba(255, 175, 85, 0)'],
-        ],
-        128,
-      ),
-    )
-    const moonGlowTex = trackTex(
-      makeRadialTexture(
-        [
-          [0, 'rgba(245, 250, 255, 0.95)'],
-          [0.24, 'rgba(205, 228, 255, 0.62)'],
-          [0.58, 'rgba(130, 175, 245, 0.18)'],
-          [1, 'rgba(100, 145, 225, 0)'],
-        ],
-        128,
-      ),
-    )
+    const sunbeamTex = trackTex(makeSunbeamTexture())
+    const cloudTexA = trackTex(makePainterlyCloudTexture(101))
+    const cloudTexB = trackTex(makePainterlyCloudTexture(209))
+    const oakFoliageTex = trackTex(makePainterlyFoliageTexture('oak', 331))
+    const jacarandaFoliageTex = trackTex(makePainterlyFoliageTexture('jacaranda', 449))
+    const palmFrondTex = trackTex(makeSerratedPalmFrondTexture())
+    const palmBarkTex = trackTex(makePalmBarkTexture())
+    const stuccoTex = trackTex(makePasadenaStuccoTexture())
+    const roadTex = trackTex(makeColoradoBlvdTexture())
+    const parklandTex = trackTex(makeParklandTexture())
+    const crimsonFloralTex = trackTex(makePainterlyFloralBlanketTexture('crimson_poppy', 701))
+    const ivoryFloralTex = trackTex(makePainterlyFloralBlanketTexture('ivory_blush', 809))
+    const garlandFloralTex = trackTex(makePainterlyFloralBlanketTexture('garland', 919))
+    const marigoldFloralTex = trackTex(makePainterlyFloralBlanketTexture('marigold_bouquet', 977))
+    const medallion2027Tex = trackTex(make2027MedallionTexture())
 
     // -----------------------------------------------------------------------
-    // 1. Lighting (Warm Golden-Hour Pixar Palette)
+    // 1. Lighting (Warm Golden-Hour Animated Feature Film Palette)
     // -----------------------------------------------------------------------
-    const hemiLight = new THREE.HemisphereLight(0x9cd3ff, 0x866d52, 1.25)
+    const sunDir = new THREE.Vector3(-0.42, 0.32, -0.85).normalize()
+
+    const hemiLight = new THREE.HemisphereLight(0x9ecbf5, 0x8f7254, 1.18)
     scene.add(hemiLight)
 
-    const keyLight = new THREE.DirectionalLight(0xfff4d8, 2.25)
-    keyLight.position.set(-75, 88, 66)
+    const keyLight = new THREE.DirectionalLight(0xffecd0, 2.35)
+    keyLight.position.set(-72, 62, 48)
     scene.add(keyLight)
 
-    const rimLight = new THREE.DirectionalLight(0xffc675, 0.9)
-    rimLight.position.set(85, 50, -85)
+    const rimLight = new THREE.DirectionalLight(0xffbd69, 1.05)
+    rimLight.position.set(-60, 48, -95)
     scene.add(rimLight)
 
     const avenueLights: THREE.PointLight[] = []
-    for (const lx of [-34, 0, 34]) {
-      const pl = new THREE.PointLight(0xffb452, 0.15, 58, 1.6)
-      pl.position.set(lx, 11.5, getBoulevardZ(lx) - 2)
+    for (const lx of [-30, 0, 30]) {
+      const pl = new THREE.PointLight(0xffb452, 0.15, 52, 1.6)
+      pl.position.set(lx, 9.5, getBoulevardZ(lx) - 1.5)
       scene.add(pl)
       avenueLights.push(pl)
     }
 
     // -----------------------------------------------------------------------
-    // 2. Sky Dome, Tasteful Morning Sun / Night Moon, Stars & Puffy Clouds
+    // 2. Golden-Hour Sky Dome, Morning Sun / Moon, Stars, Painterly Clouds & Sunbeams
     // -----------------------------------------------------------------------
     const skyUniforms = {
-      uTopColor: { value: new THREE.Color(0x1d68cf) },
-      uMidColor: { value: new THREE.Color(0x67b5f5) },
-      uHorizonColor: { value: new THREE.Color(0xffe9cb) },
-      uSunColor: { value: new THREE.Color(0xfff0c2) },
-      uSunDir: { value: new THREE.Vector3(-0.34, 0.34, -0.88).normalize() },
-      uSunStrength: { value: 0.48 },
+      uTopColor: { value: new THREE.Color(0x2d74c8) },
+      uMidColor: { value: new THREE.Color(0x7ab8e8) },
+      uHorizonColor: { value: new THREE.Color(0xfbe4b8) },
+      uSunColor: { value: new THREE.Color(0xffe8b6) },
+      uSunDir: { value: sunDir.clone() },
+      uSunStrength: { value: 0.72 },
     }
     const skyMat = new THREE.ShaderMaterial({
       side: THREE.BackSide,
@@ -783,1392 +1239,1379 @@ export default function RoseParadeLA3D({
         varying vec3 vDir;
         void main() {
           float h = clamp(vDir.y, 0.0, 1.0);
-          vec3 col = mix(uHorizonColor, uMidColor, smoothstep(0.0, 0.26, h));
-          col = mix(col, uTopColor, smoothstep(0.22, 0.84, h));
+          vec3 col = mix(uHorizonColor, uMidColor, smoothstep(0.0, 0.14, h));
+          col = mix(col, uTopColor, smoothstep(0.12, 0.44, h));
+          // Luminous apricot-gold atmospheric horizon band
+          float band = exp(-abs(vDir.y - 0.025) * 16.0);
+          col = mix(col, uSunColor, band * 0.24 * uSunStrength);
           float sunDot = max(dot(normalize(vDir), normalize(uSunDir)), 0.0);
-          col += uSunColor * pow(sunDot, 16.0) * 0.28 * uSunStrength;
-          col += uSunColor * pow(sunDot, 96.0) * 0.32 * uSunStrength;
+          col += uSunColor * pow(sunDot, 10.0) * 0.26 * uSunStrength;
+          col += uSunColor * pow(sunDot, 72.0) * 0.36 * uSunStrength;
           gl_FragColor = vec4(col, 1.0);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
         }
       `,
     })
-    scene.add(new THREE.Mesh(new THREE.SphereGeometry(520, 28, 20), skyMat))
+    scene.add(new THREE.Mesh(new THREE.SphereGeometry(560, 28, 20), skyMat))
 
-    // Soft, tasteful golden Pasadena morning sun (upper-left, away from top-right clock!)
+    // Morning Sun (upper-left, keeping top-right clean for clock)
     const sunMat = new THREE.SpriteMaterial({
       map: sunHaloTex,
       transparent: true,
-      opacity: 0.85,
-      depthWrite: false,
+      opacity: 0.92,
       blending: THREE.AdditiveBlending,
+      depthWrite: false,
       fog: false,
     })
     const sunSprite = new THREE.Sprite(sunMat)
-    sunSprite.position.set(-88, 86, -260)
-    sunSprite.scale.set(42, 42, 1)
+    sunSprite.position.set(-148, 108, -310)
+    sunSprite.scale.set(96, 96, 1)
     scene.add(sunSprite)
 
-    // Starlit Night Moon (subtle silver-cream disc + gentle halo)
-    const moonDiscMat = new THREE.MeshBasicMaterial({
-      color: 0xf4f8ff,
-      transparent: true,
-      opacity: 0,
-      depthWrite: false,
-      fog: false,
-      toneMapped: false,
-    })
-    const moonDisc = new THREE.Mesh(new THREE.CircleGeometry(11.5, 32), moonDiscMat)
-    moonDisc.position.set(-86, 88, -260)
-    moonDisc.visible = false
-    scene.add(moonDisc)
-
-    const moonHaloMat = new THREE.SpriteMaterial({
+    // Moon for dusk/night
+    const moonMat = new THREE.SpriteMaterial({
       map: moonGlowTex,
       transparent: true,
-      opacity: 0,
-      depthWrite: false,
+      opacity: 0.0,
       blending: THREE.AdditiveBlending,
+      depthWrite: false,
       fog: false,
     })
-    const moonHalo = new THREE.Sprite(moonHaloMat)
-    moonHalo.position.set(-86, 88, -264)
-    moonHalo.scale.set(66, 66, 1)
-    scene.add(moonHalo)
+    const moonSprite = new THREE.Sprite(moonMat)
+    moonSprite.position.set(-130, 118, -320)
+    moonSprite.scale.set(46, 46, 1)
+    scene.add(moonSprite)
 
-    // Starfield (visible at dusk/night)
-    const STAR_COUNT = isAndroid ? 420 : 760
-    const starGeo = new THREE.BufferGeometry()
-    const starPos = new Float32Array(STAR_COUNT * 3)
-    const starCol = new Float32Array(STAR_COUNT * 3)
+    // Starfield for dusk/night (rich field + bright celebratory hero stars above mountains)
     const starRnd = mulberry32(202701)
+    const STAR_COUNT = 520
+    const starPositions = new Float32Array(STAR_COUNT * 3)
     for (let i = 0; i < STAR_COUNT; i++) {
-      const theta = starRnd() * Math.PI * 2
-      const phi = Math.acos(0.14 + starRnd() * 0.86)
-      const r = 420
-      starPos[i * 3] = r * Math.sin(phi) * Math.cos(theta)
-      starPos[i * 3 + 1] = r * Math.cos(phi)
-      starPos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta)
-      const pick = starRnd()
-      const c =
-        pick < 0.25
-          ? new THREE.Color(0xfef08a)
-          : pick < 0.5
-            ? new THREE.Color(0xbfdbfe)
-            : new THREE.Color(0xffffff)
-      starCol[i * 3] = c.r
-      starCol[i * 3 + 1] = c.g
-      starCol[i * 3 + 2] = c.b
+      const theta = (starRnd() - 0.5) * Math.PI * 1.35
+      const phi = 0.11 + Math.pow(starRnd(), 1.55) * 0.58
+      const r = 460
+      starPositions[i * 3] = Math.sin(theta) * Math.cos(phi) * r
+      starPositions[i * 3 + 1] = Math.sin(phi) * r
+      starPositions[i * 3 + 2] = -Math.cos(theta) * Math.cos(phi) * r
     }
-    starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3))
-    starGeo.setAttribute('color', new THREE.BufferAttribute(starCol, 3))
+    const starGeo = new THREE.BufferGeometry()
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3))
     const starMat = new THREE.PointsMaterial({
-      size: 2.4,
-      map: sparkleTex,
-      vertexColors: true,
+      map: bokehMoteTex,
+      color: 0xfff8eb,
+      size: 4.8,
       transparent: true,
-      opacity: 0,
-      depthWrite: false,
+      opacity: 0.0,
       blending: THREE.AdditiveBlending,
+      depthWrite: false,
       fog: false,
     })
     scene.add(new THREE.Points(starGeo, starMat))
 
-    // Puffy Stylized Pixar Clouds drifting above the San Gabriel peaks
-    interface CloudEntry {
-      group: THREE.Group
-      speed: number
-      wrapW: number
+    const HERO_STAR_COUNT = 72
+    const heroStarPositions = new Float32Array(HERO_STAR_COUNT * 3)
+    for (let i = 0; i < HERO_STAR_COUNT; i++) {
+      const theta = (starRnd() - 0.5) * Math.PI * 1.1
+      const phi = 0.14 + Math.pow(starRnd(), 1.45) * 0.42
+      const r = 450
+      heroStarPositions[i * 3] = Math.sin(theta) * Math.cos(phi) * r
+      heroStarPositions[i * 3 + 1] = Math.sin(phi) * r
+      heroStarPositions[i * 3 + 2] = -Math.cos(theta) * Math.cos(phi) * r
     }
-    const cloudEntries: CloudEntry[] = []
-    const cloudMat = new THREE.SpriteMaterial({
-      map: softCloudTex,
-      color: 0xffffff,
+    const heroStarGeo = new THREE.BufferGeometry()
+    heroStarGeo.setAttribute('position', new THREE.BufferAttribute(heroStarPositions, 3))
+    const heroStarMat = new THREE.PointsMaterial({
+      map: bokehMoteTex,
+      color: 0xfff4d6,
+      size: 7.6,
       transparent: true,
-      opacity: 0.86,
+      opacity: 0.0,
+      blending: THREE.AdditiveBlending,
       depthWrite: false,
       fog: false,
     })
-    const cloudRnd = mulberry32(8841)
-    const cloudDefs: Array<[number, number, number, number]> = [
-      [-155, 74, -215, 1.25],
-      [-55, 84, -230, 1.05],
-      [35, 80, -232, 1.15],
-      [125, 75, -218, 1.3],
-      [195, 70, -205, 1.1],
+    scene.add(new THREE.Points(heroStarGeo, heroStarMat))
+
+    // Painterly backlit clouds (8 soft planes drifting lazily)
+    const cloudMatA = new THREE.MeshBasicMaterial({
+      map: cloudTexA,
+      transparent: true,
+      opacity: 0.88,
+      depthWrite: false,
+      fog: false,
+    })
+    const cloudMatB = new THREE.MeshBasicMaterial({
+      map: cloudTexB,
+      transparent: true,
+      opacity: 0.82,
+      depthWrite: false,
+      fog: false,
+    })
+    const cloudEntries: Array<{ mesh: THREE.Mesh; speed: number; wrapW: number }> = []
+    const cloudGeo = new THREE.PlaneGeometry(1, 0.5)
+    const cloudSpecs: Array<[number, number, number, number, number, boolean]> = [
+      [-145, 92, -280, 112, 0.72, true],
+      [-55, 108, -310, 134, 0.56, false],
+      [48, 96, -295, 108, 0.64, true],
+      [150, 88, -285, 98, 0.52, false],
+      [-105, 76, -245, 86, 0.84, false],
+      [12, 82, -255, 94, 0.76, true],
+      [115, 72, -250, 82, 0.68, true],
+      [-190, 84, -270, 96, 0.6, false],
     ]
-    for (const [cx, cy, cz, sc] of cloudDefs) {
-      const cg = new THREE.Group()
-      cg.position.set(cx, cy, cz)
-      const puffs = 4
-      for (let p = 0; p < puffs; p++) {
-        const sp = new THREE.Sprite(cloudMat)
-        const ox = (p - (puffs - 1) / 2) * 12 * sc
-        const oy = (1 - Math.abs(p - 1.5) * 0.48) * 4.2 * sc + (cloudRnd() - 0.5) * 2
-        const sx = (25 + cloudRnd() * 12) * sc
-        const sy = (13 + cloudRnd() * 6) * sc
-        sp.position.set(ox, oy, (cloudRnd() - 0.5) * 5)
-        sp.scale.set(sx, sy, 1)
-        cg.add(sp)
-      }
-      scene.add(cg)
-      cloudEntries.push({
-        group: cg,
-        speed: 0.75 + cloudRnd() * 0.55,
-        wrapW: 420,
-      })
+    for (const [cx, cy, cz, scale, speed, useA] of cloudSpecs) {
+      const m = new THREE.Mesh(cloudGeo, useA ? cloudMatA : cloudMatB)
+      m.position.set(cx, cy, cz)
+      m.scale.set(scale, scale, 1)
+      scene.add(m)
+      cloudEntries.push({ mesh: m, speed, wrapW: 420 })
+    }
+
+    // Volumetric Golden Morning Sunbeams (6 diagonal translucent light shafts)
+    const sunbeamMat = new THREE.MeshBasicMaterial({
+      map: sunbeamTex,
+      color: 0xffe4a8,
+      transparent: true,
+      opacity: 0.34,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      fog: false,
+    })
+    const sunbeams: Array<{ mesh: THREE.Mesh; baseX: number; phase: number }> = []
+    const beamGeo = new THREE.PlaneGeometry(24, 130)
+    const beamSpecs: Array<[number, number, number, number, number]> = [
+      [-58, 42, -95, -0.44, 1.2],
+      [-26, 46, -110, -0.42, 1.45],
+      [8, 40, -88, -0.43, 1.15],
+      [42, 44, -105, -0.41, 1.3],
+      [-10, 34, -48, -0.45, 0.85],
+      [26, 32, -42, -0.44, 0.8],
+    ]
+    for (let i = 0; i < beamSpecs.length; i++) {
+      const [bx, by, bz, rotZ, wScale] = beamSpecs[i]
+      const bm = new THREE.Mesh(beamGeo, sunbeamMat)
+      bm.position.set(bx, by, bz)
+      bm.rotation.z = rotZ
+      bm.scale.set(wScale, 1, 1)
+      scene.add(bm)
+      sunbeams.push({ mesh: bm, baseX: bx, phase: i * 1.15 })
     }
 
     // -----------------------------------------------------------------------
-    // 3. San Gabriel Mountains (Wide Painterly California Ridges + Snow Crests)
+    // 3. Majestic Painterly San Gabriel Mountains (3 Fractal-Displaced Ranges)
     // -----------------------------------------------------------------------
-    const buildMountainRange = (opts: {
-      width: number
-      depth: number
-      zCenter: number
-      ridgeAmp: number
-      snowLine: number
-      seed: number
-      segX: number
-      segZ: number
-      foothillColor: THREE.Color
-      canyonColor: THREE.Color
-      rockColor: THREE.Color
-      snowColor: THREE.Color
-      peaks: Array<{ x: number; h: number; w: number }>
-    }) => {
-      const geo = new THREE.PlaneGeometry(opts.width, opts.depth, opts.segX, opts.segZ)
-      geo.rotateX(-Math.PI / 2)
-      const pos = geo.attributes.position as THREE.BufferAttribute
+    const farMtnMat = createPainterlyMountainMaterial(36.0, 12.0, 0.88, sunDir)
+    const midMtnMat = createPainterlyMountainMaterial(42.0, 10.0, 0.65, sunDir)
+    const foothillMat = createPainterlyMountainMaterial(99.0, 10.0, 0.42, sunDir)
+    const mountainMaterials = [farMtnMat, midMtnMat, foothillMat]
 
-      // Pass 1: sculpt broad, majestic California mountain ridges (never spiky cones!)
-      for (let i = 0; i < pos.count; i++) {
-        const x = pos.getX(i)
-        const z = pos.getZ(i)
-        const zNorm = 1 - Math.abs(z / (opts.depth * 0.5))
-        const envZ = Math.pow(Math.max(0, zNorm), 0.92)
-        const edgeFade = 1 - THREE.MathUtils.smoothstep(Math.abs(x), opts.width * 0.42, opts.width * 0.5)
-
-        let ridgeH = 0
-        for (const pk of opts.peaks) {
-          const dx = (x - pk.x) / pk.w
-          // Smooth broad California sierra profile (super-Gaussian / cosine-like shoulder)
-          const g = Math.exp(-dx * dx * 0.95)
-          ridgeH = Math.max(ridgeH, g * pk.h)
-        }
-
-        const rN = ridgeNoise(x * 0.015 + opts.seed, z * 0.019 + opts.seed * 0.7, 4)
-        const fN = fbm(x * 0.032 - opts.seed * 0.4, z * 0.032 + opts.seed, 3)
-        // Carve subtle vertical canyon gullies for painterly California mountain relief
-        const gully = Math.sin(x * 0.065 + fN * 3.5) * 0.5 + 0.5
-        let h =
-          (ridgeH * (0.76 + 0.34 * rN) + rN * opts.ridgeAmp + (fN - 0.3) * 6.5 - gully * 2.8) * envZ * edgeFade
-        if (z > opts.depth * 0.3) {
-          h *= 1 - THREE.MathUtils.smoothstep(z, opts.depth * 0.3, opts.depth * 0.5)
-        }
-        pos.setY(i, Math.max(-1.5, h))
-      }
-
-      geo.computeVertexNormals()
-
-      // Pass 2: slope-aware painterly vertex colors (chaparral -> granite/canyon -> snow-dusted crests!)
-      const norm = geo.attributes.normal as THREE.BufferAttribute
-      const colors = new Float32Array(pos.count * 3)
-      const tmpC = new THREE.Color()
-
-      for (let i = 0; i < pos.count; i++) {
-        const x = pos.getX(i)
-        const y = pos.getY(i)
-        const z = pos.getZ(i)
-        const ny = norm.getY(i) // 1 = flat crest, lower = steep rock cliff
-        const fN = fbm(x * 0.045 + opts.seed, z * 0.045 - opts.seed, 3)
-
-        // Blend chaparral foothills into sunlit granite & violet canyon shadows
-        const elevMix = THREE.MathUtils.clamp((y - 6) / Math.max(1, opts.snowLine - 4), 0, 1)
-        const canyonFactor = THREE.MathUtils.clamp((0.86 - ny) * 2.2, 0, 1)
-        tmpC.copy(opts.foothillColor).lerp(opts.rockColor, elevMix)
-        tmpC.lerp(opts.canyonColor, canyonFactor * 0.48)
-
-        // Snow clings organically to high crests & gentle upper gullies (not solid white cliffs!)
-        const snowLineLocal = opts.snowLine + (fN - 0.5) * 10.5 + (1 - ny) * 14.0
-        if (y > snowLineLocal) {
-          const sMix = THREE.MathUtils.clamp((y - snowLineLocal) / 9.5, 0, 1) * (0.72 + 0.28 * ny)
-          tmpC.lerp(opts.snowColor, THREE.MathUtils.clamp(sMix, 0, 0.96))
-        }
-
-        colors[i * 3] = tmpC.r
-        colors[i * 3 + 1] = tmpC.g
-        colors[i * 3 + 2] = tmpC.b
-      }
-
-      geo.setAttribute('color', new THREE.BufferAttribute(colors, 3))
-      const mat = new THREE.MeshStandardMaterial({
-        vertexColors: true,
-        roughness: 0.9,
-        metalness: 0.03,
-      })
-      const mesh = new THREE.Mesh(geo, mat)
-      mesh.position.set(0, -1.2, opts.zCenter)
-      scene.add(mesh)
-      return mesh
-    }
-
-    // Far majestic San Gabriel High Sierra range (broad painterly ridges with snow-dusted crests!)
-    buildMountainRange({
-      width: 580,
-      depth: 135,
-      zCenter: -175,
-      ridgeAmp: 16,
-      snowLine: 33,
-      seed: 14.2,
-      segX: isAndroid ? 82 : 124,
-      segZ: isAndroid ? 24 : 36,
-      foothillColor: new THREE.Color(0x526b5c),
-      canyonColor: new THREE.Color(0x575b7c),
-      rockColor: new THREE.Color(0x8c818a),
-      snowColor: new THREE.Color(0xfff6ee),
-      peaks: [
-        { x: -185, h: 46, w: 86 },
-        { x: -102, h: 52, w: 78 },
-        { x: -18, h: 42, w: 82 }, // Gentle airy saddle behind center Polaroids
-        { x: 64, h: 50, w: 76 },  // Mt. Wilson broad massif
-        { x: 148, h: 56, w: 84 }, // Mt. Baldy snow-dusted crest on right
-        { x: 228, h: 44, w: 76 },
-      ],
+    // Range 1: High snow-dusted Mt. Baldy & Mt. Wilson peaks
+    const farMtnGeo = buildMountainRangeGeometry(540, 120, 170, 34, (x, zNorm) => {
+      const ridgeEnv = Math.sin(zNorm * Math.PI)
+      // Iconic twin massif silhouettes (Mt. Wilson left-center, Mt. Baldy right-center)
+      const peakA = Math.exp(-Math.pow((x + 68) / 72, 2)) * 56
+      const peakB = Math.exp(-Math.pow((x - 54) / 82, 2)) * 64
+      const peakC = Math.exp(-Math.pow((x + 175) / 68, 2)) * 44
+      const peakD = Math.exp(-Math.pow((x - 175) / 74, 2)) * 46
+      const spine = 18 + peakA + peakB + peakC + peakD
+      const ridged = ridgeNoise(x * 0.015 + 3.1, zNorm * 2.4 + 1.2, 5) * 34
+      const detail = fbm(x * 0.045, zNorm * 5.0, 4) * 9
+      return Math.max(0, (spine + ridged + detail) * Math.pow(ridgeEnv, 0.72) - 4)
     })
+    const farMtn = new THREE.Mesh(farMtnGeo, farMtnMat)
+    farMtn.position.set(0, -2, -210)
+    scene.add(farMtn)
 
-    // Mid-distance sunlit California chaparral foothills
-    buildMountainRange({
-      width: 480,
-      depth: 86,
-      zCenter: -104,
-      ridgeAmp: 9,
-      snowLine: 48,
-      seed: 42.8,
-      segX: isAndroid ? 64 : 96,
-      segZ: isAndroid ? 16 : 24,
-      foothillColor: new THREE.Color(0x466b46),
-      canyonColor: new THREE.Color(0x3a5448),
-      rockColor: new THREE.Color(0x7c7a5c),
-      snowColor: new THREE.Color(0xf7eee6),
-      peaks: [
-        { x: -156, h: 24, w: 68 },
-        { x: -72, h: 22, w: 64 },
-        { x: 14, h: 19, w: 68 },
-        { x: 96, h: 26, w: 66 },
-        { x: 178, h: 23, w: 62 },
-      ],
+    // Range 2: Midground sunlit rocky ridges (Sierra Madre / Eaton Canyon)
+    const midMtnGeo = buildMountainRangeGeometry(440, 90, 130, 26, (x, zNorm) => {
+      const ridgeEnv = Math.sin(zNorm * Math.PI)
+      const massif1 = Math.exp(-Math.pow((x + 108) / 66, 2)) * 32
+      const massif2 = Math.exp(-Math.pow((x - 16) / 76, 2)) * 28
+      const massif3 = Math.exp(-Math.pow((x - 125) / 68, 2)) * 34
+      const spine = 11 + massif1 + massif2 + massif3
+      const ridged = ridgeNoise(x * 0.02 + 9.4, zNorm * 2.6 + 4.1, 4) * 20
+      const detail = fbm(x * 0.06, zNorm * 4.5, 3) * 5.5
+      return Math.max(0, (spine + ridged + detail) * Math.pow(ridgeEnv, 0.78) - 2.5)
     })
+    const midMtn = new THREE.Mesh(midMtnGeo, midMtnMat)
+    midMtn.position.set(0, -2, -138)
+    scene.add(midMtn)
 
-    // Near rolling Pasadena foothill berm (softly closes the gap behind the midground trees!)
-    buildMountainRange({
-      width: 380,
-      depth: 54,
-      zCenter: -56,
-      ridgeAmp: 4.5,
-      snowLine: 60,
-      seed: 73.1,
-      segX: isAndroid ? 48 : 72,
-      segZ: 12,
-      foothillColor: new THREE.Color(0x4a7243),
-      canyonColor: new THREE.Color(0x35583a),
-      rockColor: new THREE.Color(0x6d7c4d),
-      snowColor: new THREE.Color(0xffffff),
-      peaks: [
-        { x: -115, h: 11, w: 58 },
-        { x: -38, h: 8.5, w: 54 },
-        { x: 42, h: 9.5, w: 56 },
-        { x: 120, h: 11.5, w: 58 },
-      ],
+    // Range 3: Soft rolling Pasadena Foothills
+    const foothillGeo = buildMountainRangeGeometry(340, 62, 100, 18, (x, zNorm) => {
+      const ridgeEnv = Math.sin(zNorm * Math.PI)
+      const rolling = fbm(x * 0.024 + 14.2, zNorm * 2.2 + 2.5, 4) * 18
+      const saddle = 1 - Math.exp(-Math.pow(x / 52, 2)) * 0.35 // dip slightly in center to frame peaks
+      return Math.max(0, (5 + rolling) * saddle * Math.pow(ridgeEnv, 0.85) - 1.5)
     })
+    const foothill = new THREE.Mesh(foothillGeo, foothillMat)
+    foothill.position.set(0, -1.8, -82)
+    scene.add(foothill)
 
-    // Soft atmospheric mountain haze ribbon blending foothills into the Sierra
-    const hazeMat = new THREE.SpriteMaterial({
-      map: softCloudTex,
-      color: 0xfff1e0,
+    // Soft atmospheric golden valley mist separating mountains from boulevard
+    const mistMat = new THREE.SpriteMaterial({
+      map: mistBandTex,
+      color: 0xffe8cc,
       transparent: true,
       opacity: 0.34,
       depthWrite: false,
+      fog: false,
     })
-    for (let i = -3; i <= 3; i++) {
-      const hsp = new THREE.Sprite(hazeMat)
-      hsp.position.set(i * 64, 14, -124)
-      hsp.scale.set(130, 32, 1)
-      scene.add(hsp)
+    for (const [mx, my, mz, sx, sy] of [
+      [-65, 10, -110, 220, 42],
+      [65, 11, -118, 220, 44],
+    ]) {
+      const sp = new THREE.Sprite(mistMat)
+      sp.position.set(mx, my, mz)
+      sp.scale.set(sx, sy, 1)
+      scene.add(sp)
     }
 
     // -----------------------------------------------------------------------
-    // 4. Pasadena Parkland Ground, Curved Colorado Blvd & Charming Grandstands
+    // 4. Warm Sunlit Parkland & Curved Colorado Boulevard
     // -----------------------------------------------------------------------
-    const valleyGeo = new THREE.PlaneGeometry(520, 260)
-    valleyGeo.rotateX(-Math.PI / 2)
-    const valleyMat = new THREE.MeshStandardMaterial({
-      map: trackTex(makeValleyLawnTexture()),
+    const groundMat = new THREE.MeshStandardMaterial({
+      map: parklandTex,
       roughness: 0.94,
-      metalness: 0.02,
+      metalness: 0.0,
     })
-    const valleyMesh = new THREE.Mesh(valleyGeo, valleyMat)
-    valleyMesh.position.set(0, -0.32, -35)
-    scene.add(valleyMesh)
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(360, 190), groundMat)
+    ground.rotation.x = -Math.PI / 2
+    ground.position.set(0, -0.15, -16)
+    scene.add(ground)
 
     // Curved Colorado Boulevard ribbon
-    const roadSegs = 96
-    const roadLen = 230
-    const roadWidth = 14.5
-    const roadGeo = new THREE.PlaneGeometry(roadLen, roadWidth, roadSegs, 1)
-    roadGeo.rotateX(-Math.PI / 2)
-    const rPos = roadGeo.attributes.position as THREE.BufferAttribute
-    for (let i = 0; i < rPos.count; i++) {
-      const x = rPos.getX(i)
-      const z = rPos.getZ(i)
-      rPos.setZ(i, z + getBoulevardZ(x))
-      rPos.setY(i, 0.02)
+    const ROAD_LEN = 240
+    const ROAD_SEGS = 96
+    const ROAD_HALF_W = 8.4
+    const roadPositions: number[] = []
+    const roadUvs: number[] = []
+    const roadIndices: number[] = []
+    for (let i = 0; i <= ROAD_SEGS; i++) {
+      const t = i / ROAD_SEGS
+      const x = -ROAD_LEN * 0.5 + t * ROAD_LEN
+      const bz = getBoulevardZ(x)
+      roadPositions.push(x, 0.04, bz - ROAD_HALF_W)
+      roadPositions.push(x, 0.04, bz + ROAD_HALF_W)
+      roadUvs.push(t, 0, t, 1)
+      if (i < ROAD_SEGS) {
+        const b = i * 2
+        roadIndices.push(b, b + 1, b + 2, b + 1, b + 3, b + 2)
+      }
     }
+    const roadGeo = new THREE.BufferGeometry()
+    roadGeo.setAttribute('position', new THREE.Float32BufferAttribute(roadPositions, 3))
+    roadGeo.setAttribute('uv', new THREE.Float32BufferAttribute(roadUvs, 2))
+    roadGeo.setIndex(roadIndices)
     roadGeo.computeVertexNormals()
     const roadMat = new THREE.MeshStandardMaterial({
-      map: trackTex(makeRoadTexture()),
-      roughness: 0.82,
-      metalness: 0.05,
+      map: roadTex,
+      roughness: 0.58,
+      metalness: 0.08,
     })
     scene.add(new THREE.Mesh(roadGeo, roadMat))
 
-    // Warm terracotta/sandstone sidewalks
-    const swMat = new THREE.MeshStandardMaterial({ color: 0xd9c5a7, roughness: 0.88 })
-    const buildSidewalk = (zOffset: number, width: number) => {
-      const swGeo = new THREE.PlaneGeometry(roadLen, width, roadSegs, 1)
-      swGeo.rotateX(-Math.PI / 2)
-      const sp = swGeo.attributes.position as THREE.BufferAttribute
-      for (let i = 0; i < sp.count; i++) {
-        const x = sp.getX(i)
-        const z = sp.getZ(i)
-        sp.setZ(i, z + getBoulevardZ(x) + zOffset)
-        sp.setY(i, 0.2)
-      }
-      swGeo.computeVertexNormals()
-      scene.add(new THREE.Mesh(swGeo, swMat))
-    }
-    buildSidewalk(-roadWidth * 0.5 - 2.6, 5.2)
-    buildSidewalk(roadWidth * 0.5 + 2.6, 5.2)
-
-    // Red-and-Gold Parade Bunting Railings along the far curb
-    const buntingTex = trackTex(makeBuntingTexture())
-    buntingTex.repeat.set(18, 1)
-    const buntingGeo = new THREE.PlaneGeometry(roadLen, 1.85, roadSegs, 1)
-    const bPos = buntingGeo.attributes.position as THREE.BufferAttribute
-    for (let i = 0; i < bPos.count; i++) {
-      const x = bPos.getX(i)
-      const y = bPos.getY(i)
-      bPos.setZ(i, getBoulevardZ(x) - roadWidth * 0.5 - 0.65)
-      bPos.setY(i, y + 1.32)
-    }
-    buntingGeo.computeVertexNormals()
-    const buntingMat = new THREE.MeshStandardMaterial({
-      map: buntingTex,
-      transparent: true,
-      alphaTest: 0.15,
-      side: THREE.DoubleSide,
-      roughness: 0.65,
+    // -----------------------------------------------------------------------
+    // 5. Historic Pasadena Spanish-Colonial Balustrade Walls & Rose Garlands
+    // -----------------------------------------------------------------------
+    const stuccoMat = new THREE.MeshStandardMaterial({
+      map: stuccoTex,
+      roughness: 0.82,
+      metalness: 0.02,
     })
-    scene.add(new THREE.Mesh(buntingGeo, buntingMat))
-
-    // Charming Modeled Pasadena Parade Grandstands (tiered seating + striped awnings + instanced crowd!)
-    const awningTex = trackTex(makeAwningTexture())
-    awningTex.repeat.set(3, 1)
-    const matAwning = new THREE.MeshStandardMaterial({ map: awningTex, roughness: 0.62 })
-    const matBleacher = new THREE.MeshStandardMaterial({ color: 0xf3e5d0, roughness: 0.78 })
-    const matPostDark = new THREE.MeshStandardMaterial({ color: 0x243b31, roughness: 0.45, metalness: 0.55 })
-    const matHedge = new THREE.MeshStandardMaterial({ color: 0x26633b, roughness: 0.86 })
-
-    const standXs = [-56, -28, 0, 28, 56]
-    const standLen = 17.5
-    const crowdPositions: Array<{ pos: THREE.Vector3; col: THREE.Color }> = []
-    const crowdRnd = mulberry32(606)
-    const crowdColors = [
-      new THREE.Color(0xf43f5e),
-      new THREE.Color(0xf59e0b),
-      new THREE.Color(0x38bdf8),
-      new THREE.Color(0xfef08a),
-      new THREE.Color(0xfb7185),
-      new THREE.Color(0xffffff),
-      new THREE.Color(0xa78bfa),
-    ]
-
-    const tierGeo = new THREE.BoxGeometry(standLen, 0.75, 1.35)
-    const awningRoofGeo = new THREE.BoxGeometry(standLen + 0.8, 0.24, 5.2)
-    const standPostGeo = new THREE.CylinderGeometry(0.09, 0.1, 4.6, 6)
-    const hedgeBoxGeo = new THREE.BoxGeometry(8.5, 1.45, 1.4)
-
-    for (const sx of standXs) {
-      const bz = getBoulevardZ(sx) - roadWidth * 0.5 - 6.2
-      const ang = getBoulevardAngle(sx)
-      const g = new THREE.Group()
-      g.position.set(sx, 0.2, bz)
-      g.rotation.y = ang
-
-      // 3 stepped bleacher tiers
-      for (let t = 0; t < 3; t++) {
-        const tier = new THREE.Mesh(tierGeo, matBleacher)
-        tier.position.set(0, 0.45 + t * 0.78, 1.45 - t * 1.25)
-        g.add(tier)
-
-        // Record cheerful spectator crowd positions on this tier
-        for (let cx = -standLen * 0.44; cx <= standLen * 0.44; cx += 1.45) {
-          if (crowdRnd() < 0.15) continue
-          const localP = new THREE.Vector3(
-            cx + (crowdRnd() - 0.5) * 0.35,
-            1.15 + t * 0.78,
-            1.45 - t * 1.25,
-          )
-          localP.applyAxisAngle(new THREE.Vector3(0, 1, 0), ang)
-          localP.add(g.position)
-          crowdPositions.push({
-            pos: localP,
-            col: crowdColors[Math.floor(crowdRnd() * crowdColors.length)],
-          })
-        }
-      }
-
-      // Striped red-and-cream festive awning roof on 4 slender posts
-      const awning = new THREE.Mesh(awningRoofGeo, matAwning)
-      awning.position.set(0, 4.75, 0.1)
-      awning.rotation.x = 0.14
-      g.add(awning)
-
-      for (const px of [-standLen * 0.46, standLen * 0.46]) {
-        for (const pz of [-2.0, 2.0]) {
-          const post = new THREE.Mesh(standPostGeo, matPostDark)
-          post.position.set(px, 2.35, pz)
-          g.add(post)
-        }
-      }
-
-      // Rose hedgerow flanking between grandstands
-      const hedge = new THREE.Mesh(hedgeBoxGeo, matHedge)
-      hedge.position.set(standLen * 0.5 + 4.8, 0.72, 1.8)
-      g.add(hedge)
-
-      scene.add(g)
-    }
-
-    // 1 InstancedMesh for ALL grandstand spectators (1 draw call!)
-    const crowdGeo = new THREE.CapsuleGeometry(0.32, 0.42, 4, 6)
-    const crowdMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.72 })
-    const crowdInst = new THREE.InstancedMesh(crowdGeo, crowdMat, crowdPositions.length)
-    const tmpDummy = new THREE.Object3D()
-    crowdPositions.forEach((cp, i) => {
-      tmpDummy.position.copy(cp.pos)
-      tmpDummy.rotation.set(0, 0, 0)
-      tmpDummy.scale.setScalar(0.9 + (i % 3) * 0.08)
-      tmpDummy.updateMatrix()
-      crowdInst.setMatrixAt(i, tmpDummy.matrix)
-      crowdInst.setColorAt(i, cp.col)
+    const travertineCapMat = new THREE.MeshStandardMaterial({
+      color: 0xf4e6d0,
+      roughness: 0.72,
+      metalness: 0.04,
     })
-    crowdInst.instanceMatrix.needsUpdate = true
-    if (crowdInst.instanceColor) crowdInst.instanceColor.needsUpdate = true
-    scene.add(crowdInst)
-
-    // -----------------------------------------------------------------------
-    // 5. Lush Pasadena Midground Trees, Cypresses & Rose Hedgerows (Instanced!)
-    // -----------------------------------------------------------------------
-    const treeRnd = mulberry32(9321)
-
-    // Broad Mediterranean oaks & sycamores filling the valley behind grandstands (1 draw call!)
-    const OAK_PUFFS = isAndroid ? 95 : 145
-    const oakGeo = new THREE.SphereGeometry(2.6, 10, 8)
-    const oakMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.86 })
-    const oakInst = new THREE.InstancedMesh(oakGeo, oakMat, OAK_PUFFS)
-    const oakGreens = [
-      new THREE.Color(0x2f6b3e),
-      new THREE.Color(0x3f7d44),
-      new THREE.Color(0x528a49),
-      new THREE.Color(0x285936),
-      new THREE.Color(0x638f48),
-    ]
-    for (let i = 0; i < OAK_PUFFS; i++) {
-      const tx = (treeRnd() - 0.5) * 230
-      const tz = -4 - treeRnd() * 44
-      const scX = 0.85 + treeRnd() * 1.45
-      const scY = 0.65 + treeRnd() * 0.95
-      const ty = 1.6 * scY + treeRnd() * 2.2
-      tmpDummy.position.set(tx, ty, tz)
-      tmpDummy.rotation.set(0, treeRnd() * Math.PI, 0)
-      tmpDummy.scale.set(scX, scY, scX * 0.9)
-      tmpDummy.updateMatrix()
-      oakInst.setMatrixAt(i, tmpDummy.matrix)
-      oakInst.setColorAt(i, oakGreens[Math.floor(treeRnd() * oakGreens.length)])
-    }
-    oakInst.instanceMatrix.needsUpdate = true
-    if (oakInst.instanceColor) oakInst.instanceColor.needsUpdate = true
-    scene.add(oakInst)
-
-    // Tall slender California Italian Cypresses accenting the Pasadena hills (1 draw call!)
-    const CYPRESS_COUNT = isAndroid ? 36 : 54
-    const cypressGeo = new THREE.ConeGeometry(1.15, 9.2, 8)
-    const cypressMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.84 })
-    const cypressInst = new THREE.InstancedMesh(cypressGeo, cypressMat, CYPRESS_COUNT)
-    const cypressCols = [new THREE.Color(0x1f4f32), new THREE.Color(0x275d3b), new THREE.Color(0x2e6b40)]
-    for (let i = 0; i < CYPRESS_COUNT; i++) {
-      const tx = (treeRnd() - 0.5) * 220
-      const tz = -12 - treeRnd() * 42
-      const sc = 0.72 + treeRnd() * 0.65
-      tmpDummy.position.set(tx, 4.3 * sc, tz)
-      tmpDummy.rotation.set(0, treeRnd() * Math.PI, 0)
-      tmpDummy.scale.set(sc, sc * (0.95 + treeRnd() * 0.35), sc)
-      tmpDummy.updateMatrix()
-      cypressInst.setMatrixAt(i, tmpDummy.matrix)
-      cypressInst.setColorAt(i, cypressCols[Math.floor(treeRnd() * cypressCols.length)])
-    }
-    cypressInst.instanceMatrix.needsUpdate = true
-    if (cypressInst.instanceColor) cypressInst.instanceColor.needsUpdate = true
-    scene.add(cypressInst)
-
-    // Blooming rose bush accents along the midground garden line (1 draw call!)
-    const BUSH_BLOOMS = isAndroid ? 70 : 110
-    const bushBloomGeo = new THREE.SphereGeometry(0.45, 8, 6)
-    const bushBloomMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.55 })
-    const bushBloomInst = new THREE.InstancedMesh(bushBloomGeo, bushBloomMat, BUSH_BLOOMS)
-    const bushCols = [
-      new THREE.Color(0xf43f5e),
-      new THREE.Color(0xfb7185),
-      new THREE.Color(0xfbbf24),
-      new THREE.Color(0xfda4af),
-    ]
-    for (let i = 0; i < BUSH_BLOOMS; i++) {
-      const bx = (treeRnd() - 0.5) * 145
-      const bz = getBoulevardZ(bx) - roadWidth * 0.5 - 3.6 - treeRnd() * 2.4
-      tmpDummy.position.set(bx, 0.9 + treeRnd() * 1.0, bz)
-      tmpDummy.rotation.set(0, 0, 0)
-      tmpDummy.scale.setScalar(0.65 + treeRnd() * 0.65)
-      tmpDummy.updateMatrix()
-      bushBloomInst.setMatrixAt(i, tmpDummy.matrix)
-      bushBloomInst.setColorAt(i, bushCols[Math.floor(treeRnd() * bushCols.length)])
-    }
-    bushBloomInst.instanceMatrix.needsUpdate = true
-    if (bushBloomInst.instanceColor) bushBloomInst.instanceColor.needsUpdate = true
-    scene.add(bushBloomInst)
-
-    // -----------------------------------------------------------------------
-    // 6. Swaying California Palms Framing LEFT & RIGHT Wings (Instanced: 2 draw calls!)
-    // -----------------------------------------------------------------------
-    const palmBarkTex = trackTex(makePalmBarkTexture())
-    const matPalmTrunk = new THREE.MeshStandardMaterial({ map: palmBarkTex, roughness: 0.9 })
-    const matPalmFrond = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      roughness: 0.64,
-      side: THREE.DoubleSide,
+    const garlandMat = new THREE.MeshStandardMaterial({
+      map: garlandFloralTex,
+      roughness: 0.85,
+      metalness: 0.02,
     })
 
-    const makeFrondGeo = () => {
-      const geo = new THREE.PlaneGeometry(1.45, 5.6, 2, 7)
-      geo.translate(0, 2.8, 0)
-      const p = geo.attributes.position as THREE.BufferAttribute
-      for (let i = 0; i < p.count; i++) {
-        const vx = p.getX(i)
-        const vy = p.getY(i)
-        const f = vy / 5.6
-        const widthScale = Math.sin(f * Math.PI) * (1 - f * 0.22)
-        const droopZ = f * f * 2.65
-        p.setXYZ(i, vx * widthScale, vy * (1 - f * 0.22), droopZ + Math.abs(vx) * 0.18)
-      }
-      geo.computeVertexNormals()
-      return geo
+    // Build graceful curved low parapet wall & travertine coping along the far (north) curb
+    const wallPoints: THREE.Vector3[] = []
+    for (let x = -88; x <= 88; x += 4) {
+      wallPoints.push(new THREE.Vector3(x, 0.72, getBoulevardZ(x) - ROAD_HALF_W - 1.35))
     }
-    const frondGeo = makeFrondGeo()
-    const trunkSegGeo = new THREE.CylinderGeometry(0.28, 0.44, 1, 8)
+    const wallCurve = new THREE.CatmullRomCurve3(wallPoints)
+    const wallGeo = new THREE.TubeGeometry(wallCurve, 84, 0.52, 6, false)
+    wallGeo.scale(1, 1.35, 0.72)
+    scene.add(new THREE.Mesh(wallGeo, stuccoMat))
 
-    // Naturally clustered LEFT & RIGHT wing palms (center stays wide open & airy for Polaroids!)
-    const palmSpecs: Array<{ x: number; zOff: number; h: number; lean: number; seed: number }> = [
-      // Left wing cluster
-      { x: -72, zOff: -4.2, h: 17.5, lean: 0.12, seed: 501 },
-      { x: -56, zOff: -4.5, h: 19.5, lean: 0.08, seed: 502 },
-      { x: -42, zOff: -4.0, h: 16.2, lean: -0.09, seed: 503 },
-      { x: -30, zOff: -4.8, h: 18.2, lean: 0.11, seed: 504 },
-      { x: -52, zOff: 12.2, h: 17.0, lean: 0.15, seed: 505 }, // Foreground left flank
-      { x: -36, zOff: 12.8, h: 15.6, lean: 0.12, seed: 506 },
-      // Right wing cluster
-      { x: 30, zOff: -4.6, h: 17.8, lean: -0.1, seed: 507 },
-      { x: 43, zOff: -4.0, h: 19.8, lean: 0.08, seed: 508 },
-      { x: 58, zOff: -4.4, h: 16.5, lean: -0.12, seed: 509 },
-      { x: 74, zOff: -4.2, h: 18.4, lean: -0.09, seed: 510 },
-      { x: 38, zOff: 12.6, h: 16.2, lean: -0.13, seed: 511 }, // Foreground right flank
-      { x: 54, zOff: 12.2, h: 17.6, lean: -0.15, seed: 512 },
-    ]
+    // Travertine top coping ledge along the balustrade
+    const capPoints = wallPoints.map((p) => new THREE.Vector3(p.x, 1.44, p.z))
+    const capCurve = new THREE.CatmullRomCurve3(capPoints)
+    const capGeo = new THREE.TubeGeometry(capCurve, 84, 0.24, 6, false)
+    capGeo.scale(1, 0.45, 2.2)
+    scene.add(new THREE.Mesh(capGeo, travertineCapMat))
 
-    const TRUNK_SEGS = 6
-    const FRONDS_PER_PALM = isAndroid ? 10 : 12
-    const trunkInst = new THREE.InstancedMesh(trunkSegGeo, matPalmTrunk, palmSpecs.length * TRUNK_SEGS)
-    const frondInst = new THREE.InstancedMesh(frondGeo, matPalmFrond, palmSpecs.length * FRONDS_PER_PALM)
+    // Spanish-Colonial stone piers & draped crimson-rose + emerald-ivy garlands
+    const pierXPositions: number[] = []
+    for (let x = -80; x <= 80; x += 10) pierXPositions.push(x)
 
-    interface PalmCrownRef {
-      pos: THREE.Vector3
-      phase: number
-      amp: number
-      fronds: Array<{ idx: number; yaw: number; pitch: number; scale: number }>
+    const pierGeo = new THREE.BoxGeometry(0.95, 1.95, 0.95)
+    const pierInst = new THREE.InstancedMesh(pierGeo, stuccoMat, pierXPositions.length)
+    const pierCapGeo = new THREE.BoxGeometry(1.18, 0.22, 1.18)
+    const pierCapInst = new THREE.InstancedMesh(pierCapGeo, travertineCapMat, pierXPositions.length)
+    const urnGeo = new THREE.LatheGeometry(
+      [
+        new THREE.Vector2(0.0, 0),
+        new THREE.Vector2(0.28, 0.04),
+        new THREE.Vector2(0.18, 0.24),
+        new THREE.Vector2(0.42, 0.56),
+        new THREE.Vector2(0.46, 0.72),
+        new THREE.Vector2(0.36, 0.78),
+      ],
+      12,
+    )
+    const urnInst = new THREE.InstancedMesh(urnGeo, travertineCapMat, pierXPositions.length)
+    const urnBloomGeo = new THREE.DodecahedronGeometry(0.42, 1)
+    const urnBloomInst = new THREE.InstancedMesh(urnBloomGeo, garlandMat, pierXPositions.length)
+
+    const dummy = new THREE.Object3D()
+    for (let i = 0; i < pierXPositions.length; i++) {
+      const px = pierXPositions[i]
+      const pz = getBoulevardZ(px) - ROAD_HALF_W - 1.35
+      const ang = getBoulevardAngle(px)
+      dummy.position.set(px, 0.98, pz)
+      dummy.rotation.set(0, ang, 0)
+      dummy.scale.set(1, 1, 1)
+      dummy.updateMatrix()
+      pierInst.setMatrixAt(i, dummy.matrix)
+
+      dummy.position.set(px, 2.02, pz)
+      dummy.updateMatrix()
+      pierCapInst.setMatrixAt(i, dummy.matrix)
+
+      dummy.position.set(px, 2.12, pz)
+      dummy.updateMatrix()
+      urnInst.setMatrixAt(i, dummy.matrix)
+
+      dummy.position.set(px, 2.94, pz)
+      dummy.scale.set(1.15, 0.85, 1.15)
+      dummy.updateMatrix()
+      urnBloomInst.setMatrixAt(i, dummy.matrix)
     }
-    const palmCrowns: PalmCrownRef[] = []
-    const frondGreens = [new THREE.Color(0x2a763b), new THREE.Color(0x3f8f46), new THREE.Color(0x529e4c)]
+    scene.add(pierInst, pierCapInst, urnInst, urnBloomInst)
 
-    let tIdx = 0
-    let fIdx = 0
-    for (const ps of palmSpecs) {
-      const rnd = mulberry32(ps.seed)
-      const bz = getBoulevardZ(ps.x) - roadWidth * 0.5 + ps.zOff
-      const segH = ps.h / TRUNK_SEGS
-      let curX = 0
-      let curY = 0
-      for (let s = 0; s < TRUNK_SEGS; s++) {
-        const f = s / TRUNK_SEGS
-        const taper = 1 - f * 0.34
-        const tilt = ps.lean * (0.35 + f * 0.85)
-        tmpDummy.position.set(ps.x + curX + Math.sin(tilt) * segH * 0.5, curY + segH * 0.5, bz)
-        tmpDummy.rotation.set(0, 0, -tilt)
-        tmpDummy.scale.set(taper, segH * 1.06, taper)
-        tmpDummy.updateMatrix()
-        trunkInst.setMatrixAt(tIdx++, tmpDummy.matrix)
-        curX += Math.sin(tilt) * segH
-        curY += Math.cos(tilt) * segH
+    // Continuous draped floral garland swag along the front face of the balustrade
+    const swagPts: THREE.Vector3[] = []
+    for (let i = 0; i < pierXPositions.length - 1; i++) {
+      const x0 = pierXPositions[i]
+      const x1 = pierXPositions[i + 1]
+      const steps = 6
+      for (let s = 0; s < steps; s++) {
+        const u = s / steps
+        const x = THREE.MathUtils.lerp(x0, x1, u)
+        const sag = Math.sin(u * Math.PI) * 0.62
+        const z = getBoulevardZ(x) - ROAD_HALF_W - 0.86
+        swagPts.push(new THREE.Vector3(x, 1.38 - sag, z))
       }
-
-      const crownPos = new THREE.Vector3(ps.x + curX, curY, bz)
-      const fronds: PalmCrownRef['fronds'] = []
-      for (let f = 0; f < FRONDS_PER_PALM; f++) {
-        const yaw = (f / FRONDS_PER_PALM) * Math.PI * 2 + rnd() * 0.22
-        const pitch = 0.6 + (f % 3) * 0.24
-        const scale = 0.9 + rnd() * 0.28
-        frondInst.setColorAt(fIdx, frondGreens[f % frondGreens.length])
-        fronds.push({ idx: fIdx, yaw, pitch, scale })
-        fIdx++
-      }
-      palmCrowns.push({
-        pos: crownPos,
-        phase: rnd() * Math.PI * 2,
-        amp: 0.04 + rnd() * 0.025,
-        fronds,
-      })
     }
-    trunkInst.instanceMatrix.needsUpdate = true
-    if (frondInst.instanceColor) frondInst.instanceColor.needsUpdate = true
-    scene.add(trunkInst, frondInst)
+    const swagCurve = new THREE.CatmullRomCurve3(swagPts)
+    const swagGeo = new THREE.TubeGeometry(swagCurve, 180, 0.24, 7, false)
+    scene.add(new THREE.Mesh(swagGeo, garlandMat))
 
-    // Vintage Pasadena Twin-Globe Streetlamps (Instanced posts + globes + glow halos!)
-    const matLampGlobe = new THREE.MeshStandardMaterial({
-      color: 0xfffbeb,
-      emissive: 0xffb347,
-      emissiveIntensity: 0.35,
+    // -----------------------------------------------------------------------
+    // 6. Vintage Ornate Bronze Pasadena Twin-Globe Streetlamps
+    // -----------------------------------------------------------------------
+    const bronzeMat = new THREE.MeshStandardMaterial({
+      color: 0x3b332b,
+      roughness: 0.42,
+      metalness: 0.78,
+    })
+    const lampGlobeMat = new THREE.MeshStandardMaterial({
+      color: 0xfff7e0,
+      emissive: 0xffc864,
+      emissiveIntensity: 0.45,
       roughness: 0.2,
     })
     const lampHaloMat = new THREE.SpriteMaterial({
       map: warmGlowTex,
       transparent: true,
-      opacity: 0.2,
-      depthWrite: false,
+      opacity: 0.22,
       blending: THREE.AdditiveBlending,
+      depthWrite: false,
     })
-    const lampXs = [-58, -38, -19, 0, 19, 38, 58]
-    const postInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.11, 0.2, 6.8, 8), matPostDark, lampXs.length)
-    const armInst = new THREE.InstancedMesh(new THREE.BoxGeometry(1.5, 0.1, 0.1), matPostDark, lampXs.length)
-    const globeInst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.42, 12, 10), matLampGlobe, lampXs.length * 2)
+
+    const lampXs = [-65, -45, -25, -5, 15, 35, 55, 75]
+    const lampPostGeo = new THREE.CylinderGeometry(0.11, 0.24, 6.4, 10)
+    const lampArmGeo = new THREE.TorusGeometry(0.68, 0.065, 6, 14, Math.PI)
+    const lampGlobeGeo = new THREE.SphereGeometry(0.32, 12, 10)
+
+    const postInst = new THREE.InstancedMesh(lampPostGeo, bronzeMat, lampXs.length)
+    const armInst = new THREE.InstancedMesh(lampArmGeo, bronzeMat, lampXs.length)
+    const globeInst = new THREE.InstancedMesh(lampGlobeGeo, lampGlobeMat, lampXs.length * 2)
     const lampHaloSprites: THREE.Sprite[] = []
 
-    lampXs.forEach((lx, idx) => {
-      const bz = getBoulevardZ(lx) - roadWidth * 0.5 - 1.3
+    for (let i = 0; i < lampXs.length; i++) {
+      const lx = lampXs[i]
+      const lz = getBoulevardZ(lx) - ROAD_HALF_W - 2.4
       const ang = getBoulevardAngle(lx)
-      tmpDummy.position.set(lx, 3.6, bz)
-      tmpDummy.rotation.set(0, ang, 0)
-      tmpDummy.scale.setScalar(1)
-      tmpDummy.updateMatrix()
-      postInst.setMatrixAt(idx, tmpDummy.matrix)
 
-      tmpDummy.position.set(lx, 6.95, bz)
-      tmpDummy.updateMatrix()
-      armInst.setMatrixAt(idx, tmpDummy.matrix)
+      dummy.position.set(lx, 3.2, lz)
+      dummy.rotation.set(0, ang, 0)
+      dummy.scale.set(1, 1, 1)
+      dummy.updateMatrix()
+      postInst.setMatrixAt(i, dummy.matrix)
+
+      dummy.position.set(lx, 6.15, lz)
+      dummy.rotation.set(0, ang, Math.PI)
+      dummy.updateMatrix()
+      armInst.setMatrixAt(i, dummy.matrix)
 
       const cosA = Math.cos(ang)
       const sinA = Math.sin(ang)
-      ;[-0.68, 0.68].forEach((gx, gi) => {
-        const wx = lx + gx * cosA
-        const wz = bz - gx * sinA
-        tmpDummy.position.set(wx, 7.32, wz)
-        tmpDummy.rotation.set(0, 0, 0)
-        tmpDummy.updateMatrix()
-        globeInst.setMatrixAt(idx * 2 + gi, tmpDummy.matrix)
+      for (let g = 0; g < 2; g++) {
+        const side = g === 0 ? -0.68 : 0.68
+        const gx = lx + side * cosA
+        const gz = lz - side * sinA
+        dummy.position.set(gx, 6.52, gz)
+        dummy.rotation.set(0, 0, 0)
+        dummy.updateMatrix()
+        globeInst.setMatrixAt(i * 2 + g, dummy.matrix)
 
         const halo = new THREE.Sprite(lampHaloMat)
-        halo.position.set(wx, 7.32, wz)
-        halo.scale.set(4.4, 4.4, 1)
+        halo.position.set(gx, 6.52, gz)
+        halo.scale.set(3.8, 3.8, 1)
         scene.add(halo)
         lampHaloSprites.push(halo)
-      })
-    })
-    postInst.instanceMatrix.needsUpdate = true
-    armInst.instanceMatrix.needsUpdate = true
-    globeInst.instanceMatrix.needsUpdate = true
+      }
+    }
     scene.add(postInst, armInst, globeInst)
 
     // -----------------------------------------------------------------------
-    // 7. Hero 3D Floral Rose Parade Floats (Pixar Sculpted Blossoms & Details!)
+    // 7. Painterly California Foliage (ZERO Smooth Spheres!)
+    //    - Alpha-cutout hand-painted Oak / Eucalyptus & Jacaranda canopies
+    //    - Graceful Serrated-Leaflet California Fan Palms framing the wings
     // -----------------------------------------------------------------------
-    const fairyGlowMat = new THREE.SpriteMaterial({
-      map: warmGlowTex,
-      transparent: true,
-      opacity: 0.16,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
+    const barkMat = new THREE.MeshStandardMaterial({
+      color: 0x5c4636,
+      roughness: 0.92,
+      metalness: 0.0,
     })
-    const matGold = new THREE.MeshStandardMaterial({
-      color: 0xf7c948,
-      emissive: 0x7c4a03,
-      emissiveIntensity: 0.12,
+
+    // Organic curved oak/jacaranda trunk geometry
+    const treeTrunkCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(0.18, 2.2, 0.08),
+      new THREE.Vector3(-0.12, 4.6, -0.05),
+    ])
+    const treeTrunkGeo = new THREE.TubeGeometry(treeTrunkCurve, 8, 0.34, 7, false)
+
+    const oakCanopyMat = new THREE.MeshStandardMaterial({
+      map: oakFoliageTex,
+      alphaTest: 0.32,
+      side: THREE.DoubleSide,
+      roughness: 0.86,
+      metalness: 0.0,
+    })
+    const jacarandaCanopyMat = new THREE.MeshStandardMaterial({
+      map: jacarandaFoliageTex,
+      alphaTest: 0.32,
+      side: THREE.DoubleSide,
+      roughness: 0.84,
+      metalness: 0.0,
+    })
+
+    // Curved botanical foliage card geometry (slightly arched so it catches light dimensionally)
+    const canopyCardGeo = new THREE.PlaneGeometry(8.6, 8.2, 4, 4)
+    const cPos = canopyCardGeo.attributes.position as THREE.BufferAttribute
+    for (let i = 0; i < cPos.count; i++) {
+      const px = cPos.getX(i)
+      const py = cPos.getY(i)
+      cPos.setZ(i, -(px * px + py * py) * 0.032)
+    }
+    canopyCardGeo.computeVertexNormals()
+
+    const treeRnd = mulberry32(6142)
+    const treeLocations: Array<{ x: number; z: number; s: number; isJac: boolean }> = []
+    // Parkland grove behind the boulevard (carefully leaving a scenic central mountain vista)
+    for (let i = 0; i < 42; i++) {
+      const tx = -92 + i * 4.5 + (treeRnd() - 0.5) * 2.8
+      const tz = getBoulevardZ(tx) - ROAD_HALF_W - 6.8 - treeRnd() * 24
+      // Keep central vista slightly lower/open so Mt. Baldy & Mt. Wilson soar above!
+      const centerFactor = Math.abs(tx) < 26 ? 0.78 : 1.0
+      const scale = (0.82 + treeRnd() * 0.58) * centerFactor
+      treeLocations.push({ x: tx, z: tz, s: scale, isJac: i % 4 === 1 })
+    }
+
+    const trunkInst = new THREE.InstancedMesh(treeTrunkGeo, barkMat, treeLocations.length)
+    const oakTrees = treeLocations.filter((t) => !t.isJac)
+    const jacTrees = treeLocations.filter((t) => t.isJac)
+    const CARDS_PER_TREE = 4
+    const oakCardInst = new THREE.InstancedMesh(canopyCardGeo, oakCanopyMat, oakTrees.length * CARDS_PER_TREE)
+    const jacCardInst = new THREE.InstancedMesh(canopyCardGeo, jacarandaCanopyMat, jacTrees.length * CARDS_PER_TREE)
+
+    let oakIdx = 0
+    let jacIdx = 0
+    for (let i = 0; i < treeLocations.length; i++) {
+      const t = treeLocations[i]
+      const yaw = treeRnd() * Math.PI * 2
+      dummy.position.set(t.x, -0.1, t.z)
+      dummy.rotation.set(0, yaw, 0)
+      dummy.scale.set(t.s, t.s, t.s)
+      dummy.updateMatrix()
+      trunkInst.setMatrixAt(i, dummy.matrix)
+
+      const targetInst = t.isJac ? jacCardInst : oakCardInst
+      for (let c = 0; c < CARDS_PER_TREE; c++) {
+        const cYaw = yaw + (c / CARDS_PER_TREE) * Math.PI + (treeRnd() - 0.5) * 0.35
+        const ox = Math.cos(cYaw) * 0.85 * t.s
+        const oz = Math.sin(cYaw) * 0.85 * t.s
+        const oy = (5.4 + (c % 2) * 1.15) * t.s
+        dummy.position.set(t.x + ox, oy, t.z + oz)
+        dummy.rotation.set((treeRnd() - 0.5) * 0.24, cYaw, (treeRnd() - 0.5) * 0.14)
+        const cs = t.s * (0.9 + (c % 2) * 0.18)
+        dummy.scale.set(cs, cs, cs)
+        dummy.updateMatrix()
+        if (t.isJac) targetInst.setMatrixAt(jacIdx++, dummy.matrix)
+        else targetInst.setMatrixAt(oakIdx++, dummy.matrix)
+      }
+    }
+    scene.add(trunkInst, oakCardInst, jacCardInst)
+
+    // Graceful Serrated-Leaflet California Fan Palms framing left & right wings
+    const palmTrunkMat = new THREE.MeshStandardMaterial({
+      map: palmBarkTex,
+      roughness: 0.9,
+      metalness: 0.0,
+    })
+    const palmFrondMat = new THREE.MeshStandardMaterial({
+      map: palmFrondTex,
+      alphaTest: 0.28,
+      side: THREE.DoubleSide,
+      roughness: 0.74,
+      metalness: 0.02,
+    })
+
+    // Curved graceful palm trunk
+    const palmCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(0.45, 5.5, 0.15),
+      new THREE.Vector3(1.15, 11.5, 0.2),
+      new THREE.Vector3(1.45, 16.5, 0.0),
+    ])
+    const palmTrunkGeo = new THREE.TubeGeometry(palmCurve, 14, 0.32, 8, false)
+    // Taper trunk smoothly from base to crown
+    const ptPos = palmTrunkGeo.attributes.position as THREE.BufferAttribute
+    for (let i = 0; i < ptPos.count; i++) {
+      const y = ptPos.getY(i)
+      const t = Math.min(1, Math.max(0, y / 16.5))
+      const center = palmCurve.getPoint(t)
+      const taper = THREE.MathUtils.lerp(1.25, 0.62, t)
+      ptPos.setX(i, center.x + (ptPos.getX(i) - center.x) * taper)
+      ptPos.setZ(i, center.z + (ptPos.getZ(i) - center.z) * taper)
+    }
+    palmTrunkGeo.computeVertexNormals()
+
+    // Arching serrated palm frond blade geometry
+    const frondGeo = new THREE.PlaneGeometry(3.1, 6.4, 3, 10)
+    frondGeo.translate(0, 3.2, 0) // pivot at stem base
+    const fPos = frondGeo.attributes.position as THREE.BufferAttribute
+    for (let i = 0; i < fPos.count; i++) {
+      const fy = fPos.getY(i)
+      const fx = fPos.getX(i)
+      const u = fy / 6.4
+      // Graceful parabolic arch + gentle V-fold along leaflets
+      const archZ = u * 4.4
+      const archY = Math.sin(u * Math.PI * 0.72) * 2.1 - u * u * 1.35 - Math.abs(fx) * 0.14
+      fPos.setXYZ(i, fx, archY, archZ)
+    }
+    frondGeo.computeVertexNormals()
+
+    const palmSpecs: Array<{ x: number; z: number; hScale: number; yaw: number }> = [
+      // Left cinematic wing framing
+      { x: -34, z: getBoulevardZ(-34) + ROAD_HALF_W + 3.2, hScale: 1.05, yaw: 0.4 },
+      { x: -24, z: getBoulevardZ(-24) - ROAD_HALF_W - 4.4, hScale: 1.15, yaw: 0.9 },
+      { x: -46, z: getBoulevardZ(-46) - ROAD_HALF_W - 5.2, hScale: 1.08, yaw: 0.2 },
+      { x: -60, z: getBoulevardZ(-60) - ROAD_HALF_W - 4.8, hScale: 0.98, yaw: 1.2 },
+      // Right cinematic wing framing
+      { x: 35, z: getBoulevardZ(35) + ROAD_HALF_W + 3.4, hScale: 1.08, yaw: 2.8 },
+      { x: 25, z: getBoulevardZ(25) - ROAD_HALF_W - 4.6, hScale: 1.18, yaw: 2.3 },
+      { x: 48, z: getBoulevardZ(48) - ROAD_HALF_W - 5.0, hScale: 1.04, yaw: 3.1 },
+      { x: 62, z: getBoulevardZ(62) - ROAD_HALF_W - 4.5, hScale: 0.96, yaw: 2.6 },
+      // Mid-distance palms peeking above parkland
+      { x: -12, z: getBoulevardZ(-12) - ROAD_HALF_W - 14.0, hScale: 1.0, yaw: 0.6 },
+      { x: 14, z: getBoulevardZ(14) - ROAD_HALF_W - 15.0, hScale: 1.02, yaw: 2.4 },
+    ]
+
+    const palmTrunkInst = new THREE.InstancedMesh(palmTrunkGeo, palmTrunkMat, palmSpecs.length)
+    const FRONDS_PER_PALM = 12
+    const frondInst = new THREE.InstancedMesh(frondGeo, palmFrondMat, palmSpecs.length * FRONDS_PER_PALM)
+
+    interface PalmCrownAnim {
+      pos: THREE.Vector3
+      phase: number
+      amp: number
+      fronds: Array<{ idx: number; yaw: number; pitch: number; scale: number }>
+    }
+    const palmCrowns: PalmCrownAnim[] = []
+    const palmRnd = mulberry32(8821)
+
+    for (let i = 0; i < palmSpecs.length; i++) {
+      const p = palmSpecs[i]
+      dummy.position.set(p.x, -0.1, p.z)
+      dummy.rotation.set(0, p.yaw, 0)
+      dummy.scale.set(p.hScale, p.hScale, p.hScale)
+      dummy.updateMatrix()
+      palmTrunkInst.setMatrixAt(i, dummy.matrix)
+
+      // Compute world crown tip
+      const localTip = new THREE.Vector3(1.45, 16.5, 0)
+        .multiplyScalar(p.hScale)
+        .applyAxisAngle(new THREE.Vector3(0, 1, 0), p.yaw)
+      const crownPos = new THREE.Vector3(p.x + localTip.x, -0.1 + localTip.y, p.z + localTip.z)
+
+      const fronds: PalmCrownAnim['fronds'] = []
+      for (let f = 0; f < FRONDS_PER_PALM; f++) {
+        const tier = f < 5 ? 0 : 1
+        const yaw = (f / FRONDS_PER_PALM) * Math.PI * 2 + (palmRnd() - 0.5) * 0.25
+        const pitch = tier === 0 ? -0.25 + palmRnd() * 0.14 : 0.16 + palmRnd() * 0.22
+        const sc = p.hScale * (0.85 + palmRnd() * 0.25)
+        fronds.push({ idx: i * FRONDS_PER_PALM + f, yaw, pitch, scale: sc })
+      }
+      palmCrowns.push({ pos: crownPos, phase: i * 0.85, amp: 0.045 + palmRnd() * 0.025, fronds })
+    }
+    scene.add(palmTrunkInst, frondInst)
+
+    // -----------------------------------------------------------------------
+    // 8. Sculptural Pixar Hero Rose Parade Floats (2 Museum-Grade Floats)
+    // -----------------------------------------------------------------------
+    const floatFloralMats: THREE.MeshStandardMaterial[] = []
+
+    const crimsonDeckMat = new THREE.MeshStandardMaterial({
+      map: crimsonFloralTex,
+      emissive: 0x3a0a16,
+      emissiveIntensity: 0.1,
+      roughness: 0.78,
+      metalness: 0.02,
+    })
+    const ivorySwanMat = new THREE.MeshStandardMaterial({
+      color: 0xfffaf2,
+      map: ivoryFloralTex,
+      emissive: 0x6b564a,
+      emissiveIntensity: 0.14,
+      roughness: 0.5,
+      metalness: 0.05,
+    })
+    const ivoryWingMat = new THREE.MeshStandardMaterial({
+      color: 0xfffaf2,
+      map: ivoryFloralTex,
+      emissive: 0xfff0dc,
+      emissiveIntensity: 0.18,
+      roughness: 0.42,
+      metalness: 0.07,
+    })
+    const blushTrimMat = new THREE.MeshStandardMaterial({
+      color: 0xffd6de,
+      map: ivoryFloralTex,
+      emissive: 0x7a3242,
+      emissiveIntensity: 0.16,
+      roughness: 0.48,
+      metalness: 0.06,
+    })
+    const champagneGoldMat = new THREE.MeshStandardMaterial({
+      color: 0xf7da94,
+      emissive: 0x6e4e14,
+      emissiveIntensity: 0.16,
       roughness: 0.28,
       metalness: 0.72,
     })
-    const matRoseRed = new THREE.MeshStandardMaterial({
-      color: 0xe11d48,
-      emissive: 0x6b0b22,
-      emissiveIntensity: 0.12,
-      roughness: 0.5,
+    const lushIvyMat = new THREE.MeshStandardMaterial({
+      map: garlandFloralTex,
+      emissive: 0x162e1c,
+      emissiveIntensity: 0.08,
+      roughness: 0.82,
+      metalness: 0.02,
     })
-    const matRosePink = new THREE.MeshStandardMaterial({
-      color: 0xfb7185,
-      emissive: 0x7a1c30,
-      emissiveIntensity: 0.12,
-      roughness: 0.5,
-    })
-    const matPoppyOrange = new THREE.MeshStandardMaterial({
-      color: 0xf97316,
-      emissive: 0x7c2d12,
+    const antiqueGoldMat = new THREE.MeshStandardMaterial({
+      color: 0xf4c349,
+      emissive: 0x704808,
       emissiveIntensity: 0.14,
-      roughness: 0.44,
+      roughness: 0.34,
+      metalness: 0.78,
     })
-    const matCreamPetal = new THREE.MeshStandardMaterial({
-      color: 0xfff8eb,
-      emissive: 0x664e2c,
-      emissiveIntensity: 0.12,
-      roughness: 0.48,
-    })
-    const matLeafGreen = new THREE.MeshStandardMaterial({
-      color: 0x1e7a42,
-      roughness: 0.65,
-    })
-    const matWheelWell = new THREE.MeshStandardMaterial({
-      color: 0x18181b,
-      roughness: 0.9,
-    })
-    const matTurquoise = new THREE.MeshStandardMaterial({
-      color: 0x22b8cf,
-      emissive: 0x0c4a6e,
+    const marigoldMat = new THREE.MeshStandardMaterial({
+      color: 0xf59e0b,
+      emissive: 0x6b3a05,
       emissiveIntensity: 0.14,
-      roughness: 0.35,
-      metalness: 0.15,
+      roughness: 0.56,
+      metalness: 0.06,
     })
+    const marigoldBouquetMat = new THREE.MeshStandardMaterial({
+      map: marigoldFloralTex,
+      emissive: 0x4a2408,
+      emissiveIntensity: 0.14,
+      roughness: 0.76,
+      metalness: 0.02,
+    })
+    const medallionMat = new THREE.MeshStandardMaterial({
+      map: medallion2027Tex,
+      emissive: 0x45121c,
+      emissiveIntensity: 0.16,
+      roughness: 0.42,
+      metalness: 0.25,
+    })
+    floatFloralMats.push(
+      crimsonDeckMat,
+      ivorySwanMat,
+      ivoryWingMat,
+      blushTrimMat,
+      champagneGoldMat,
+      lushIvyMat,
+      antiqueGoldMat,
+      marigoldMat,
+      marigoldBouquetMat,
+      medallionMat,
+    )
 
-    const floatGlowMaterials: THREE.MeshStandardMaterial[] = [
-      matGold,
-      matRoseRed,
-      matRosePink,
-      matPoppyOrange,
-      matCreamPetal,
-      matTurquoise,
+    // Helper: Sculpted sweeping curved garden hull (NOT a rectangular box!)
+    const buildSweepingFloatDeck = (length: number, width: number, height: number): THREE.Group => {
+      const g = new THREE.Group()
+
+      // Lower lush emerald-ivy & crimson-rose tapered boat-like garden skirt
+      const hullShape = new THREE.Shape()
+      const hl = length * 0.5
+      const hw = width * 0.5
+      hullShape.moveTo(-hl + 1.4, -hw)
+      hullShape.lineTo(hl - 1.8, -hw)
+      hullShape.quadraticCurveTo(hl + 0.4, -hw * 0.55, hl + 0.4, 0)
+      hullShape.quadraticCurveTo(hl + 0.4, hw * 0.55, hl - 1.8, hw)
+      hullShape.lineTo(-hl + 1.4, hw)
+      hullShape.quadraticCurveTo(-hl - 0.3, hw * 0.55, -hl - 0.3, 0)
+      hullShape.quadraticCurveTo(-hl - 0.3, -hw * 0.55, -hl + 1.4, -hw)
+
+      const lowerGeo = new THREE.ExtrudeGeometry(hullShape, {
+        depth: height,
+        bevelEnabled: true,
+        bevelThickness: 0.32,
+        bevelSize: 0.28,
+        bevelSegments: 3,
+      })
+      lowerGeo.rotateX(Math.PI / 2)
+      const lowerMesh = new THREE.Mesh(lowerGeo, crimsonDeckMat)
+      lowerMesh.position.y = height + 0.55
+      g.add(lowerMesh)
+
+      // Upper stepped floral garden terrace
+      const upperGeo = new THREE.ExtrudeGeometry(hullShape, {
+        depth: height * 0.42,
+        bevelEnabled: true,
+        bevelThickness: 0.22,
+        bevelSize: 0.2,
+        bevelSegments: 3,
+      })
+      upperGeo.rotateX(Math.PI / 2)
+      upperGeo.scale(0.84, 1, 0.8)
+      const upperMesh = new THREE.Mesh(upperGeo, lushIvyMat)
+      upperMesh.position.y = height * 1.42 + 0.65
+      g.add(upperMesh)
+
+      // Sweeping antique-gold filigree rail wrapping the hull waist
+      const railPts: THREE.Vector3[] = []
+      const railSteps = 28
+      for (let i = 0; i <= railSteps; i++) {
+        const a = (i / railSteps) * Math.PI * 2
+        const rx = Math.cos(a) * (hl + 0.42)
+        const rz = Math.sin(a) * (hw + 0.22)
+        const waveY = height + 0.68 + Math.sin(a * 4) * 0.22
+        railPts.push(new THREE.Vector3(rx, waveY, rz))
+      }
+      const railCurve = new THREE.CatmullRomCurve3(railPts, true)
+      const railMesh = new THREE.Mesh(new THREE.TubeGeometry(railCurve, 64, 0.12, 8, true), antiqueGoldMat)
+      g.add(railMesh)
+
+      // Lower cascading ivy garland border hiding the undercarriage
+      const skirtPts = railPts.map((p) => new THREE.Vector3(p.x * 1.01, 0.58, p.z * 1.02))
+      const skirtCurve = new THREE.CatmullRomCurve3(skirtPts, true)
+      const skirtMesh = new THREE.Mesh(new THREE.TubeGeometry(skirtCurve, 64, 0.34, 8, true), lushIvyMat)
+      g.add(skirtMesh)
+
+      return g
+    }
+
+    // ---- HERO FLOAT 1: "Golden California Swan & Rose Garden" ----
+    const swanFloat = new THREE.Group()
+    swanFloat.add(buildSweepingFloatDeck(14.5, 5.4, 1.55))
+
+    // Sculpted ovoid floral swan body (LatheGeometry blanketed in ivory-blush petals)
+    const swanBodyPts = [
+      new THREE.Vector2(0.0, -3.4),
+      new THREE.Vector2(0.85, -2.9),
+      new THREE.Vector2(1.75, -1.6),
+      new THREE.Vector2(2.15, 0.0),
+      new THREE.Vector2(1.92, 1.6),
+      new THREE.Vector2(1.25, 2.75),
+      new THREE.Vector2(0.0, 3.25),
     ]
+    const swanBodyGeo = new THREE.LatheGeometry(swanBodyPts, 22)
+    swanBodyGeo.rotateZ(-Math.PI / 2)
+    swanBodyGeo.scale(1.12, 0.86, 0.92)
+    const swanBody = new THREE.Mesh(swanBodyGeo, ivorySwanMat)
+    swanBody.position.set(0.2, 3.85, 0)
+    swanFloat.add(swanBody)
 
-    const spinningAccents: Array<{ mesh: THREE.Object3D; axis: 'x' | 'y' | 'z'; speed: number }> = []
-    const flutteringButterflies: Array<{
+    // Graceful S-curved sculptural floral neck (tapered TubeGeometry)
+    const neckCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(2.9, 4.15, 0),
+      new THREE.Vector3(4.25, 5.2, 0),
+      new THREE.Vector3(3.65, 7.15, 0),
+      new THREE.Vector3(4.55, 8.65, 0),
+      new THREE.Vector3(5.45, 8.35, 0),
+    ])
+    const neckGeo = new THREE.TubeGeometry(neckCurve, 28, 0.62, 12, false)
+    const nPos = neckGeo.attributes.position as THREE.BufferAttribute
+    for (let i = 0; i < nPos.count; i++) {
+      const ring = Math.floor(i / 13)
+      const t = Math.min(1, ring / 28)
+      const center = neckCurve.getPoint(t)
+      const taper = THREE.MathUtils.lerp(1.38, 0.56, t)
+      nPos.setXYZ(
+        i,
+        center.x + (nPos.getX(i) - center.x) * taper,
+        center.y + (nPos.getY(i) - center.y) * taper,
+        center.z + (nPos.getZ(i) - center.z) * taper,
+      )
+    }
+    neckGeo.computeVertexNormals()
+    swanFloat.add(new THREE.Mesh(neckGeo, ivorySwanMat))
+
+    // Sculpted Swan Head, Golden Marigold Beak & Tiny Filigree Rose Crown
+    const swanHead = new THREE.Mesh(new THREE.SphereGeometry(0.56, 16, 14), ivorySwanMat)
+    swanHead.scale.set(1.22, 0.95, 0.88)
+    swanHead.position.set(5.48, 8.35, 0)
+    swanFloat.add(swanHead)
+
+    const beakGeo = new THREE.ConeGeometry(0.24, 0.82, 10)
+    beakGeo.rotateZ(-Math.PI / 2 - 0.18)
+    const swanBeak = new THREE.Mesh(beakGeo, marigoldMat)
+    swanBeak.position.set(6.28, 8.2, 0)
+    swanFloat.add(swanBeak)
+
+    const crownGeo = new THREE.TorusGeometry(0.32, 0.08, 8, 16)
+    crownGeo.rotateX(Math.PI / 2)
+    const swanCrown = new THREE.Mesh(crownGeo, antiqueGoldMat)
+    swanCrown.position.set(5.38, 8.88, 0)
+    swanFloat.add(swanCrown)
+
+    // Graceful, Slender, Arched Sculpted Floral Swan Wings (sweeping upward & backward, clear of chest/neck!)
+    const outerWingShape = new THREE.Shape()
+    outerWingShape.moveTo(0.35, 0.05)
+    // Graceful arched leading edge sweeping upward & backward from the shoulder
+    outerWingShape.bezierCurveTo(0.15, 1.35, -0.95, 3.05, -2.55, 3.75)
+    outerWingShape.bezierCurveTo(-3.45, 4.15, -4.45, 4.25, -5.25, 3.95)
+    // Scalloped primary & secondary feather tips curving down along the trailing edge
+    outerWingShape.quadraticCurveTo(-5.05, 3.35, -4.45, 3.15)
+    outerWingShape.quadraticCurveTo(-5.25, 2.78, -5.05, 2.38)
+    outerWingShape.quadraticCurveTo(-4.45, 2.18, -4.05, 2.02)
+    outerWingShape.quadraticCurveTo(-4.78, 1.62, -4.52, 1.25)
+    outerWingShape.quadraticCurveTo(-3.95, 1.05, -3.55, 0.92)
+    outerWingShape.quadraticCurveTo(-4.05, 0.55, -3.55, 0.28)
+    outerWingShape.bezierCurveTo(-2.45, -0.08, -1.05, -0.14, 0.35, 0.05)
+
+    // Delicate inner blush-rose scalloped plumage tier
+    const innerPlumeShape = new THREE.Shape()
+    innerPlumeShape.moveTo(0.2, 0.22)
+    innerPlumeShape.bezierCurveTo(-0.05, 1.15, -0.85, 2.35, -2.1, 2.85)
+    innerPlumeShape.bezierCurveTo(-2.85, 3.12, -3.65, 3.1, -4.2, 2.75)
+    innerPlumeShape.quadraticCurveTo(-3.85, 2.25, -3.35, 2.05)
+    innerPlumeShape.quadraticCurveTo(-3.85, 1.65, -3.45, 1.3)
+    innerPlumeShape.quadraticCurveTo(-2.85, 1.05, -2.4, 0.85)
+    innerPlumeShape.bezierCurveTo(-1.55, 0.35, -0.65, 0.12, 0.2, 0.22)
+
+    const buildCurvedWingGeo = (shape: THREE.Shape, depth: number, side: number): THREE.ExtrudeGeometry => {
+      const geo = new THREE.ExtrudeGeometry(shape, {
+        depth,
+        bevelEnabled: true,
+        bevelThickness: depth * 0.45,
+        bevelSize: 0.055,
+        bevelSegments: 4,
+        curveSegments: 18,
+      })
+      geo.translate(0, 0, -depth * 0.5)
+      const pos = geo.attributes.position as THREE.BufferAttribute
+      const uv = geo.attributes.uv as THREE.BufferAttribute
+      for (let i = 0; i < pos.count; i++) {
+        const vx = pos.getX(i)
+        const vy = pos.getY(i)
+        const vz = pos.getZ(i)
+        // Gently cup & flare the feathered wing outward as it arches backward and upward
+        const backT = Math.max(0, -vx / 5.2)
+        const upT = Math.max(0, vy / 4.2)
+        const cupZ = side * (Math.sin(backT * Math.PI * 0.82) * 0.48 + upT * upT * 0.34)
+        pos.setZ(i, vz + cupZ)
+        // Normalize UVs so the ivory-pearl rose blanket tiles crisply and delicately
+        uv.setXY(i, vx * 0.24 + 0.5, vy * 0.24 + 0.1)
+      }
+      geo.computeVertexNormals()
+      return geo
+    }
+
+    const swanWings: Array<{ mesh: THREE.Object3D; side: number; baseRotX: number }> = []
+    for (const side of [-1, 1]) {
+      const wingGroup = new THREE.Group()
+      wingGroup.position.set(1.35, 4.3, side * 1.28)
+      wingGroup.rotation.set(side * 0.24, side * 0.14, 0.06)
+
+      // Primary slender luminous ivory-pearl floral wing
+      const outerGeo = buildCurvedWingGeo(outerWingShape, 0.09, side)
+      const outerWing = new THREE.Mesh(outerGeo, ivoryWingMat)
+      wingGroup.add(outerWing)
+
+      // Delicate blush-rose scalloped inner feather tier
+      const innerGeo = buildCurvedWingGeo(innerPlumeShape, 0.06, side)
+      const innerWing = new THREE.Mesh(innerGeo, blushTrimMat)
+      innerWing.position.set(-0.08, 0.06, side * 0.12)
+      wingGroup.add(innerWing)
+
+      // Slender champagne-gold filigree arch tracing the upper feathered wing crest
+      const crestPts: THREE.Vector3[] = []
+      const crestRaw: Array<[number, number]> = [
+        [0.3, 0.15],
+        [-0.08, 1.15],
+        [-0.95, 2.45],
+        [-2.25, 3.48],
+        [-3.75, 4.02],
+        [-5.18, 3.92],
+      ]
+      for (const [cx, cy] of crestRaw) {
+        const backT = Math.max(0, -cx / 5.2)
+        const upT = Math.max(0, cy / 4.2)
+        const cz = side * (Math.sin(backT * Math.PI * 0.82) * 0.48 + upT * upT * 0.34 + 0.05)
+        crestPts.push(new THREE.Vector3(cx, cy, cz))
+      }
+      const crestCurve = new THREE.CatmullRomCurve3(crestPts)
+      const crestTrim = new THREE.Mesh(new THREE.TubeGeometry(crestCurve, 28, 0.058, 8, false), champagneGoldMat)
+      wingGroup.add(crestTrim)
+
+      swanFloat.add(wingGroup)
+      swanWings.push({ mesh: wingGroup, side, baseRotX: side * 0.24 })
+    }
+
+    // Sweeping floral tail plume & lush botanical rose-and-marigold bouquets around the swan
+    const tailPlumeGeo = new THREE.ConeGeometry(1.3, 3.4, 14)
+    tailPlumeGeo.rotateZ(Math.PI / 2 + 0.48)
+    tailPlumeGeo.scale(1, 0.52, 0.82)
+    const tailPlume = new THREE.Mesh(tailPlumeGeo, ivoryWingMat)
+    tailPlume.position.set(-4.25, 4.9, 0)
+    swanFloat.add(tailPlume)
+
+    // Bumpy organic botanical blossom puff geometry (ZERO smooth lemon-like spheres!)
+    const bouquetPuffGeo = new THREE.DodecahedronGeometry(0.62, 1)
+    const bpPos = bouquetPuffGeo.attributes.position as THREE.BufferAttribute
+    for (let i = 0; i < bpPos.count; i++) {
+      const vx = bpPos.getX(i)
+      const vy = bpPos.getY(i)
+      const vz = bpPos.getZ(i)
+      const bump = 0.88 + 0.24 * Math.sin(vx * 7.3 + vy * 5.9 + vz * 6.7)
+      bpPos.setXYZ(i, vx * bump, vy * bump, vz * bump)
+    }
+    bouquetPuffGeo.computeVertexNormals()
+
+    const bouquetRnd = mulberry32(4419)
+    const addLushFloralBouquet = (
+      parent: THREE.Group,
+      cx: number,
+      cy: number,
+      cz: number,
+      scale: number,
+      primaryMat: THREE.MeshStandardMaterial,
+      accentMat: THREE.MeshStandardMaterial,
+    ) => {
+      const bGroup = new THREE.Group()
+      bGroup.position.set(cx, cy, cz)
+
+      // Emerald-ivy leafy collar at the bouquet base
+      for (let l = 0; l < 5; l++) {
+        const a = (l / 5) * Math.PI * 2 + bouquetRnd() * 0.35
+        const leaf = new THREE.Mesh(bouquetPuffGeo, lushIvyMat)
+        leaf.position.set(Math.cos(a) * 0.72 * scale, -0.14 * scale, Math.sin(a) * 0.68 * scale)
+        leaf.scale.set(0.75 * scale, 0.34 * scale, 0.75 * scale)
+        leaf.rotation.set(0, a, 0)
+        bGroup.add(leaf)
+      }
+
+      // Lush clustered rose & marigold floral crown puffs
+      const puffCount = 6
+      for (let p = 0; p < puffCount; p++) {
+        const isCenter = p === 0
+        const a = (p / (puffCount - 1)) * Math.PI * 2 + bouquetRnd() * 0.4
+        const rad = isCenter ? 0 : (0.48 + bouquetRnd() * 0.22) * scale
+        const px = Math.cos(a) * rad
+        const pz = Math.sin(a) * rad
+        const py = (isCenter ? 0.34 : 0.08 + bouquetRnd() * 0.18) * scale
+        const mat = p % 2 === 0 ? primaryMat : accentMat
+        const puff = new THREE.Mesh(bouquetPuffGeo, mat)
+        puff.position.set(px, py, pz)
+        const ps = (isCenter ? 0.86 : 0.62 + bouquetRnd() * 0.2) * scale
+        puff.scale.set(ps, ps * 0.76, ps)
+        puff.rotation.set(bouquetRnd() * 1.2, bouquetRnd() * Math.PI, bouquetRnd() * 1.2)
+        bGroup.add(puff)
+      }
+
+      parent.add(bGroup)
+    }
+
+    // Lush textured rose-and-marigold bouquets framing the swan's bow, flanks, and stern
+    const bouquetSpecs: Array<[number, number, number, number, boolean]> = [
+      [4.55, 3.05, 0, 1.22, false],
+      [2.65, 3.0, 1.72, 0.96, true],
+      [2.65, 3.0, -1.72, 0.96, true],
+      [-2.75, 3.05, 1.62, 1.04, false],
+      [-2.75, 3.05, -1.62, 1.04, false],
+      [-5.1, 3.15, 0, 1.12, true],
+    ]
+    for (const [bx, by, bz, sc, marigoldLead] of bouquetSpecs) {
+      addLushFloralBouquet(
+        swanFloat,
+        bx,
+        by,
+        bz,
+        sc,
+        marigoldLead ? marigoldBouquetMat : crimsonDeckMat,
+        marigoldLead ? crimsonDeckMat : marigoldBouquetMat,
+      )
+    }
+
+    // Scalloped floral rose-and-marigold garland draped gracefully around the swan's upper terrace
+    const swanGarlandPts: THREE.Vector3[] = []
+    const swSteps = 40
+    for (let i = 0; i <= swSteps; i++) {
+      const a = (i / swSteps) * Math.PI * 2
+      const gx = Math.cos(a) * 5.75
+      const gz = Math.sin(a) * 2.18
+      const scallop = Math.abs(Math.sin(a * 5)) * 0.36
+      swanGarlandPts.push(new THREE.Vector3(gx, 2.75 + scallop, gz))
+    }
+    const swanGarlandCurve = new THREE.CatmullRomCurve3(swanGarlandPts, true)
+    swanFloat.add(
+      new THREE.Mesh(new THREE.TubeGeometry(swanGarlandCurve, 72, 0.24, 8, true), marigoldBouquetMat),
+    )
+    scene.add(swanFloat)
+
+    // ---- HERO FLOAT 2: "Pasadena 2027 Golden Sunburst & Rose Arch" ----
+    const archFloat = new THREE.Group()
+    archFloat.add(buildSweepingFloatDeck(15.2, 5.6, 1.65))
+
+    // Sculptural Art Deco Curved Floral Rose Archway
+    const archPts: THREE.Vector3[] = []
+    for (let i = 0; i <= 24; i++) {
+      const a = -0.15 + (i / 24) * (Math.PI + 0.3)
+      archPts.push(new THREE.Vector3(Math.cos(a) * 4.55, 3.25 + Math.sin(a) * 5.2, 0))
+    }
+    const archCurve = new THREE.CatmullRomCurve3(archPts)
+    const archMain = new THREE.Mesh(new THREE.TubeGeometry(archCurve, 44, 0.62, 12, false), crimsonDeckMat)
+    archFloat.add(archMain)
+
+    // Delicate inner antique-gold Art Deco trim arch
+    const innerArchPts = archPts.map((p) => new THREE.Vector3(p.x * 0.87, p.y - 0.25, 0))
+    const innerArchCurve = new THREE.CatmullRomCurve3(innerArchPts)
+    const innerArch = new THREE.Mesh(new THREE.TubeGeometry(innerArchCurve, 40, 0.16, 8, false), antiqueGoldMat)
+    archFloat.add(innerArch)
+
+    // Regal Embossed Gold-and-Crimson "2027" Medallion (double-sided facing boulevard & camera)
+    const medallionGroup = new THREE.Group()
+    medallionGroup.position.set(0, 5.75, 0)
+    const bezel = new THREE.Mesh(new THREE.TorusGeometry(2.35, 0.22, 12, 36), antiqueGoldMat)
+    medallionGroup.add(bezel)
+
+    const discGeo = new THREE.CylinderGeometry(2.26, 2.26, 0.3, 36)
+    discGeo.rotateX(Math.PI / 2)
+    const discMesh = new THREE.Mesh(discGeo, [antiqueGoldMat, medallionMat, medallionMat])
+    medallionGroup.add(discMesh)
+    archFloat.add(medallionGroup)
+
+    // Animated Art Deco Golden Sunburst Rays radiating behind the 2027 medallion
+    const sunburstGroup = new THREE.Group()
+    sunburstGroup.position.set(0, 5.75, -0.35)
+    const rayGeo = new THREE.ConeGeometry(0.28, 3.4, 4)
+    rayGeo.translate(0, 1.7, 0)
+    const rayCount = 16
+    for (let i = 0; i < rayCount; i++) {
+      const a = (i / rayCount) * Math.PI * 2
+      const ray = new THREE.Mesh(rayGeo, antiqueGoldMat)
+      ray.rotation.z = a
+      const lenScale = i % 2 === 0 ? 1.18 : 0.82
+      ray.scale.set(i % 2 === 0 ? 1.0 : 0.72, lenScale, 0.45)
+      ray.position.set(Math.cos(a + Math.PI / 2) * 1.4, Math.sin(a + Math.PI / 2) * 1.4, 0)
+      sunburstGroup.add(ray)
+    }
+    archFloat.add(sunburstGroup)
+
+    // Sculpted Botanical Poppy Urns at Bow & Stern of Float 2
+    for (const ux of [-5.8, 5.8]) {
+      const uMesh = new THREE.Mesh(urnGeo, antiqueGoldMat)
+      uMesh.position.set(ux, 2.8, 0)
+      uMesh.scale.set(2.1, 2.1, 2.1)
+      archFloat.add(uMesh)
+
+      addLushFloralBouquet(archFloat, ux, 4.55, 0, 0.92, marigoldBouquetMat, crimsonDeckMat)
+    }
+
+    // Lush floral rose-garden shoulders flanking the arch base
+    for (const [fx, fz] of [
+      [-3.8, 1.45],
+      [-3.8, -1.45],
+      [3.8, 1.45],
+      [3.8, -1.45],
+    ]) {
+      addLushFloralBouquet(archFloat, fx, 3.18, fz, 0.98, crimsonDeckMat, marigoldBouquetMat)
+    }
+
+    // 4 Delicate Animated 3D Golden Monarch Butterflies fluttering above the 2027 arch
+    interface ButterflyAnim {
       group: THREE.Group
       leftWing: THREE.Mesh
       rightWing: THREE.Mesh
       basePos: THREE.Vector3
       phase: number
-    }> = []
+    }
+    const butterflies: ButterflyAnim[] = []
+    const bfWingGeo = new THREE.CircleGeometry(0.42, 7)
+    bfWingGeo.translate(0.32, 0, 0)
+    const bfMat = new THREE.MeshStandardMaterial({
+      color: 0xffb703,
+      emissive: 0x994d00,
+      emissiveIntensity: 0.35,
+      side: THREE.DoubleSide,
+      roughness: 0.4,
+    })
+    const bfCoords: Array<[number, number, number]> = [
+      [-2.8, 9.2, 1.2],
+      [2.6, 9.6, 1.0],
+      [-4.6, 6.8, 1.6],
+      [4.5, 7.1, 1.5],
+    ]
+    for (let i = 0; i < bfCoords.length; i++) {
+      const [bx, by, bz] = bfCoords[i]
+      const bg = new THREE.Group()
+      bg.position.set(bx, by, bz)
+      const lw = new THREE.Mesh(bfWingGeo, bfMat)
+      const rw = new THREE.Mesh(bfWingGeo, bfMat)
+      rw.scale.x = -1
+      bg.add(lw, rw)
+      archFloat.add(bg)
+      butterflies.push({
+        group: bg,
+        leftWing: lw,
+        rightWing: rw,
+        basePos: new THREE.Vector3(bx, by, bz),
+        phase: i * 1.7,
+      })
+    }
+    scene.add(archFloat)
 
-    const wheelRimGeo = new THREE.TorusGeometry(0.54, 0.13, 8, 16)
-    const wheelHubGeo = new THREE.CylinderGeometry(0.22, 0.22, 0.28, 10)
-    wheelHubGeo.rotateX(Math.PI / 2)
-    const wheelWellGeo = new THREE.CylinderGeometry(0.68, 0.68, 0.34, 12, 1, false, 0, Math.PI)
-    wheelWellGeo.rotateZ(Math.PI / 2)
-    wheelWellGeo.rotateY(Math.PI / 2)
-    const blossomPuffGeo = new THREE.SphereGeometry(0.32, 10, 8)
-    const wingGeo = new THREE.CircleGeometry(0.36, 7)
+    // Parade Float Movement Configuration (gliding smoothly left-to-right)
+    const FLOAT_MIN_X = -56
+    const FLOAT_MAX_X = 56
+    const FLOAT_SPEED = isNewYearsDay ? 3.2 : 2.8
+    const floats = [
+      { mesh: swanFloat, x: -16, bobPhase: 0.0 },
+      { mesh: archFloat, x: 18, bobPhase: 2.4 },
+    ]
 
-    // Helper: create a lush Pixar clustered floral arrangement (leaves + layered smooth petals + golden center)
-    // using a single InstancedMesh per float so draw calls stay tiny!
-    interface BlossomDef {
+    // -----------------------------------------------------------------------
+    // 9. Magical Depth-of-Field Drifting Rose Petals & Golden Sun-Motes
+    // -----------------------------------------------------------------------
+    // Custom delicately cupped 3D rose petal geometry
+    const petalGeo = new THREE.PlaneGeometry(0.38, 0.28, 2, 2)
+    const pPos = petalGeo.attributes.position as THREE.BufferAttribute
+    for (let i = 0; i < pPos.count; i++) {
+      const px = pPos.getX(i)
+      const py = pPos.getY(i)
+      pPos.setZ(i, (px * px + py * py) * 1.6)
+    }
+    petalGeo.computeVertexNormals()
+
+    const petalMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.55,
+      metalness: 0.02,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.9,
+    })
+
+    const PETAL_COUNT = 220
+    const petalInst = new THREE.InstancedMesh(petalGeo, petalMat, PETAL_COUNT)
+    const petalPalette = [
+      new THREE.Color(0xe63958), // crimson rose
+      new THREE.Color(0xfba3b8), // blush pink
+      new THREE.Color(0xfff1e6), // warm ivory
+      new THREE.Color(0xffbe3b), // California marigold
+      new THREE.Color(0xf4607a), // coral rose
+    ]
+    const petalRnd = mulberry32(9912)
+    const petalData: Array<{
       x: number
       y: number
       z: number
+      vx: number
+      vy: number
+      rx: number
+      ry: number
+      rz: number
+      vrx: number
+      vry: number
       scale: number
-      col: THREE.Color
-    }
-    const buildFloatBlossomMesh = (defs: BlossomDef[]) => {
-      // Each blossom = 1 emerald leaf base + 3 clustered outer petals + 1 bright center = 5 spheres
-      const inst = new THREE.InstancedMesh(
-        blossomPuffGeo,
-        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.48 }),
-        defs.length * 5,
-      )
-      const leafCol = new THREE.Color(0x1f7a3f)
-      const centerCol = new THREE.Color(0xfef08a)
-      let idx = 0
-      for (const d of defs) {
-        // Leaf calyx
-        tmpDummy.position.set(d.x, d.y - 0.12 * d.scale, d.z)
-        tmpDummy.rotation.set(0, 0, 0)
-        tmpDummy.scale.set(1.25 * d.scale, 0.55 * d.scale, 1.25 * d.scale)
-        tmpDummy.updateMatrix()
-        inst.setMatrixAt(idx, tmpDummy.matrix)
-        inst.setColorAt(idx++, leafCol)
+      swirl: number
+    }> = []
 
-        // 3 lush overlapping petal lobes
-        for (let p = 0; p < 3; p++) {
-          const ang = (p / 3) * Math.PI * 2 + d.x
-          tmpDummy.position.set(
-            d.x + Math.cos(ang) * 0.16 * d.scale,
-            d.y + 0.08 * d.scale,
-            d.z + Math.sin(ang) * 0.16 * d.scale,
-          )
-          tmpDummy.scale.set(0.88 * d.scale, 0.72 * d.scale, 0.88 * d.scale)
-          tmpDummy.updateMatrix()
-          inst.setMatrixAt(idx, tmpDummy.matrix)
-          inst.setColorAt(idx++, d.col)
-        }
-
-        // Warm golden/cream blossom heart
-        tmpDummy.position.set(d.x, d.y + 0.22 * d.scale, d.z)
-        tmpDummy.scale.setScalar(0.45 * d.scale)
-        tmpDummy.updateMatrix()
-        inst.setMatrixAt(idx, tmpDummy.matrix)
-        inst.setColorAt(idx++, centerCol)
-      }
-      inst.instanceMatrix.needsUpdate = true
-      if (inst.instanceColor) inst.instanceColor.needsUpdate = true
-      return inst
-    }
-
-    const addRecessedFloralWheels = (parent: THREE.Group, len: number, width: number) => {
-      const xs = [-len * 0.34, 0, len * 0.34]
-      for (const wx of xs) {
-        for (const side of [-1, 1]) {
-          // Dark recessed wheel well tucked under the floral skirt
-          const well = new THREE.Mesh(wheelWellGeo, matWheelWell)
-          well.position.set(wx, 0.62, side * (width * 0.45))
-          parent.add(well)
-
-          const wg = new THREE.Group()
-          wg.position.set(wx, 0.56, side * (width * 0.42))
-          const rim = new THREE.Mesh(wheelRimGeo, matGold)
-          const hub = new THREE.Mesh(wheelHubGeo, matRoseRed)
-          const spoke1 = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.09, 0.09), matCreamPetal)
-          const spoke2 = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.92, 0.09), matCreamPetal)
-          wg.add(rim, hub, spoke1, spoke2)
-          parent.add(wg)
-          spinningAccents.push({ mesh: wg, axis: 'z', speed: -2.4 })
-        }
-      }
-    }
-
-    const addFairyLightRow = (
-      parent: THREE.Group,
-      count: number,
-      x0: number,
-      x1: number,
-      y: number,
-      z: number,
-      arcH = 0,
-    ) => {
-      for (let i = 0; i < count; i++) {
-        const f = count === 1 ? 0.5 : i / (count - 1)
-        const lx = THREE.MathUtils.lerp(x0, x1, f)
-        const ly = y + Math.sin(f * Math.PI) * arcH
-        const sp = new THREE.Sprite(fairyGlowMat)
-        sp.position.set(lx, ly, z)
-        sp.scale.set(1.5, 1.5, 1)
-        parent.add(sp)
-      }
-    }
-
-    const cRoseRed = new THREE.Color(0xe11d48)
-    const cRosePink = new THREE.Color(0xfb7185)
-    const cPoppy = new THREE.Color(0xf97316)
-    const cGoldFlower = new THREE.Color(0xfbbf24)
-    const cCream = new THREE.Color(0xfff7ed)
-
-    // ---- FLOAT 1: Storybook Golden Rose Castle & Graceful California Poppy Arch ----
-    const buildRoseCastleFloat = () => {
-      const g = new THREE.Group()
-      const len = 13.8
-      const w = 4.6
-
-      const skirtTex = trackTex(
-        makeFloralBlanketTexture(
-          ['#e11d48', '#f43f5e', '#fb7185', '#f59e0b', '#fbbf24', '#fff1f2'],
-          '#9f1239',
-          '#fbbf24',
-          101,
-        ),
-      )
-      const matSkirt = new THREE.MeshStandardMaterial({
-        map: skirtTex,
-        emissive: 0x380c16,
-        emissiveIntensity: 0.14,
-        roughness: 0.62,
-      })
-      floatGlowMaterials.push(matSkirt)
-
-      const deck = new THREE.Mesh(new THREE.BoxGeometry(len, 2.25, w), matSkirt)
-      deck.position.y = 1.72
-      g.add(deck)
-
-      const terrace = new THREE.Mesh(new THREE.BoxGeometry(len - 0.7, 0.42, w - 0.5), matLeafGreen)
-      terrace.position.y = 3.0
-      g.add(terrace)
-
-      addRecessedFloralWheels(g, len, w)
-
-      // Storybook Castle Towers with warm arched windows & rose garlands
-      const towerMat = new THREE.MeshStandardMaterial({
-        map: trackTex(makeCastleTowerTexture(202)),
-        emissive: 0x4a2016,
-        emissiveIntensity: 0.14,
-        roughness: 0.54,
-      })
-      floatGlowMaterials.push(towerMat)
-
-      const buildTower = (tx: number, tz: number, r: number, h: number) => {
-        const cyl = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.92, r, h, 16), towerMat)
-        cyl.position.set(tx, 3.15 + h * 0.5, tz)
-        const collar = new THREE.Mesh(new THREE.TorusGeometry(r * 0.96, 0.14, 8, 16), matGold)
-        collar.rotation.x = Math.PI / 2
-        collar.position.set(tx, 3.15 + h, tz)
-        const spire = new THREE.Mesh(new THREE.ConeGeometry(r * 1.15, h * 0.58, 16), matGold)
-        spire.position.set(tx, 3.15 + h + h * 0.29, tz)
-        const finial = new THREE.Mesh(new THREE.SphereGeometry(0.26, 10, 8), matRoseRed)
-        finial.position.set(tx, 3.15 + h + h * 0.6, tz)
-        g.add(cyl, collar, spire, finial)
-      }
-
-      buildTower(-2.4, 0, 1.48, 4.7)
-      buildTower(-4.8, 0.9, 0.92, 3.3)
-      buildTower(-4.8, -0.9, 0.92, 3.3)
-      buildTower(0.4, -0.75, 0.96, 3.5)
-
-      // Graceful Sweeping California Poppy Arch (facing the camera along X, framing the castle courtyard!)
-      const archCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(1.1, 3.1, 1.35),
-        new THREE.Vector3(2.2, 6.2, 0.75),
-        new THREE.Vector3(4.1, 6.9, 0.25),
-        new THREE.Vector3(5.6, 5.5, 0.75),
-        new THREE.Vector3(6.1, 3.1, 1.35),
-      ])
-      const archStem = new THREE.Mesh(new THREE.TubeGeometry(archCurve, 22, 0.28, 10, false), matLeafGreen)
-      g.add(archStem)
-
-      // Clustered sculpted poppies & roses garlanding the sweeping arch & castle terrace!
-      const blossoms: BlossomDef[] = []
-      for (let i = 0; i <= 12; i++) {
-        const pt = archCurve.getPoint(i / 12)
-        blossoms.push({
-          x: pt.x,
-          y: pt.y + 0.1,
-          z: pt.z + 0.18,
-          scale: 1.05 + (i % 2) * 0.25,
-          col: i % 3 === 0 ? cPoppy : i % 3 === 1 ? cRoseRed : cGoldFlower,
-        })
-      }
-      for (let rx = -5.8; rx <= 5.8; rx += 1.45) {
-        blossoms.push({
-          x: rx,
-          y: 3.18,
-          z: w * 0.44,
-          scale: 1.15,
-          col: Math.abs(Math.round(rx)) % 2 === 0 ? cRoseRed : cRosePink,
-        })
-      }
-      g.add(buildFloatBlossomMesh(blossoms))
-
-      addFairyLightRow(g, 9, -6.0, 6.0, 2.85, w * 0.52, 0.45)
-      addFairyLightRow(g, 5, 1.4, 5.8, 5.6, 1.1, 1.3)
-
-      return g
-    }
-
-    // ---- FLOAT 2: Dazzling "2027" Floral Crest & Golden Sunburst Float ----
-    const build2027SunburstFloat = () => {
-      const g = new THREE.Group()
-      const len = 14.2
-      const w = 4.8
-
-      const skirtTex = trackTex(
-        makeFloralBlanketTexture(
-          ['#fde047', '#f59e0b', '#fffbeb', '#e11d48', '#fb7185', '#fef08a'],
-          '#7f1d1d',
-          '#fde047',
-          2027,
-        ),
-      )
-      const matSkirt = new THREE.MeshStandardMaterial({
-        map: skirtTex,
-        emissive: 0x3d1908,
-        emissiveIntensity: 0.14,
-        roughness: 0.58,
-      })
-      floatGlowMaterials.push(matSkirt)
-
-      const deck = new THREE.Mesh(new THREE.BoxGeometry(len, 2.3, w), matSkirt)
-      deck.position.y = 1.72
-      g.add(deck)
-
-      const terrace = new THREE.Mesh(new THREE.BoxGeometry(len - 0.6, 0.42, w - 0.4), matLeafGreen)
-      terrace.position.y = 3.02
-      g.add(terrace)
-
-      addRecessedFloralWheels(g, len, w)
-
-      // Refined Sculpted Golden Sunburst behind the 2027 crest
-      const sunburstGroup = new THREE.Group()
-      sunburstGroup.position.set(0.2, 6.45, -0.5)
-      const sunCore = new THREE.Mesh(new THREE.CylinderGeometry(2.15, 2.15, 0.36, 24), matGold)
-      sunCore.rotation.x = Math.PI / 2
-      sunburstGroup.add(sunCore)
-
-      const rayCount = 16
-      const rayGeo = new THREE.ConeGeometry(0.26, 2.75, 5)
-      for (let r = 0; r < rayCount; r++) {
-        const ang = (r / rayCount) * Math.PI * 2
-        const ray = new THREE.Mesh(rayGeo, r % 2 === 0 ? matGold : matCreamPetal)
-        const dist = 2.8 + (r % 2) * 0.38
-        ray.position.set(Math.cos(ang) * dist, Math.sin(ang) * dist, 0)
-        ray.rotation.z = ang - Math.PI / 2
-        sunburstGroup.add(ray)
-      }
-      g.add(sunburstGroup)
-      spinningAccents.push({ mesh: sunburstGroup, axis: 'z', speed: 0.25 })
-
-      // Crisp 3D Canvas-Textured "2027" Floral Crest Plaque
-      const crestTex = trackTex(make2027CrestTexture())
-      const crestMat = new THREE.MeshStandardMaterial({
-        map: crestTex,
-        emissiveMap: crestTex,
-        emissive: 0xffe4b5,
-        emissiveIntensity: 0.22,
-        roughness: 0.4,
-        metalness: 0.15,
-      })
-      floatGlowMaterials.push(crestMat)
-
-      const crestFrame = new THREE.Mesh(new THREE.BoxGeometry(7.8, 3.9, 0.55), matGold)
-      crestFrame.position.set(0.2, 5.3, 0.55)
-      g.add(crestFrame)
-
-      const crestFace = new THREE.Mesh(new THREE.PlaneGeometry(7.45, 3.6), crestMat)
-      crestFace.position.set(0.2, 5.3, 0.85)
-      g.add(crestFace)
-
-      // Sweeping golden ribbon arcs flanking the 2027 crest
-      for (const side of [-1, 1]) {
-        const ribbon = new THREE.Mesh(new THREE.TorusGeometry(2.05, 0.18, 8, 20, Math.PI * 0.85), matGold)
-        ribbon.position.set(side * 4.5, 4.1, 0.2)
-        ribbon.rotation.z = side < 0 ? 0.35 : -0.85
-        g.add(ribbon)
-      }
-
-      // Lush clustered rose & marigold floral bed framing the 2027 plaque
-      const blossoms: BlossomDef[] = []
-      for (let rx = -6.0; rx <= 6.0; rx += 1.35) {
-        blossoms.push({
-          x: rx,
-          y: 3.22,
-          z: w * 0.42,
-          scale: 1.2,
-          col: Math.abs(Math.round(rx)) % 3 === 0 ? cGoldFlower : Math.abs(Math.round(rx)) % 3 === 1 ? cRoseRed : cCream,
-        })
-      }
-      for (const side of [-1, 1]) {
-        blossoms.push({ x: side * 4.6, y: 3.7, z: 0.9, scale: 1.35, col: cRoseRed })
-        blossoms.push({ x: side * 5.3, y: 3.45, z: 0.65, scale: 1.15, col: cPoppy })
-      }
-      g.add(buildFloatBlossomMesh(blossoms))
-
-      // Fluttering 3D butterflies above the 2027 crest
-      const bfDefs: Array<[number, number, number, THREE.Material]> = [
-        [-4.2, 8.3, 0.8, matGold],
-        [4.5, 8.6, 0.9, matPoppyOrange],
-        [0.4, 9.5, 1.0, matRosePink],
-      ]
-      bfDefs.forEach(([bx, by, bz, mat], idx) => {
-        const bfg = new THREE.Group()
-        bfg.position.set(bx, by, bz)
-        const lw = new THREE.Mesh(wingGeo, mat)
-        lw.position.x = -0.26
-        const rw = new THREE.Mesh(wingGeo, mat)
-        rw.position.x = 0.26
-        bfg.add(lw, rw)
-        g.add(bfg)
-        flutteringButterflies.push({
-          group: bfg,
-          leftWing: lw,
-          rightWing: rw,
-          basePos: new THREE.Vector3(bx, by, bz),
-          phase: idx * 2.1,
-        })
-      })
-
-      addFairyLightRow(g, 10, -6.4, 6.4, 2.85, w * 0.52, 0.35)
-      addFairyLightRow(g, 7, -3.5, 3.9, 7.3, 0.92, 0.55)
-
-      return g
-    }
-
-    // ---- FLOAT 3: Pasadena Swan & Rose Garden Fountain Float ----
-    const buildSwanGardenFloat = () => {
-      const g = new THREE.Group()
-      const len = 12.6
-      const w = 4.5
-
-      const skirtTex = trackTex(
-        makeFloralBlanketTexture(
-          ['#fff8eb', '#fda4af', '#f43f5e', '#38bdf8', '#fbbf24'],
-          '#0e4d64',
-          '#fbbf24',
-          303,
-        ),
-      )
-      const matSkirt = new THREE.MeshStandardMaterial({
-        map: skirtTex,
-        emissive: 0x0c2e3d,
-        emissiveIntensity: 0.14,
-        roughness: 0.58,
-      })
-      floatGlowMaterials.push(matSkirt)
-
-      const deck = new THREE.Mesh(new THREE.BoxGeometry(len, 2.2, w), matSkirt)
-      deck.position.y = 1.68
-      g.add(deck)
-
-      const waterTop = new THREE.Mesh(new THREE.BoxGeometry(len - 0.6, 0.35, w - 0.5), matTurquoise)
-      waterTop.position.y = 2.94
-      g.add(waterTop)
-
-      addRecessedFloralWheels(g, len, w)
-
-      // Stylized Pixar White-and-Gold Floral Swan
-      const swanBody = new THREE.Mesh(new THREE.SphereGeometry(1.85, 16, 12), matCreamPetal)
-      swanBody.scale.set(1.55, 0.92, 0.95)
-      swanBody.position.set(1.6, 4.2, 0)
-      g.add(swanBody)
-
-      for (const side of [-1, 1]) {
-        const wing = new THREE.Mesh(new THREE.SphereGeometry(1.45, 12, 10), matCreamPetal)
-        wing.scale.set(1.5, 0.95, 0.28)
-        wing.position.set(0.8, 4.8, side * 1.25)
-        wing.rotation.y = side * 0.22
-        wing.rotation.x = -side * 0.28
-        g.add(wing)
-      }
-
-      const neckCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(3.4, 4.25, 0),
-        new THREE.Vector3(4.55, 5.45, 0),
-        new THREE.Vector3(4.25, 7.15, 0),
-        new THREE.Vector3(5.05, 7.5, 0),
-      ])
-      const neck = new THREE.Mesh(new THREE.TubeGeometry(neckCurve, 16, 0.38, 10, false), matCreamPetal)
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.54, 12, 10), matCreamPetal)
-      head.position.set(5.1, 7.42, 0)
-      const beak = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.82, 8), matPoppyOrange)
-      beak.rotation.z = -Math.PI / 2 - 0.2
-      beak.position.set(5.78, 7.3, 0)
-      const crown = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.55, 6), matGold)
-      crown.position.set(5.05, 8.02, 0)
-      g.add(neck, head, beak, crown)
-
-      // Tiered Rose Fountain
-      const fBase = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 1.85, 0.65, 14), matGold)
-      fBase.position.set(-3.4, 3.4, 0)
-      const fTier1 = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 0.45, 1.45, 12), matRosePink)
-      fTier1.position.set(-3.4, 4.4, 0)
-      const fTier2 = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.3, 1.15, 12), matRoseRed)
-      fTier2.position.set(-3.4, 5.6, 0)
-      g.add(fBase, fTier1, fTier2)
-
-      const blossoms: BlossomDef[] = [
-        { x: -3.4, y: 6.45, z: 0, scale: 1.45, col: cGoldFlower },
-      ]
-      for (let rx = -5.0; rx <= 5.0; rx += 1.4) {
-        blossoms.push({
-          x: rx,
-          y: 3.15,
-          z: w * 0.44,
-          scale: 1.05,
-          col: Math.abs(Math.round(rx)) % 2 === 0 ? cRosePink : cCream,
-        })
-      }
-      g.add(buildFloatBlossomMesh(blossoms))
-
-      addFairyLightRow(g, 8, -5.6, 5.6, 2.8, w * 0.52, 0.35)
-      return g
-    }
-
-    interface ParadeFloat {
-      mesh: THREE.Group
-      x: number
-      bobPhase: number
-    }
-    const floats: ParadeFloat[] = [
-      { mesh: build2027SunburstFloat(), x: 9, bobPhase: 0 },
-      { mesh: buildRoseCastleFloat(), x: -20, bobPhase: 2.1 },
-      { mesh: buildSwanGardenFloat(), x: -48, bobPhase: 4.2 },
-    ]
-    for (const fl of floats) {
-      scene.add(fl.mesh)
-    }
-
-    // -----------------------------------------------------------------------
-    // 8. Delicate Drifting 3D Rose Petals & Golden Confetti (InstancedMesh)
-    // -----------------------------------------------------------------------
-    const PETAL_COUNT = isAndroid ? (isNewYearsDay ? 140 : 110) : isNewYearsDay ? 220 : 180
-    const petalGeo = new THREE.PlaneGeometry(0.32, 0.24, 2, 1)
-    const pp = petalGeo.attributes.position as THREE.BufferAttribute
-    for (let i = 0; i < pp.count; i++) {
-      const vx = pp.getX(i)
-      pp.setZ(i, vx * vx * 0.55)
-    }
-    petalGeo.computeVertexNormals()
-    const petalMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      roughness: 0.42,
-      metalness: 0.2,
-      side: THREE.DoubleSide,
-    })
-    const petalInst = new THREE.InstancedMesh(petalGeo, petalMat, PETAL_COUNT)
-    const petalRnd = mulberry32(7727)
-    const petalPalette = [
-      new THREE.Color(0xf43f5e),
-      new THREE.Color(0xfb7185),
-      new THREE.Color(0xfda4af),
-      new THREE.Color(0xfbbf24),
-      new THREE.Color(0xfde047),
-      new THREE.Color(0xfff1f2),
-    ]
-    const petalData = Array.from({ length: PETAL_COUNT }, (_, i) => {
+    for (let i = 0; i < PETAL_COUNT; i++) {
       petalInst.setColorAt(i, petalPalette[Math.floor(petalRnd() * petalPalette.length)])
-      return {
-        x: (petalRnd() - 0.5) * 115,
-        y: 2 + petalRnd() * 38,
-        z: -6 + petalRnd() * 44,
-        vx: 1.6 + petalRnd() * 2.2,
-        vy: 0.4 + petalRnd() * 1.0,
+      petalData.push({
+        x: (petalRnd() - 0.5) * 96,
+        y: 1.5 + petalRnd() * 24,
+        z: 4 + petalRnd() * 34,
+        vx: 1.1 + petalRnd() * 1.6,
+        vy: -0.45 - petalRnd() * 0.55,
         rx: petalRnd() * Math.PI * 2,
         ry: petalRnd() * Math.PI * 2,
         rz: petalRnd() * Math.PI * 2,
-        vrx: (petalRnd() - 0.5) * 2.8,
-        vry: (petalRnd() - 0.5) * 2.8,
-        swirlPhase: petalRnd() * Math.PI * 2,
-        scale: 0.65 + petalRnd() * 0.65,
-      }
-    })
+        vrx: (petalRnd() - 0.5) * 2.4,
+        vry: (petalRnd() - 0.5) * 2.6,
+        scale: 0.72 + petalRnd() * 0.85,
+        swirl: petalRnd() * Math.PI * 2,
+      })
+    }
     if (petalInst.instanceColor) petalInst.instanceColor.needsUpdate = true
     scene.add(petalInst)
 
+    // Shimmering Golden Bokeh Sun-Motes drifting lazily through the sunbeams
+    const MOTE_COUNT = 160
+    const motePositions = new Float32Array(MOTE_COUNT * 3)
+    const moteBase = new Float32Array(MOTE_COUNT * 3)
+    const motePhases = new Float32Array(MOTE_COUNT)
+    for (let i = 0; i < MOTE_COUNT; i++) {
+      const mx = (petalRnd() - 0.5) * 84
+      const my = 2.5 + petalRnd() * 24
+      const mz = -8 + petalRnd() * 44
+      motePositions[i * 3] = moteBase[i * 3] = mx
+      motePositions[i * 3 + 1] = moteBase[i * 3 + 1] = my
+      motePositions[i * 3 + 2] = moteBase[i * 3 + 2] = mz
+      motePhases[i] = petalRnd() * Math.PI * 2
+    }
+    const moteGeo = new THREE.BufferGeometry()
+    moteGeo.setAttribute('position', new THREE.BufferAttribute(motePositions, 3))
+    const moteMat = new THREE.PointsMaterial({
+      map: bokehMoteTex,
+      color: 0xffe8a6,
+      size: 1.15,
+      transparent: true,
+      opacity: 0.72,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    })
+    scene.add(new THREE.Points(moteGeo, moteMat))
+
     // -----------------------------------------------------------------------
-    // 9. Celebratory 3D Fireworks over San Gabriel Mountains (Dusk & Night)
+    // 10. Celebratory Golden & Rose Fireworks (Active in Dusk & Night)
     // -----------------------------------------------------------------------
-    const FW_BURSTS = isAndroid ? 3 : 5
-    const FW_SPARKS = isAndroid ? 52 : 84
-    const FW_COLORS = [0xfde047, 0xfb7185, 0x38bdf8, 0xf97316, 0xe879f9, 0xfffbeb]
-    interface FireworkBurst {
-      points: THREE.Points
-      geo: THREE.BufferGeometry
-      mat: THREE.PointsMaterial
-      flash: THREE.Sprite
-      dirs: Float32Array
-      origin: THREE.Vector3
+    const FW_COUNT = 5
+    const FW_SPARKS = 96
+    const FW_COLORS = [0xffd86b, 0xff758f, 0xffedb3, 0xffae52, 0xffe47a]
+    const fwRnd = mulberry32(202705)
+    let fireworksEnabled = false
+
+    interface FireworkSlot {
+      active: boolean
       age: number
       life: number
       cooldown: number
-      active: boolean
+      origin: THREE.Vector3
+      dirs: Float32Array
+      geo: THREE.BufferGeometry
+      mat: THREE.PointsMaterial
+      points: THREE.Points
+      flash: THREE.Sprite
     }
-    const fwRnd = mulberry32(202799)
-    const fireworks: FireworkBurst[] = Array.from({ length: FW_BURSTS }, (_, idx) => {
-      const geo = new THREE.BufferGeometry()
-      const positions = new Float32Array(FW_SPARKS * 3)
+    const fireworks: FireworkSlot[] = []
+    for (let i = 0; i < FW_COUNT; i++) {
       const dirs = new Float32Array(FW_SPARKS * 3)
       for (let s = 0; s < FW_SPARKS; s++) {
         const u = fwRnd() * 2 - 1
         const theta = fwRnd() * Math.PI * 2
         const r = Math.sqrt(1 - u * u)
-        const spd = 9 + fwRnd() * 12
+        const spd = 10 + fwRnd() * 11
         dirs[s * 3] = r * Math.cos(theta) * spd
         dirs[s * 3 + 1] = u * spd
         dirs[s * 3 + 2] = r * Math.sin(theta) * spd
       }
-      geo.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+      const geo = new THREE.BufferGeometry()
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(FW_SPARKS * 3), 3))
       const mat = new THREE.PointsMaterial({
-        size: 2.35,
-        map: sparkleTex,
-        color: FW_COLORS[idx % FW_COLORS.length],
+        map: bokehMoteTex,
+        color: 0xffd86b,
+        size: 3.8,
         transparent: true,
         opacity: 0,
-        depthWrite: false,
         blending: THREE.AdditiveBlending,
+        depthWrite: false,
         fog: false,
       })
       const points = new THREE.Points(geo, mat)
       points.visible = false
       scene.add(points)
 
-      const flash = new THREE.Sprite(
-        new THREE.SpriteMaterial({
-          map: warmGlowTex,
-          color: FW_COLORS[idx % FW_COLORS.length],
-          transparent: true,
-          opacity: 0,
-          depthWrite: false,
-          blending: THREE.AdditiveBlending,
-          fog: false,
-        }),
-      )
+      const flashMat = new THREE.SpriteMaterial({
+        map: warmGlowTex,
+        color: 0xffd86b,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        fog: false,
+      })
+      const flash = new THREE.Sprite(flashMat)
       flash.visible = false
       scene.add(flash)
 
-      return {
-        points,
-        geo,
-        mat,
-        flash,
-        dirs,
-        origin: new THREE.Vector3(),
+      fireworks.push({
+        active: false,
         age: 0,
         life: 2.3,
-        cooldown: 0.35 + idx * 0.85,
-        active: false,
-      }
-    })
-
-    let fireworksEnabled = false
+        cooldown: i * 0.45 + 0.15,
+        origin: new THREE.Vector3(),
+        dirs,
+        geo,
+        mat,
+        points,
+        flash,
+      })
+    }
 
     // -----------------------------------------------------------------------
-    // 10. Theme Application (Day / Dusk / Night)
+    // 11. Theme Application (Day / Dusk / Night)
     // -----------------------------------------------------------------------
     const applyTheme = (p: SkyPhase) => {
-      const key: ThemeKey = p === 'night' ? 'night' : p === 'dusk' || p === 'dawn' ? 'dusk' : 'day'
+      const key: ThemeKey = p === 'night' ? 'night' : p === 'dusk' ? 'dusk' : 'day'
       const th = THEMES[key]
+
       skyUniforms.uTopColor.value.setHex(th.top)
       skyUniforms.uMidColor.value.setHex(th.mid)
       skyUniforms.uHorizonColor.value.setHex(th.horizon)
       skyUniforms.uSunColor.value.setHex(th.sunGlow)
       skyUniforms.uSunStrength.value = th.sunStrength
+
       fog.color.setHex(th.fog)
       fog.density = th.fogDensity
 
       starMat.opacity = th.stars
-      moonDiscMat.opacity = th.moonOp
-      moonDisc.visible = th.moonOp > 0.01
-      moonHaloMat.opacity = th.moonOp * 0.85
-      moonHalo.visible = th.moonOp > 0.01
+      heroStarMat.opacity = th.stars
+      moonMat.opacity = th.moonOp
       sunMat.opacity = th.sunOp
-      sunSprite.visible = th.sunOp > 0.01
-      cloudMat.color.setHex(th.cloudTint)
-      cloudMat.opacity = th.cloudOp
-      hazeMat.color.setHex(th.hazeTint)
-      hazeMat.opacity = th.hazeOp
+      sunbeamMat.opacity = th.sunbeamOp
+      cloudMatA.color.setHex(th.cloudTint)
+      cloudMatB.color.setHex(th.cloudTint)
+      cloudMatA.opacity = th.cloudOp
+      cloudMatB.opacity = th.cloudOp * 0.92
+      mistMat.color.setHex(th.mistTint)
+      mistMat.opacity = th.mistOp
 
       keyLight.color.setHex(th.keyColor)
       keyLight.intensity = th.keyIntensity
@@ -2178,12 +2621,19 @@ export default function RoseParadeLA3D({
       hemiLight.groundColor.setHex(th.hemiGround)
       hemiLight.intensity = th.hemiIntensity
 
-      lampHaloMat.opacity = th.lampGlow
-      matLampGlobe.emissiveIntensity = 0.25 + th.lampGlow * 1.55
-      for (const pl of avenueLights) pl.intensity = th.lampLight
+      for (const mMat of mountainMaterials) {
+        mMat.uniforms.uSunColor.value.setHex(th.mtnSun)
+        mMat.uniforms.uShadowColor.value.setHex(th.mtnShadow)
+        mMat.uniforms.uSnowColor.value.setHex(th.mtnSnow)
+        mMat.uniforms.uRockColor.value.setHex(th.mtnRock)
+        mMat.uniforms.uFoliageColor.value.setHex(th.mtnFoliage)
+        mMat.uniforms.uMistColor.value.setHex(th.mtnMist)
+      }
 
-      fairyGlowMat.opacity = th.fairyGlow
-      for (const m of floatGlowMaterials) m.emissiveIntensity = th.floatEmissive
+      lampHaloMat.opacity = th.lampGlow
+      lampGlobeMat.emissiveIntensity = 0.35 + th.lampGlow * 1.4
+      for (const al of avenueLights) al.intensity = th.lampLight
+      for (const fm of floatFloralMats) fm.emissiveIntensity = th.floatEmissive
 
       fireworksEnabled = th.fireworks
       if (!fireworksEnabled) {
@@ -2193,17 +2643,24 @@ export default function RoseParadeLA3D({
           fw.flash.visible = false
         }
       }
+
       renderer.toneMappingExposure = th.exposure
     }
+
     applyThemeRef.current = applyTheme
     applyTheme(phase)
 
     // -----------------------------------------------------------------------
-    // 11. ResizeObserver (Cached Dimensions, ZERO Layout Reads in rAF)
+    // 12. ResizeObserver (Cached Dims — Zero Layout Thrashing)
     // -----------------------------------------------------------------------
+    let cachedW = initW
+    let cachedH = initH
     const handleResize = () => {
       const w = container.clientWidth || window.innerWidth || 1920
       const h = Math.max(1, container.clientHeight || window.innerHeight || 1080)
+      if (w === cachedW && h === cachedH) return
+      cachedW = w
+      cachedH = h
       camera.aspect = w / h
       camera.updateProjectionMatrix()
       renderer.setSize(w, h)
@@ -2213,79 +2670,81 @@ export default function RoseParadeLA3D({
     window.addEventListener('resize', handleResize)
 
     // -----------------------------------------------------------------------
-    // 12. Cinematic Pixar Animation Loop (~14s gentle drift -> onSceneComplete)
+    // 13. Cinematic Animation Loop (14s Gentle Drift + Scene Complete Callback)
     // -----------------------------------------------------------------------
-    const SCENE_DURATION = 14.0
-    const FLOAT_SPEED = 2.8
-    const FLOAT_MIN_X = -68
-    const FLOAT_MAX_X = 68
-
-    let elapsed = 0
-    let hasCompleted = false
-    let lastNow = performance.now()
-    let rafId = 0
     let destroyed = false
-    const dummy = new THREE.Object3D()
-    const frondQuat = new THREE.Quaternion()
+    let rafId = 0
+    let elapsed = 0
+    let sceneCompleteFired = false
+    let lastNow = performance.now()
+    const SCENE_DURATION = 14.0
+
+    const crownEuler = new THREE.Euler()
     const crownQuat = new THREE.Quaternion()
     const localEuler = new THREE.Euler()
-    const crownEuler = new THREE.Euler()
+    const frondQuat = new THREE.Quaternion()
 
     const tick = (now: number) => {
-      if (destroyed || pausedRef.current) {
+      if (destroyed) return
+      if (pausedRef.current) {
         rafId = 0
         return
       }
-      const dt = Math.min(0.05, Math.max(0, (now - lastNow) / 1000))
+
+      const dt = Math.min((now - lastNow) / 1000, 0.05)
       lastNow = now
       elapsed += dt
 
-      if (!hasCompleted && elapsed >= SCENE_DURATION) {
-        hasCompleted = true
+      if (!sceneCompleteFired && elapsed >= SCENE_DURATION) {
+        sceneCompleteFired = true
         onCompleteRef.current?.()
       }
 
-      // Gentle cinematic Pixar camera sweep across Colorado Blvd & San Gabriel peaks
-      const camU = Math.min(1, elapsed / SCENE_DURATION)
+      // Gentle 14s cinema crane drift overlooking Colorado Boulevard & San Gabriel Mountains
+      const camCycle = (elapsed % (SCENE_DURATION * 2)) / SCENE_DURATION
+      const camU = camCycle <= 1 ? camCycle : 2 - camCycle
       const easeU = camU * camU * (3 - 2 * camU)
-      const camX = THREE.MathUtils.lerp(-14, 14, easeU)
-      const camY = 15.0 + Math.sin(elapsed * 0.35) * 0.6 - easeU * 0.75
-      const camZ = THREE.MathUtils.lerp(57.5, 52.5, easeU)
+      const camX = THREE.MathUtils.lerp(-12, 12, easeU)
+      const camY = 11.4 + Math.sin(elapsed * 0.32) * 0.45 - easeU * 0.55
+      const camZ = THREE.MathUtils.lerp(46.5, 42.5, easeU)
       camera.position.set(camX, camY, camZ)
-      camera.lookAt(camX * 0.25 + 2.0, 10.0, -16)
+      camera.lookAt(camX * 0.28 + 1.0, 8.2, -14)
 
-      // Glide parade floats smoothly left-to-right along curved Colorado Boulevard
+      // Glide hero floral floats smoothly left-to-right along curved Colorado Boulevard
       for (const fl of floats) {
         fl.x += FLOAT_SPEED * dt
         if (fl.x > FLOAT_MAX_X) {
           fl.x = FLOAT_MIN_X + (fl.x - FLOAT_MAX_X)
         }
         const bz = getBoulevardZ(fl.x)
-        fl.mesh.position.set(fl.x, Math.sin(elapsed * 2.2 + fl.bobPhase) * 0.08, bz)
+        fl.mesh.position.set(fl.x, Math.sin(elapsed * 2.0 + fl.bobPhase) * 0.07, bz)
         fl.mesh.rotation.y = getBoulevardAngle(fl.x)
       }
 
-      // Spin floral wheels & golden sunburst
-      for (const sa of spinningAccents) {
-        sa.mesh.rotation[sa.axis] += sa.speed * dt
+      // Subtle graceful breathing motion on the Hero Swan's sculpted floral wings
+      for (const w of swanWings) {
+        w.mesh.rotation.x = w.baseRotX + Math.sin(elapsed * 1.45) * 0.045 * w.side
       }
 
-      // Fluttering 3D butterflies above the 2027 float
-      for (const bf of flutteringButterflies) {
-        const flap = Math.sin(elapsed * 12 + bf.phase) * 0.65
+      // Graceful slow rotation of the Art Deco golden sunburst rays behind 2027
+      sunburstGroup.rotation.z += 0.14 * dt
+
+      // Fluttering 3D golden butterflies above the 2027 arch
+      for (const bf of butterflies) {
+        const flap = Math.sin(elapsed * 11 + bf.phase) * 0.65
         bf.leftWing.rotation.y = flap
         bf.rightWing.rotation.y = -flap
         bf.group.position.set(
-          bf.basePos.x + Math.sin(elapsed * 1.4 + bf.phase) * 0.65,
-          bf.basePos.y + Math.cos(elapsed * 2.1 + bf.phase) * 0.38,
-          bf.basePos.z + Math.sin(elapsed * 1.1 + bf.phase) * 0.35,
+          bf.basePos.x + Math.sin(elapsed * 1.3 + bf.phase) * 0.55,
+          bf.basePos.y + Math.cos(elapsed * 1.9 + bf.phase) * 0.32,
+          bf.basePos.z + Math.sin(elapsed * 1.0 + bf.phase) * 0.3,
         )
       }
 
-      // Gentle Pasadena breeze swaying instanced palm crowns
+      // Gentle Pasadena morning breeze swaying serrated palm crowns
       for (const pc of palmCrowns) {
-        const swayZ = Math.sin(elapsed * 1.15 + pc.phase) * pc.amp
-        const swayX = Math.cos(elapsed * 0.85 + pc.phase) * pc.amp * 0.55
+        const swayZ = Math.sin(elapsed * 1.05 + pc.phase) * pc.amp
+        const swayX = Math.cos(elapsed * 0.78 + pc.phase) * pc.amp * 0.55
         crownEuler.set(swayX, 0, swayZ)
         crownQuat.setFromEuler(crownEuler)
         for (const fr of pc.fronds) {
@@ -2300,26 +2759,29 @@ export default function RoseParadeLA3D({
       }
       frondInst.instanceMatrix.needsUpdate = true
 
-      // Drift puffy clouds gently across the sky
+      // Drift painterly backlit clouds & shimmer volumetric sunbeams
       for (const cl of cloudEntries) {
-        cl.group.position.x += cl.speed * dt
-        if (cl.group.position.x > cl.wrapW * 0.5) {
-          cl.group.position.x -= cl.wrapW
+        cl.mesh.position.x += cl.speed * dt
+        if (cl.mesh.position.x > cl.wrapW * 0.5) {
+          cl.mesh.position.x -= cl.wrapW
         }
       }
+      for (const sb of sunbeams) {
+        sb.mesh.position.x = sb.baseX + Math.sin(elapsed * 0.22 + sb.phase) * 1.8
+      }
 
-      // Drifting 3D rose petals & shimmering golden confetti
+      // Drifting 3D curved rose petals
       for (let i = 0; i < PETAL_COUNT; i++) {
         const pd = petalData[i]
-        pd.x += (pd.vx + Math.sin(elapsed * 1.2 + pd.swirlPhase) * 0.8) * dt
-        pd.y += (pd.vy + Math.cos(elapsed * 1.5 + pd.swirlPhase) * 0.42) * dt
-        pd.z += Math.sin(elapsed * 0.9 + pd.swirlPhase) * 0.5 * dt
+        pd.x += (pd.vx + Math.sin(elapsed * 1.1 + pd.swirl) * 0.75) * dt
+        pd.y += (pd.vy + Math.cos(elapsed * 1.35 + pd.swirl) * 0.28) * dt
+        pd.z += Math.sin(elapsed * 0.85 + pd.swirl) * 0.4 * dt
         pd.rx += pd.vrx * dt
         pd.ry += pd.vry * dt
-        if (pd.x > 58) pd.x = -58
-        if (pd.y > 42) {
-          pd.y = 1.8
-          pd.x = -48 + (i % 96)
+        if (pd.x > 48) pd.x = -48
+        if (pd.y < 0.6) {
+          pd.y = 22 + (i % 7)
+          pd.x = -44 + ((i * 11) % 88)
         }
         dummy.position.set(pd.x, pd.y, pd.z)
         dummy.rotation.set(pd.rx, pd.ry, pd.rz)
@@ -2329,7 +2791,20 @@ export default function RoseParadeLA3D({
       }
       petalInst.instanceMatrix.needsUpdate = true
 
-      // Celebratory 3D Fireworks during dusk & night
+      // Shimmering golden bokeh sun-motes drifting lazily
+      const mPos = moteGeo.attributes.position as THREE.BufferAttribute
+      for (let i = 0; i < MOTE_COUNT; i++) {
+        const ph = motePhases[i]
+        mPos.setXYZ(
+          i,
+          moteBase[i * 3] + Math.sin(elapsed * 0.45 + ph) * 1.6,
+          moteBase[i * 3 + 1] + Math.cos(elapsed * 0.55 + ph) * 1.1,
+          moteBase[i * 3 + 2] + Math.sin(elapsed * 0.35 + ph) * 1.0,
+        )
+      }
+      mPos.needsUpdate = true
+
+      // Celebratory golden & rose fireworks in dusk/night
       if (fireworksEnabled) {
         for (const fw of fireworks) {
           if (!fw.active) {
@@ -2337,8 +2812,8 @@ export default function RoseParadeLA3D({
             if (fw.cooldown <= 0) {
               fw.active = true
               fw.age = 0
-              fw.life = 2.0 + fwRnd() * 0.8
-              fw.origin.set((fwRnd() - 0.5) * 140, 48 + fwRnd() * 24, -120 - fwRnd() * 30)
+              fw.life = 2.2 + fwRnd() * 0.8
+              fw.origin.set((fwRnd() - 0.5) * 115, 34 + fwRnd() * 20, -108 - fwRnd() * 24)
               const col = FW_COLORS[Math.floor(fwRnd() * FW_COLORS.length)]
               fw.mat.color.setHex(col)
               fw.flash.material.color.setHex(col)
@@ -2354,7 +2829,7 @@ export default function RoseParadeLA3D({
             fw.active = false
             fw.points.visible = false
             fw.flash.visible = false
-            fw.cooldown = 0.8 + fwRnd() * 1.8
+            fw.cooldown = 0.4 + fwRnd() * 1.1
             continue
           }
 
@@ -2369,24 +2844,24 @@ export default function RoseParadeLA3D({
             posAttr.setXYZ(
               s,
               fw.origin.x + dx * t,
-              fw.origin.y + dy * t - 2.6 * fw.age * fw.age,
+              fw.origin.y + dy * t - 2.4 * fw.age * fw.age,
               fw.origin.z + dz * t,
             )
           }
           posAttr.needsUpdate = true
-          fw.mat.opacity = Math.max(0, 1 - Math.pow(f, 1.5))
+          fw.mat.opacity = Math.max(0, 1 - Math.pow(f, 1.45))
 
-          const flashF = Math.max(0, 1 - fw.age * 3.8)
-          fw.flash.material.opacity = flashF * 0.65
-          const fs = 12 + (1 - flashF) * 20
+          const flashF = Math.max(0, 1 - fw.age * 3.4)
+          fw.flash.material.opacity = flashF * 0.85
+          const fs = 18 + (1 - flashF) * 26
           fw.flash.scale.set(fs, fs, 1)
         }
       }
 
-      // Subtle twinkle on lamp halos
-      const twinkle = 0.92 + Math.sin(elapsed * 3.4) * 0.08
+      // Subtle warm glow pulse on vintage Pasadena streetlamp halos
+      const twinkle = 0.94 + Math.sin(elapsed * 3.0) * 0.06
       for (let i = 0; i < lampHaloSprites.length; i++) {
-        const s = 4.4 * (i % 2 === 0 ? twinkle : 1.84 - twinkle)
+        const s = 3.8 * (i % 2 === 0 ? twinkle : 1.88 - twinkle)
         lampHaloSprites[i].scale.set(s, s, 1)
       }
 
@@ -2403,7 +2878,7 @@ export default function RoseParadeLA3D({
     if (!pausedRef.current) rafId = requestAnimationFrame(tick)
 
     // -----------------------------------------------------------------------
-    // 13. Strict Unmount Disposal (Zero WebGL Memory Leaks)
+    // 14. Strict GPU Unmount Disposal (Zero WebGL Memory Leaks)
     // -----------------------------------------------------------------------
     return () => {
       destroyed = true

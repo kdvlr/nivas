@@ -35,118 +35,210 @@ function makeRadialTexture(stops: Array<[number, string]>, size = 128): THREE.Ca
 }
 
 /**
- * Rich weathered warm timber plank texture for the Santa Monica Pier boardwalk.
+ * Painterly volumetric California cumulus cloud sprite map:
+ * R = density/body, G = bottom warm rim-light mask, B = top highlight, A = soft alpha.
  */
-function makePierPlankTexture(): THREE.CanvasTexture {
+function makePainterlyCloudTexture(seed = 3107): THREE.CanvasTexture {
+  const W = 512
+  const H = 256
+  const c = document.createElement('canvas')
+  c.width = W
+  c.height = H
+  const ctx = c.getContext('2d')!
+  const rnd = mulberry32(seed)
+
+  ctx.clearRect(0, 0, W, H)
+
+  // Soft billowing cumulus puffs: lower puffs carry stronger warm rim (G channel),
+  // upper puffs carry deeper body shadow (R channel).
+  const puffs: Array<{ x: number; y: number; rx: number; ry: number; rim: number; alpha: number }> = []
+  for (let i = 0; i < 34; i++) {
+    const t = i / 33
+    const cx = W * (0.14 + t * 0.72) + (rnd() - 0.5) * 44
+    const arch = Math.sin(t * Math.PI)
+    const cy = H * (0.64 - arch * 0.24) + (rnd() - 0.5) * 34
+    const rx = (56 + arch * 54) * (0.72 + rnd() * 0.52)
+    const ry = rx * (0.48 + rnd() * 0.26)
+    const rim = THREE.MathUtils.clamp((cy - H * 0.34) / (H * 0.42), 0, 1)
+    puffs.push({ x: cx, y: cy, rx, ry, rim, alpha: 0.24 + rnd() * 0.22 })
+  }
+  // Flat soft sea-breeze cloud base
+  for (let i = 0; i < 12; i++) {
+    const t = i / 11
+    const cx = W * (0.16 + t * 0.68)
+    const cy = H * (0.68 + (rnd() - 0.5) * 0.06)
+    puffs.push({ x: cx, y: cy, rx: 74 + rnd() * 34, ry: 26 + rnd() * 14, rim: 0.92, alpha: 0.28 })
+  }
+
+  for (const p of puffs) {
+    ctx.save()
+    ctx.translate(p.x, p.y)
+    ctx.scale(1, p.ry / p.rx)
+    const g = ctx.createRadialGradient(0, 0, p.rx * 0.08, 0, 0, p.rx)
+    const rCh = Math.round(180 + (1 - p.rim) * 65)
+    const gCh = Math.round(60 + p.rim * 195)
+    const bCh = Math.round(140 + (1 - p.rim) * 100)
+    g.addColorStop(0, `rgba(${rCh},${gCh},${bCh},${p.alpha.toFixed(3)})`)
+    g.addColorStop(0.55, `rgba(${rCh},${gCh},${bCh},${(p.alpha * 0.52).toFixed(3)})`)
+    g.addColorStop(1, `rgba(${rCh},${gCh},${bCh},0)`)
+    ctx.fillStyle = g
+    ctx.beginPath()
+    ctx.arc(0, 0, p.rx, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.restore()
+  }
+
+  const tex = new THREE.CanvasTexture(c)
+  tex.needsUpdate = true
+  return tex
+}
+
+/**
+ * High-res 512x512 weathered silver-brown California driftwood plank texture
+ * + matching damp specular roughness map so warm pier lamps shimmer on the deck.
+ */
+function makePierPlankTextures(): { map: THREE.CanvasTexture; roughnessMap: THREE.CanvasTexture } {
   const W = 512
   const H = 512
   const c = document.createElement('canvas')
   c.width = W
   c.height = H
   const ctx = c.getContext('2d')!
+
+  const rCanv = document.createElement('canvas')
+  rCanv.width = W
+  rCanv.height = H
+  const rctx = rCanv.getContext('2d')!
+
   const rnd = mulberry32(4102)
 
-  ctx.fillStyle = '#3b2516'
+  // Deep dark weathered gap base
+  ctx.fillStyle = '#181412'
   ctx.fillRect(0, 0, W, H)
+  rctx.fillStyle = '#e8e8e8'
+  rctx.fillRect(0, 0, W, H)
 
-  const plankCount = 16
+  const plankCount = 18
   const ph = H / plankCount
   for (let i = 0; i < plankCount; i++) {
     const y = i * ph
-    const shade = 0.78 + rnd() * 0.36
-    const r = Math.min(255, Math.round(156 * shade))
-    const g = Math.min(255, Math.round(112 * shade))
-    const b = Math.min(255, Math.round(76 * shade))
-    const grad = ctx.createLinearGradient(0, y, 0, y + ph)
-    grad.addColorStop(0, `rgb(${Math.min(255, r + 14)},${Math.min(255, g + 10)},${Math.min(255, b + 8)})`)
-    grad.addColorStop(0.5, `rgb(${r},${g},${b})`)
-    grad.addColorStop(1, `rgb(${Math.max(0, r - 24)},${Math.max(0, g - 20)},${Math.max(0, b - 16)})`)
-    ctx.fillStyle = grad
-    ctx.fillRect(0, y + 1.5, W, ph - 3)
+    // Weathered silver-brown coastal driftwood palette
+    const shade = 0.72 + rnd() * 0.34
+    const silver = rnd() * 18
+    const r = Math.min(255, Math.round(118 * shade + silver))
+    const g = Math.min(255, Math.round(98 * shade + silver * 0.92))
+    const b = Math.min(255, Math.round(82 * shade + silver * 0.85))
 
-    // Subtle wood grain streaks
-    ctx.strokeStyle = `rgba(54, 30, 14, ${0.14 + rnd() * 0.14})`
-    ctx.lineWidth = 1.2
-    for (let s = 0; s < 6; s++) {
-      const gy = y + 4 + rnd() * (ph - 8)
+    const grad = ctx.createLinearGradient(0, y, 0, y + ph)
+    grad.addColorStop(0, `rgb(${Math.min(255, r + 10)},${Math.min(255, g + 9)},${Math.min(255, b + 8)})`)
+    grad.addColorStop(0.45, `rgb(${r},${g},${b})`)
+    grad.addColorStop(1, `rgb(${Math.max(0, r - 22)},${Math.max(0, g - 20)},${Math.max(0, b - 18)})`)
+    ctx.fillStyle = grad
+    ctx.fillRect(0, y + 1.6, W, ph - 3.2)
+
+    // Matching roughness: damp sea-mist sheen patches (darker = glossier specular)
+    const dampness = 110 + Math.round(rnd() * 88)
+    rctx.fillStyle = `rgb(${dampness},${dampness},${dampness})`
+    rctx.fillRect(0, y + 1.6, W, ph - 3.2)
+
+    // Fine coastal wood grain fibers
+    ctx.lineWidth = 1.0
+    for (let s = 0; s < 8; s++) {
+      const gy = y + 3 + rnd() * (ph - 6)
+      ctx.strokeStyle =
+        rnd() > 0.35 ? `rgba(34, 26, 22, ${0.14 + rnd() * 0.18})` : `rgba(182, 168, 152, ${0.08 + rnd() * 0.1})`
       ctx.beginPath()
       ctx.moveTo(0, gy)
-      ctx.bezierCurveTo(W * 0.33, gy + (rnd() - 0.5) * 4, W * 0.66, gy + (rnd() - 0.5) * 4, W, gy)
+      ctx.bezierCurveTo(W * 0.33, gy + (rnd() - 0.5) * 3, W * 0.66, gy + (rnd() - 0.5) * 3, W, gy)
       ctx.stroke()
     }
 
-    // Plank seam & nail heads
+    // Cross-butt joint seam & recessed dark nail heads
     const seamX = Math.floor(rnd() * W)
-    ctx.fillStyle = 'rgba(32, 18, 9, 0.7)'
-    ctx.fillRect(seamX, y + 1.5, 2, ph - 3)
-    ctx.fillStyle = 'rgba(38, 24, 15, 0.75)'
-    for (const nx of [seamX - 8, seamX + 10]) {
+    ctx.fillStyle = 'rgba(18, 14, 12, 0.85)'
+    ctx.fillRect(seamX, y + 1.6, 2.2, ph - 3.2)
+    ctx.fillStyle = 'rgba(26, 20, 18, 0.72)'
+    for (const nx of [seamX - 7, seamX + 9]) {
       const px = ((nx % W) + W) % W
       ctx.beginPath()
-      ctx.arc(px, y + ph * 0.3, 1.8, 0, Math.PI * 2)
-      ctx.arc(px, y + ph * 0.7, 1.8, 0, Math.PI * 2)
+      ctx.arc(px, y + ph * 0.32, 1.5, 0, Math.PI * 2)
+      ctx.arc(px, y + ph * 0.68, 1.5, 0, Math.PI * 2)
       ctx.fill()
     }
   }
 
-  const tex = new THREE.CanvasTexture(c)
-  tex.wrapS = THREE.RepeatWrapping
-  tex.wrapT = THREE.RepeatWrapping
-  tex.repeat.set(9, 2.2)
-  tex.colorSpace = THREE.SRGBColorSpace
-  tex.anisotropy = 4
-  return tex
+  // Subtle organic damp specular blotches from ocean mist
+  for (let i = 0; i < 16; i++) {
+    const bx = rnd() * W
+    const by = rnd() * H
+    const br = 40 + rnd() * 90
+    const rg = rctx.createRadialGradient(bx, by, 4, bx, by, br)
+    rg.addColorStop(0, 'rgba(62,62,62,0.55)')
+    rg.addColorStop(1, 'rgba(160,160,160,0)')
+    rctx.fillStyle = rg
+    rctx.beginPath()
+    rctx.arc(bx, by, br, 0, Math.PI * 2)
+    rctx.fill()
+  }
+
+  const map = new THREE.CanvasTexture(c)
+  map.wrapS = THREE.RepeatWrapping
+  map.wrapT = THREE.RepeatWrapping
+  map.repeat.set(11, 2.4)
+  map.colorSpace = THREE.SRGBColorSpace
+  map.anisotropy = 4
+
+  const roughnessMap = new THREE.CanvasTexture(rCanv)
+  roughnessMap.wrapS = THREE.RepeatWrapping
+  roughnessMap.wrapT = THREE.RepeatWrapping
+  roughnessMap.repeat.set(11, 2.4)
+
+  return { map, roughnessMap }
 }
 
 /**
- * Warm golden California beach sand texture with soft wind ripples.
+ * Weathered coastal timber piling bark/grain texture.
  */
-function makeSandTexture(): THREE.CanvasTexture {
-  const S = 512
+function makePilingWoodTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas')
-  c.width = S
-  c.height = S
+  c.width = 128
+  c.height = 256
   const ctx = c.getContext('2d')!
-  const rnd = mulberry32(7731)
-
-  const g = ctx.createLinearGradient(0, 0, S, S)
-  g.addColorStop(0, '#e8c48d')
-  g.addColorStop(0.5, '#ddb478')
-  g.addColorStop(1, '#c99c62')
-  ctx.fillStyle = g
-  ctx.fillRect(0, 0, S, S)
-
-  // Soft coastal wind ripples
-  for (let y = 0; y < S; y += 12) {
-    ctx.strokeStyle = 'rgba(255, 242, 210, 0.14)'
-    ctx.lineWidth = 3
+  const rnd = mulberry32(9912)
+  ctx.fillStyle = '#473c35'
+  ctx.fillRect(0, 0, 128, 256)
+  for (let x = 0; x < 128; x += 4) {
+    const shade = 0.72 + rnd() * 0.36
+    ctx.fillStyle = `rgb(${Math.round(78 * shade)},${Math.round(66 * shade)},${Math.round(58 * shade)})`
+    ctx.fillRect(x, 0, 4, 256)
+  }
+  // Vertical weathering cracks
+  for (let i = 0; i < 24; i++) {
+    ctx.strokeStyle = `rgba(18, 14, 12, ${0.25 + rnd() * 0.35})`
+    ctx.lineWidth = 1.2
+    const x = rnd() * 128
     ctx.beginPath()
-    for (let x = 0; x <= S; x += 32) {
-      const wy = y + Math.sin(x * 0.03 + y * 0.08) * 3.5
-      if (x === 0) ctx.moveTo(x, wy)
-      else ctx.lineTo(x, wy)
-    }
+    ctx.moveTo(x, 0)
+    ctx.lineTo(x + (rnd() - 0.5) * 6, 256)
     ctx.stroke()
   }
-
-  // Fine sand grain sparkle
-  for (let i = 0; i < 3200; i++) {
-    const x = rnd() * S
-    const y = rnd() * S
-    ctx.fillStyle = rnd() > 0.5 ? 'rgba(255,248,225,0.22)' : 'rgba(135,96,52,0.18)'
-    ctx.fillRect(x, y, 2, 2)
-  }
+  // Mossy dark-olive waterline gradient at bottom
+  const mg = ctx.createLinearGradient(0, 170, 0, 256)
+  mg.addColorStop(0, 'rgba(20, 32, 24, 0)')
+  mg.addColorStop(0.55, 'rgba(22, 38, 28, 0.75)')
+  mg.addColorStop(1, 'rgba(12, 22, 18, 0.95)')
+  ctx.fillStyle = mg
+  ctx.fillRect(0, 170, 128, 86)
 
   const tex = new THREE.CanvasTexture(c)
   tex.wrapS = THREE.RepeatWrapping
-  tex.wrapT = THREE.RepeatWrapping
-  tex.repeat.set(6, 6)
+  tex.wrapT = THREE.ClampToEdgeWrapping
   tex.colorSpace = THREE.SRGBColorSpace
   return tex
 }
 
 /**
- * Iconic arched "SANTA MONICA" pier entrance neon sign texture + matching emissive mask.
+ * Architecturally faithful arched blue-and-gold neon "SANTA MONICA" pier sign texture + emissive map.
  */
 function makeSantaMonicaSignTextures(): { map: THREE.CanvasTexture; emissiveMap: THREE.CanvasTexture } {
   const W = 1024
@@ -167,104 +259,104 @@ function makeSantaMonicaSignTextures(): { map: THREE.CanvasTexture; emissiveMap:
 
   const drawArchBanner = (g: CanvasRenderingContext2D, isEmissive: boolean) => {
     g.save()
-    // Outer Art Deco ocean-blue arch body (generous band for crisp lettering)
+    // Dark enameled steel arch body
     g.beginPath()
-    g.moveTo(42, H - 16)
-    g.quadraticCurveTo(W * 0.5, -24, W - 42, H - 16)
-    g.lineTo(W - 96, H - 16)
-    g.quadraticCurveTo(W * 0.5, 134, 96, H - 16)
+    g.moveTo(46, H - 18)
+    g.quadraticCurveTo(W * 0.5, -22, W - 46, H - 18)
+    g.lineTo(W - 104, H - 18)
+    g.quadraticCurveTo(W * 0.5, 132, 104, H - 18)
     g.closePath()
 
     if (!isEmissive) {
-      const bg = g.createLinearGradient(0, 28, 0, H)
-      bg.addColorStop(0, '#0f6290')
-      bg.addColorStop(0.55, '#0b3e66')
-      bg.addColorStop(1, '#082744')
+      const bg = g.createLinearGradient(0, 20, 0, H)
+      bg.addColorStop(0, '#0c4f7a')
+      bg.addColorStop(0.5, '#093457')
+      bg.addColorStop(1, '#061f38')
       g.fillStyle = bg
       g.fill()
+      // Subtle dark structural border
+      g.lineWidth = 10
+      g.strokeStyle = '#0f1722'
+      g.stroke()
     } else {
-      g.fillStyle = '#051526'
+      g.fillStyle = '#041222'
       g.fill()
     }
 
-    // Warm cream & coral Art Deco border arcs
-    g.lineWidth = 10
-    g.strokeStyle = isEmissive ? '#ffcf6b' : '#fff2c9'
-    g.beginPath()
-    g.moveTo(52, H - 20)
-    g.quadraticCurveTo(W * 0.5, -8, W - 52, H - 20)
-    g.stroke()
-
-    g.lineWidth = 5
-    g.strokeStyle = isEmissive ? '#ff6a4d' : '#ff7b5c'
-    g.beginPath()
-    g.moveTo(94, H - 22)
-    g.quadraticCurveTo(W * 0.5, 128, W - 94, H - 22)
-    g.stroke()
-
-    // Glowing marquee bulb dots along the outer arch
-    const bulbCount = 31
-    for (let i = 0; i <= bulbCount; i++) {
-      const t = i / bulbCount
-      const bx = (1 - t) * (1 - t) * 52 + 2 * (1 - t) * t * (W * 0.5) + t * t * (W - 52)
-      const by = (1 - t) * (1 - t) * (H - 20) + 2 * (1 - t) * t * -8 + t * t * (H - 20)
-      g.fillStyle = isEmissive ? '#ffe89c' : '#fffbe6'
-      g.beginPath()
-      g.arc(bx, by, 5.0, 0, Math.PI * 2)
-      g.fill()
+    // Crisp neon outer gold tube & inner coral-amber tube
+    g.lineWidth = isEmissive ? 7 : 8
+    g.strokeStyle = isEmissive ? '#ffd97d' : '#fff0c4'
+    if (isEmissive) {
+      g.shadowColor = '#ffae38'
+      g.shadowBlur = 14
     }
+    g.beginPath()
+    g.moveTo(56, H - 22)
+    g.quadraticCurveTo(W * 0.5, -6, W - 56, H - 22)
+    g.stroke()
 
-    // Curved "SANTA MONICA" neon lettering cleanly centered along upper arch band
+    g.lineWidth = isEmissive ? 4.5 : 5
+    g.strokeStyle = isEmissive ? '#ff7c57' : '#ff9473'
+    if (isEmissive) {
+      g.shadowColor = '#ff5c38'
+      g.shadowBlur = 10
+    }
+    g.beginPath()
+    g.moveTo(100, H - 22)
+    g.quadraticCurveTo(W * 0.5, 126, W - 100, H - 22)
+    g.stroke()
+
+    // Crisp glowing neon lettering "SANTA MONICA"
     const text = 'SANTA MONICA'
-    g.font = '900 66px "Trebuchet MS", "Arial Rounded MT Bold", sans-serif'
+    g.font = '800 64px "Trebuchet MS", "Avenir Next", "Arial Rounded MT Bold", sans-serif'
     g.textAlign = 'center'
     g.textBaseline = 'middle'
     const startT = 0.14
     const endT = 0.86
     for (let i = 0; i < text.length; i++) {
       const t = startT + (i / (text.length - 1)) * (endT - startT)
-      const px = (1 - t) * (1 - t) * 68 + 2 * (1 - t) * t * (W * 0.5) + t * t * (W - 68)
-      const py = (1 - t) * (1 - t) * (H - 30) + 2 * (1 - t) * t * 44 + t * t * (H - 30)
-      const dx = 2 * (1 - t) * (W * 0.5 - 68) + 2 * t * (W - 68 - W * 0.5)
-      const dy = 2 * (1 - t) * (44 - (H - 30)) + 2 * t * (H - 30 - 44)
+      const px = (1 - t) * (1 - t) * 70 + 2 * (1 - t) * t * (W * 0.5) + t * t * (W - 70)
+      const py = (1 - t) * (1 - t) * (H - 30) + 2 * (1 - t) * t * 46 + t * t * (H - 30)
+      const dx = 2 * (1 - t) * (W * 0.5 - 70) + 2 * t * (W - 70 - W * 0.5)
+      const dy = 2 * (1 - t) * (46 - (H - 30)) + 2 * t * (H - 30 - 46)
       const ang = Math.atan2(dy, dx)
 
       g.save()
-      g.translate(px, py + 12)
+      g.translate(px, py + 10)
       g.rotate(ang)
       if (isEmissive) {
         g.shadowColor = '#ffaa33'
-        g.shadowBlur = 16
-        g.fillStyle = '#fff5c4'
+        g.shadowBlur = 18
+        g.fillStyle = '#fff7d6'
       } else {
         g.lineWidth = 6
-        g.strokeStyle = '#08263f'
+        g.strokeStyle = '#071c30'
         g.strokeText(text[i], 0, 0)
-        g.fillStyle = '#fff8dc'
+        g.fillStyle = '#fff9e6'
       }
       g.fillText(text[i], 0, 0)
       g.restore()
     }
 
-    // Separate Art Deco subtitle plaque cleanly BELOW the main arch (zero overlap!)
-    const pillW = 470
-    const pillH = 44
+    // Art Deco neon cyan-blue subtitle bar cleanly below the arch
+    const pillW = 468
+    const pillH = 42
     const pillX = (W - pillW) * 0.5
-    const pillY = H - 104
-    g.fillStyle = isEmissive ? '#072238' : '#0b3d63'
+    const pillY = H - 102
+    g.fillStyle = isEmissive ? '#051c30' : '#082c4a'
     g.beginPath()
-    g.roundRect(pillX, pillY, pillW, pillH, 22)
+    g.roundRect(pillX, pillY, pillW, pillH, 21)
     g.fill()
-    g.lineWidth = 3.5
-    g.strokeStyle = isEmissive ? '#4ee4ff' : '#7eeeff'
+    g.lineWidth = 3.2
+    g.strokeStyle = isEmissive ? '#60e6ff' : '#8bf0ff'
+    if (isEmissive) {
+      g.shadowColor = '#28c8f0'
+      g.shadowBlur = 12
+    }
     g.stroke()
 
-    g.font = '800 24px "Trebuchet MS", sans-serif'
-    g.fillStyle = isEmissive ? '#6cf0ff' : '#9cf6ff'
-    if (isEmissive) {
-      g.shadowColor = '#22d3ee'
-      g.shadowBlur = 10
-    }
+    g.font = '700 22px "Trebuchet MS", "Avenir Next", sans-serif'
+    g.fillStyle = isEmissive ? '#82f2ff' : '#b2f7ff'
     g.fillText('YACHT HARBOR  ·  PACIFIC PARK', W * 0.5, pillY + pillH * 0.5 + 1)
     g.restore()
   }
@@ -281,12 +373,14 @@ function makeSantaMonicaSignTextures(): { map: THREE.CanvasTexture; emissiveMap:
 }
 
 /**
- * Festive striped carnival booth wall & glowing counter window texture.
+ * Authentic architectural seaside pavilion facade with detailed mullioned glowing windows,
+ * weathered timber clapboard/stucco siding, warm interior depth & vintage pendant silhouettes.
  */
-function makeBoothTextures(
-  primaryHex: string,
-  accentHex: string,
-  label: string,
+function makeSeasidePavilionTextures(
+  wallHex: string,
+  trimHex: string,
+  windowBays: number,
+  seed: number,
 ): { map: THREE.CanvasTexture; emissiveMap: THREE.CanvasTexture } {
   const W = 512
   const H = 256
@@ -299,169 +393,267 @@ function makeBoothTextures(
   e.width = W
   e.height = H
   const ectx = e.getContext('2d')!
+  const rnd = mulberry32(seed)
+
   ectx.fillStyle = '#000000'
   ectx.fillRect(0, 0, W, H)
 
-  // Cream painted wood base
-  ctx.fillStyle = '#fff5e1'
+  // Weathered coastal clapboard / stucco wall
+  ctx.fillStyle = wallHex
   ctx.fillRect(0, 0, W, H)
 
-  // Colorful bottom wainscot stripes
-  const stripeW = 32
-  for (let x = 0; x < W; x += stripeW) {
-    ctx.fillStyle = (x / stripeW) % 2 === 0 ? primaryHex : '#fff8ec'
-    ctx.fillRect(x, 168, stripeW, 88)
+  // Subtle horizontal clapboard siding shadow lines
+  for (let y = 0; y < H; y += 10) {
+    ctx.fillStyle = 'rgba(20, 18, 24, 0.14)'
+    ctx.fillRect(0, y, W, 2)
+    ctx.fillStyle = 'rgba(255, 246, 232, 0.06)'
+    ctx.fillRect(0, y + 2, W, 1.5)
   }
 
-  // Clean decorative trim band at top (signage sits on raised marquee above awning!)
-  ctx.fillStyle = primaryHex
-  ctx.fillRect(0, 0, W, 30)
-  ctx.fillStyle = accentHex
-  ctx.fillRect(0, 28, W, 6)
+  // Wainscot base & cornice trim
+  ctx.fillStyle = trimHex
+  ctx.fillRect(0, 0, W, 22)
+  ctx.fillRect(0, H - 46, W, 46)
+  ctx.fillStyle = 'rgba(18, 14, 14, 0.35)'
+  ctx.fillRect(0, 22, W, 5)
+  ctx.fillRect(0, H - 50, W, 4)
 
-  // Warm glowing serving window
-  const wx = 44
-  const wy = 66
-  const ww = W - 88
-  const wh = 92
-  const wg = ctx.createLinearGradient(0, wy, 0, wy + wh)
-  wg.addColorStop(0, '#fffce8')
-  wg.addColorStop(0.55, '#ffd86b')
-  wg.addColorStop(1, '#f59e0b')
-  ctx.fillStyle = wg
-  ctx.beginPath()
-  ctx.roundRect(wx, wy, ww, wh, 10)
-  ctx.fill()
+  // Mullioned warm-amber glowing seaside windows
+  const marginX = 28
+  const gap = 22
+  const bayW = (W - marginX * 2 - gap * (windowBays - 1)) / windowBays
+  const winY = 42
+  const winH = 148
 
-  ctx.strokeStyle = primaryHex
-  ctx.lineWidth = 6
-  ctx.stroke()
+  for (let i = 0; i < windowBays; i++) {
+    const wx = marginX + i * (bayW + gap)
 
-  // Cute silhouetted jars / prizes on counter
-  ctx.fillStyle = 'rgba(110, 48, 18, 0.42)'
-  for (let i = 0; i < 6; i++) {
-    const px = wx + 36 + i * 68
+    // Warm interior depth gradient (amber top → deeper honey bottom)
+    const wg = ctx.createLinearGradient(0, winY, 0, winY + winH)
+    wg.addColorStop(0, '#ffe4a3')
+    wg.addColorStop(0.45, '#f2ab55')
+    wg.addColorStop(1, '#8c4a26')
+    ctx.fillStyle = wg
     ctx.beginPath()
-    ctx.arc(px, wy + wh - 20, 12, 0, Math.PI * 2)
+    ctx.roundRect(wx, winY, bayW, winH, [18, 18, 2, 2])
     ctx.fill()
-    ctx.fillRect(px - 8, wy + wh - 20, 16, 20)
-  }
 
-  ectx.fillStyle = '#ffcb57'
-  ectx.beginPath()
-  ectx.roundRect(wx + 2, wy + 2, ww - 4, wh - 4, 8)
-  ectx.fill()
+    // Emissive glow with subtle interior vignette
+    const eg = ectx.createRadialGradient(
+      wx + bayW * 0.5,
+      winY + winH * 0.42,
+      6,
+      wx + bayW * 0.5,
+      winY + winH * 0.5,
+      bayW * 0.82,
+    )
+    const warmth = 0.78 + rnd() * 0.22
+    eg.addColorStop(0, `rgba(255, 226, 152, ${warmth.toFixed(2)})`)
+    eg.addColorStop(0.65, `rgba(235, 148, 66, ${(warmth * 0.65).toFixed(2)})`)
+    eg.addColorStop(1, 'rgba(110, 52, 22, 0.22)')
+    ectx.fillStyle = eg
+    ectx.beginPath()
+    ectx.roundRect(wx + 2, winY + 2, bayW - 4, winH - 4, [16, 16, 2, 2])
+    ectx.fill()
+
+    // Interior silhouettes (hanging vintage pendant lamp + subtle counter/railing)
+    ctx.fillStyle = 'rgba(38, 22, 18, 0.55)'
+    ctx.fillRect(wx + bayW * 0.5 - 1.2, winY, 2.4, 34)
+    ctx.beginPath()
+    ctx.arc(wx + bayW * 0.5, winY + 38, 9, Math.PI, 0)
+    ctx.fill()
+    ctx.fillStyle = 'rgba(32, 20, 18, 0.45)'
+    ctx.fillRect(wx + 4, winY + winH - 28, bayW - 8, 28)
+
+    // Crisp dark architectural window mullions & frame (masks emissive too!)
+    for (const [g, isE] of [
+      [ctx, false],
+      [ectx, true],
+    ] as const) {
+      g.strokeStyle = isE ? '#000000' : '#242024'
+      g.lineWidth = 6
+      g.beginPath()
+      g.roundRect(wx, winY, bayW, winH, [18, 18, 2, 2])
+      g.stroke()
+
+      g.lineWidth = 3
+      // Vertical mullion
+      g.beginPath()
+      g.moveTo(wx + bayW * 0.5, winY)
+      g.lineTo(wx + bayW * 0.5, winY + winH)
+      // Horizontal transoms
+      g.moveTo(wx, winY + winH * 0.36)
+      g.lineTo(wx + bayW, winY + winH * 0.36)
+      g.moveTo(wx, winY + winH * 0.68)
+      g.lineTo(wx + bayW, winY + winH * 0.68)
+      g.stroke()
+    }
+  }
 
   const map = new THREE.CanvasTexture(c)
   map.colorSpace = THREE.SRGBColorSpace
+  map.anisotropy = 4
   const emissiveMap = new THREE.CanvasTexture(e)
   emissiveMap.colorSpace = THREE.SRGBColorSpace
   return { map, emissiveMap }
 }
 
 /**
- * Crisp raised marquee signboard texture mounted cleanly above each booth awning.
+ * Vintage muted coastal striped canvas awning with soft fabric folds & scalloped valance shadow.
  */
-function makeBoothSignTextures(
-  primaryHex: string,
-  accentHex: string,
-  label: string,
-): { map: THREE.CanvasTexture; emissiveMap: THREE.CanvasTexture } {
-  const W = 512
-  const H = 112
+function makeCoastalAwningTexture(stripeA: string, stripeB: string): THREE.CanvasTexture {
+  const W = 256
+  const H = 128
   const c = document.createElement('canvas')
   c.width = W
   c.height = H
   const ctx = c.getContext('2d')!
-
-  const e = document.createElement('canvas')
-  e.width = W
-  e.height = H
-  const ectx = e.getContext('2d')!
-
-  ctx.fillStyle = primaryHex
-  ctx.fillRect(0, 0, W, H)
-  ctx.strokeStyle = accentHex
-  ctx.lineWidth = 10
-  ctx.strokeRect(6, 6, W - 12, H - 12)
-
-  ectx.fillStyle = '#000000'
-  ectx.fillRect(0, 0, W, H)
-  ectx.strokeStyle = accentHex
-  ectx.lineWidth = 6
-  ectx.strokeRect(8, 8, W - 16, H - 16)
-
-  ctx.font = '900 38px "Trebuchet MS", sans-serif'
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  ctx.fillStyle = '#fffbeb'
-  ctx.fillText(label, W * 0.5, H * 0.5 + 2)
-
-  ectx.font = '900 38px "Trebuchet MS", sans-serif'
-  ectx.textAlign = 'center'
-  ectx.textBaseline = 'middle'
-  ectx.fillStyle = '#ffe89c'
-  ectx.fillText(label, W * 0.5, H * 0.5 + 2)
-
-  const map = new THREE.CanvasTexture(c)
-  map.colorSpace = THREE.SRGBColorSpace
-  const emissiveMap = new THREE.CanvasTexture(e)
-  emissiveMap.colorSpace = THREE.SRGBColorSpace
-  return { map, emissiveMap }
-}
-
-/**
- * Striped Pixar carnival awning canvas texture.
- */
-function makeAwningTexture(stripeA: string, stripeB: string): THREE.CanvasTexture {
-  const c = document.createElement('canvas')
-  c.width = 256
-  c.height = 128
-  const ctx = c.getContext('2d')!
-  const count = 8
-  const w = 256 / count
+  const count = 10
+  const sw = W / count
   for (let i = 0; i < count; i++) {
     ctx.fillStyle = i % 2 === 0 ? stripeA : stripeB
-    ctx.fillRect(i * w, 0, w, 128)
+    ctx.fillRect(i * sw, 0, sw, H)
+    // Soft fabric fold shading per stripe
+    const fg = ctx.createLinearGradient(i * sw, 0, (i + 1) * sw, 0)
+    fg.addColorStop(0, 'rgba(0,0,0,0.16)')
+    fg.addColorStop(0.45, 'rgba(255,255,255,0.06)')
+    fg.addColorStop(1, 'rgba(0,0,0,0.2)')
+    ctx.fillStyle = fg
+    ctx.fillRect(i * sw, 0, sw, H)
   }
+  // Subtle underside shadow fade toward front edge
+  const vg = ctx.createLinearGradient(0, 0, 0, H)
+  vg.addColorStop(0, 'rgba(0,0,0,0.22)')
+  vg.addColorStop(0.75, 'rgba(0,0,0,0.04)')
+  vg.addColorStop(1, 'rgba(0,0,0,0.28)')
+  ctx.fillStyle = vg
+  ctx.fillRect(0, 0, W, H)
+
   const tex = new THREE.CanvasTexture(c)
   tex.colorSpace = THREE.SRGBColorSpace
   return tex
 }
 
 /**
- * Textured ringed palm trunk bark.
+ * High-res fibrous ringed California fan palm bark texture.
  */
 function makePalmBarkTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas')
-  c.width = 128
-  c.height = 256
+  c.width = 256
+  c.height = 512
   const ctx = c.getContext('2d')!
   const rnd = mulberry32(884)
-  ctx.fillStyle = '#6f523a'
-  ctx.fillRect(0, 0, 128, 256)
-  for (let y = 0; y < 256; y += 14) {
-    const tone = 0.8 + rnd() * 0.35
-    ctx.fillStyle = `rgb(${Math.round(126 * tone)},${Math.round(92 * tone)},${Math.round(64 * tone)})`
-    ctx.fillRect(0, y, 128, 10)
-    ctx.fillStyle = 'rgba(42, 26, 14, 0.5)'
-    ctx.fillRect(0, y + 10, 128, 4)
+  ctx.fillStyle = '#5a4a3e'
+  ctx.fillRect(0, 0, 256, 512)
+  for (let y = 0; y < 512; y += 16) {
+    const tone = 0.76 + rnd() * 0.36
+    const r = Math.round(108 * tone)
+    const g = Math.round(90 * tone)
+    const b = Math.round(76 * tone)
+    ctx.fillStyle = `rgb(${r},${g},${b})`
+    ctx.fillRect(0, y, 256, 11)
+    // Leaf-scar ring shadow & slight diagonal criss-cross fibers
+    ctx.fillStyle = 'rgba(28, 20, 15, 0.58)'
+    ctx.fillRect(0, y + 11, 256, 5)
+    ctx.strokeStyle = 'rgba(155, 134, 114, 0.22)'
+    ctx.lineWidth = 1.5
+    for (let x = 0; x < 256; x += 24) {
+      ctx.beginPath()
+      ctx.moveTo(x, y + 2)
+      ctx.lineTo(x + 12, y + 10)
+      ctx.lineTo(x + 24, y + 2)
+      ctx.stroke()
+    }
   }
   const tex = new THREE.CanvasTexture(c)
   tex.wrapS = THREE.RepeatWrapping
   tex.wrapT = THREE.RepeatWrapping
-  tex.repeat.set(1, 3)
+  tex.repeat.set(1, 5)
   tex.colorSpace = THREE.SRGBColorSpace
   return tex
 }
 
 /**
- * Build a sculpted Pixar California palm tree (curved trunk + layered arched fronds).
+ * High-res 512x512 alpha-cutout painterly California palm frond texture:
+ * individually drawn tapered, serrated palm leaflets fanning organically off a central rachis,
+ * catching warm golden-coral coastal rim light along the leaflet edges!
+ */
+function makePalmFrondTexture(): THREE.CanvasTexture {
+  const W = 512
+  const H = 512
+  const c = document.createElement('canvas')
+  c.width = W
+  c.height = H
+  const ctx = c.getContext('2d')!
+  const rnd = mulberry32(6142)
+
+  ctx.clearRect(0, 0, W, H)
+
+  // Central tapered woody-green rachis spine along X = 18..496, Y = H/2
+  const midY = H * 0.5
+  ctx.strokeStyle = '#5c6b3a'
+  ctx.lineWidth = 7
+  ctx.lineCap = 'round'
+  ctx.beginPath()
+  ctx.moveTo(14, midY)
+  ctx.lineTo(W - 22, midY)
+  ctx.stroke()
+
+  // Draw 46 pairs of organic serrated palm leaflets along both sides of the spine
+  const pairCount = 46
+  for (let i = 0; i < pairCount; i++) {
+    const u = i / (pairCount - 1) // 0 = base, 1 = tip
+    const baseX = 24 + u * (W - 58)
+    const envelope = Math.sin(Math.pow(u, 0.72) * Math.PI)
+    const leafLen = (36 + envelope * 195) * (0.86 + rnd() * 0.26)
+    const sweepX = (22 + u * 54) * (0.85 + rnd() * 0.3)
+
+    for (const side of [-1, 1]) {
+      const tipX = Math.min(W - 6, baseX + sweepX)
+      const tipY = midY + side * leafLen
+      const ctrlX = baseX + sweepX * 0.42
+      const ctrlY = midY + side * leafLen * 0.58
+      const halfW = (4.2 + envelope * 3.8) * (1 - u * 0.28)
+
+      // Rich painterly California palm green with warm golden-olive rim highlights
+      const lg = ctx.createLinearGradient(baseX, midY, tipX, tipY)
+      const shade = 0.8 + rnd() * 0.32
+      lg.addColorStop(0, `rgb(${Math.round(46 * shade)},${Math.round(72 * shade)},${Math.round(40 * shade)})`)
+      lg.addColorStop(0.58, `rgb(${Math.round(64 * shade)},${Math.round(96 * shade)},${Math.round(48 * shade)})`)
+      lg.addColorStop(1, `rgb(${Math.round(126 * shade)},${Math.round(132 * shade)},${Math.round(68 * shade)})`)
+
+      ctx.fillStyle = lg
+      ctx.beginPath()
+      ctx.moveTo(baseX - halfW * 0.7, midY)
+      ctx.quadraticCurveTo(ctrlX - halfW * 0.5, ctrlY, tipX, tipY)
+      ctx.quadraticCurveTo(ctrlX + halfW * 0.85, ctrlY, baseX + halfW * 0.9, midY)
+      ctx.closePath()
+      ctx.fill()
+
+      // Fine sunlit midrib highlight on each leaflet
+      ctx.strokeStyle = 'rgba(210, 198, 128, 0.22)'
+      ctx.lineWidth = 1.0
+      ctx.beginPath()
+      ctx.moveTo(baseX, midY)
+      ctx.quadraticCurveTo(ctrlX, ctrlY, tipX, tipY)
+      ctx.stroke()
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(c)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.anisotropy = 4
+  return tex
+}
+
+/**
+ * Build a tall, slender, realistic California fan palm (curved ringed trunk +
+ * merged single-draw-call alpha-cutout serrated frond crown).
  */
 function buildCaliforniaPalm(
   barkMat: THREE.Material,
   frondMat: THREE.Material,
-  coconutMat: THREE.Material,
+  crownBaseMat: THREE.Material,
   height: number,
   leanX: number,
   leanZ: number,
@@ -472,22 +664,24 @@ function buildCaliforniaPalm(
 
   const curve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(0, 0, 0),
-    new THREE.Vector3(leanX * 0.25, height * 0.34, leanZ * 0.25),
-    new THREE.Vector3(leanX * 0.68, height * 0.72, leanZ * 0.65),
+    new THREE.Vector3(leanX * 0.22, height * 0.35, leanZ * 0.22),
+    new THREE.Vector3(leanX * 0.65, height * 0.72, leanZ * 0.62),
     new THREE.Vector3(leanX, height, leanZ),
   ])
 
-  // Tapered trunk via TubeGeometry with radial scaling per ring
-  const segs = 14
-  const radSegs = 7
-  const trunkGeo = new THREE.TubeGeometry(curve, segs, 0.56, radSegs, false)
+  // Authentic slender Washingtonia robusta trunk (tapered 0.38 -> 0.16)
+  const segs = 16
+  const radSegs = 8
+  const trunkGeo = new THREE.TubeGeometry(curve, segs, 0.36, radSegs, false)
   const pos = trunkGeo.attributes.position
   const center = new THREE.Vector3()
   const v = new THREE.Vector3()
   for (let i = 0; i <= segs; i++) {
     const t = i / segs
     curve.getPoint(t, center)
-    const taper = THREE.MathUtils.lerp(1.08, 0.42, t)
+    // Slight root flare at very bottom, slender graceful shaft up to crown
+    const flare = t < 0.12 ? (1 - t / 0.12) * 0.32 : 0
+    const taper = THREE.MathUtils.lerp(1.0, 0.44, Math.pow(t, 0.85)) + flare
     for (let j = 0; j <= radSegs; j++) {
       const idx = i * (radSegs + 1) + j
       v.fromBufferAttribute(pos, idx)
@@ -496,135 +690,181 @@ function buildCaliforniaPalm(
     }
   }
   trunkGeo.computeVertexNormals()
-  const trunkMesh = new THREE.Mesh(trunkGeo, barkMat)
-  group.add(trunkMesh)
+  group.add(new THREE.Mesh(trunkGeo, barkMat))
 
   const crown = new THREE.Group()
   crown.position.set(leanX, height, leanZ)
   group.add(crown)
 
-  // Coconut cluster nestled under fronds
-  for (let c = 0; c < 4; c++) {
-    const ca = (c / 4) * Math.PI * 2 + rnd() * 0.4
-    const nut = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 6), coconutMat)
-    nut.position.set(Math.cos(ca) * 0.42, -0.35, Math.sin(ca) * 0.42)
-    crown.add(nut)
-  }
+  // Compact fibrous petiole/crown collar
+  const collar = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 6), crownBaseMat)
+  collar.scale.set(1, 1.35, 1)
+  collar.position.y = -0.25
+  crown.add(collar)
 
-  // Sculpted arched palm fronds (10 fronds in two tiers)
-  const frondCount = 10
+  // Merge all 14 arched alpha-cutout fronds into a SINGLE BufferGeometry (1 draw call per palm!)
+  const verts: number[] = []
+  const uvs: number[] = []
+  const indices: number[] = []
+  let vertOffset = 0
+
+  const frondCount = 14
+  const steps = 7
   for (let i = 0; i < frondCount; i++) {
-    const tier = i < 5 ? 0 : 1
-    const angle = (i / (tier === 0 ? 5 : 5)) * Math.PI * 2 + tier * 0.62 + (rnd() - 0.5) * 0.25
-    const fLen = (tier === 0 ? 5.6 : 4.5) * (0.88 + rnd() * 0.24)
-    const archY = tier === 0 ? 0.9 : 1.75
-    const droopY = tier === 0 ? -2.35 : -0.85
+    const tier = i < 5 ? 0 : i < 10 ? 1 : 2 // drooping lower, arching mid, upright upper
+    const tierCount = tier === 2 ? 4 : 5
+    const idxInTier = tier === 0 ? i : tier === 1 ? i - 5 : i - 10
+    const angle = (idxInTier / tierCount) * Math.PI * 2 + tier * 0.72 + (rnd() - 0.5) * 0.28
+    const fLen = (tier === 0 ? 5.2 : tier === 1 ? 4.8 : 3.7) * (0.86 + rnd() * 0.26)
+    const archY = tier === 0 ? 0.45 : tier === 1 ? 1.55 : 2.35
+    const droopY = tier === 0 ? -3.1 : tier === 1 ? -1.55 : -0.45
+    const maxHalfW = (tier === 0 ? 1.65 : tier === 1 ? 1.55 : 1.25) * (0.9 + rnd() * 0.2)
+    const twist = (rnd() - 0.5) * 0.35
 
-    const frondGeo = new THREE.BufferGeometry()
-    const steps = 8
-    const verts: number[] = []
-    const indices: number[] = []
+    const cosA = Math.cos(angle)
+    const sinA = Math.sin(angle)
 
     for (let s = 0; s <= steps; s++) {
       const u = s / steps
       const r = u * fLen
-      const y = Math.sin(u * Math.PI * 0.72) * archY + u * u * droopY
-      const halfW = Math.sin(u * Math.PI) * (tier === 0 ? 0.92 : 0.76) * (1 - u * 0.15)
-      const vDroop = -halfW * 0.34
-      // Left leaf edge, center spine, right leaf edge
-      verts.push(r, y + vDroop, -halfW)
-      verts.push(r, y + 0.08, 0)
-      verts.push(r, y + vDroop, halfW)
+      const y = Math.sin(u * Math.PI * 0.75) * archY + u * u * droopY
+      const hw = maxHalfW
+      const vDroop = -hw * 0.22
+      const tw = twist * u
+
+      // 3 vertices across frond width (left edge, center spine, right edge)
+      const localPts: Array<[number, number, number, number]> = [
+        [r, y + vDroop + tw, -hw, 0],
+        [r, y + 0.08, 0, 0.5],
+        [r, y + vDroop - tw, hw, 1],
+      ]
+      for (const [lx, ly, lz, vCoord] of localPts) {
+        const wx = lx * cosA - lz * sinA
+        const wz = lx * sinA + lz * cosA
+        verts.push(wx, ly, wz)
+        uvs.push(u, vCoord)
+      }
       if (s < steps) {
-        const base = s * 3
-        const next = (s + 1) * 3
+        const base = vertOffset + s * 3
+        const next = vertOffset + (s + 1) * 3
         indices.push(base, base + 1, next, base + 1, next + 1, next)
         indices.push(base + 1, base + 2, next + 1, base + 2, next + 2, next + 1)
       }
     }
-    frondGeo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3))
-    frondGeo.setIndex(indices)
-    frondGeo.computeVertexNormals()
-
-    const frondMesh = new THREE.Mesh(frondGeo, frondMat)
-    frondMesh.rotation.y = angle
-    crown.add(frondMesh)
+    vertOffset += (steps + 1) * 3
   }
+
+  const frondsGeo = new THREE.BufferGeometry()
+  frondsGeo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3))
+  frondsGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
+  frondsGeo.setIndex(indices)
+  frondsGeo.computeVertexNormals()
+  crown.add(new THREE.Mesh(frondsGeo, frondMat))
 
   return { group, crown, phase: rnd() * Math.PI * 2 }
 }
 
 const THEMES = {
   night: {
-    top: 0x050b1f,
-    mid: 0x13224a,
-    horizon: 0x4b2f5a,
-    glow: 0xd96b52,
-    fog: 0x101c3a,
-    fogDensity: 0.0046,
-    stars: 0.95,
-    sunKey: 0x99b8ff,
+    top: 0x050a1c,
+    upperMid: 0x101c42,
+    lowerMid: 0x2c244c,
+    horizon: 0x6e3b56,
+    glow: 0xe88a68,
+    fog: 0x121c38,
+    fogDensity: 0.0038,
+    stars: 0.96,
+    sunKey: 0x8fb4f5,
     sunInt: 0.95,
-    warmInt: 2.2,
-    hemiSky: 0x3b4d82,
-    hemiGround: 0x1d1626,
-    hemiInt: 0.92,
-    waterDeep: 0x06152c,
-    waterShallow: 0x143b5c,
-    waterSpec: 0xffc878,
-    moonOp: 0.96,
+    rimColor: 0xff9a6c,
+    rimInt: 0.85,
+    warmInt: 2.35,
+    hemiSky: 0x3b4e86,
+    hemiGround: 0x1a1524,
+    hemiInt: 0.95,
+    waterDeep: 0x051326,
+    waterShallow: 0x143852,
+    waterSpec: 0xffd394,
+    moonOp: 0.95,
     sunOp: 0.0,
     lightsOn: 1.0,
     fireworksOn: 1.0,
-    cloudTint: 0x2e2a4a,
+    cloudShadow: 0x181c3a,
+    cloudRim: 0xc87464,
+    cloudOp: 0.44,
+    headland: 0x131b34,
+    mist: 0x2a2748,
+    mistOp: 0.24,
+    sandDry: 0x5c4a3c,
+    sandWet: 0x242028,
   },
   dusk: {
-    top: 0x161d4a,
-    mid: 0x6b3a6e,
-    horizon: 0xf4845f,
-    glow: 0xffbe6b,
-    fog: 0x452d4f,
-    fogDensity: 0.0042,
-    stars: 0.55,
-    sunKey: 0xffa066,
+    top: 0x141b48,
+    upperMid: 0x4b3166,
+    lowerMid: 0xa64b68,
+    horizon: 0xf4936b,
+    glow: 0xffcc7e,
+    fog: 0x4b3252,
+    fogDensity: 0.0036,
+    stars: 0.52,
+    sunKey: 0xffa86e,
     sunInt: 1.75,
-    warmInt: 1.9,
-    hemiSky: 0xd97d72,
-    hemiGround: 0x2b2038,
+    rimColor: 0xffbe73,
+    rimInt: 1.35,
+    warmInt: 2.05,
+    hemiSky: 0xda847a,
+    hemiGround: 0x2a1f36,
     hemiInt: 1.12,
-    waterDeep: 0x12264a,
-    waterShallow: 0x2f5f7a,
-    waterSpec: 0xffb36b,
-    moonOp: 0.25,
-    sunOp: 0.85,
-    lightsOn: 0.92,
-    fireworksOn: 0.95,
-    cloudTint: 0xf6a17c,
+    waterDeep: 0x102242,
+    waterShallow: 0x2d5872,
+    waterSpec: 0xffbc75,
+    moonOp: 0.22,
+    sunOp: 0.88,
+    lightsOn: 0.94,
+    fireworksOn: 0.92,
+    cloudShadow: 0x493158,
+    cloudRim: 0xffae78,
+    cloudOp: 0.62,
+    headland: 0x342848,
+    mist: 0xb86f70,
+    mistOp: 0.28,
+    sandDry: 0x9c765a,
+    sandWet: 0x473842,
   },
   day: {
-    top: 0x1e73be,
-    mid: 0x5caee6,
-    horizon: 0xfbe5c2,
-    glow: 0xfff0c4,
-    fog: 0x9bd0ed,
-    fogDensity: 0.0028,
+    top: 0x1c6db8,
+    upperMid: 0x4da2df,
+    lowerMid: 0x8ccaf0,
+    horizon: 0xfbe8cc,
+    glow: 0xfff4d6,
+    fog: 0xa4d3ed,
+    fogDensity: 0.0024,
     stars: 0.0,
-    sunKey: 0xfff3d4,
-    sunInt: 2.35,
-    warmInt: 0.45,
-    hemiSky: 0x90d2ff,
-    hemiGround: 0x8a7352,
-    hemiInt: 1.38,
-    waterDeep: 0x0c5b87,
-    waterShallow: 0x28a4b8,
-    waterSpec: 0xfff8dc,
+    sunKey: 0xfff4d8,
+    sunInt: 2.4,
+    rimColor: 0xffe4b5,
+    rimInt: 0.8,
+    warmInt: 0.42,
+    hemiSky: 0x92d4ff,
+    hemiGround: 0x8e795c,
+    hemiInt: 1.4,
+    waterDeep: 0x0b5882,
+    waterShallow: 0x269eb3,
+    waterSpec: 0xfff8de,
     moonOp: 0.0,
     sunOp: 0.95,
-    lightsOn: 0.24,
+    lightsOn: 0.22,
     fireworksOn: 0.0,
-    cloudTint: 0xffffff,
+    cloudShadow: 0xb6cde0,
+    cloudRim: 0xfff8ed,
+    cloudOp: 0.68,
+    headland: 0x6f96b8,
+    mist: 0xdcebf5,
+    mistOp: 0.22,
+    sandDry: 0xd9bc92,
+    sandWet: 0x8f7758,
   },
-} as const
+}
 
 type ThemeKey = keyof typeof THEMES
 
@@ -672,17 +912,18 @@ export default function SantaMonicaPier3D({
     const initH = Math.max(1, container.clientHeight || window.innerHeight)
     renderer.setSize(initW, initH)
     renderer.toneMapping = THREE.ACESFilmicToneMapping
-    renderer.toneMappingExposure = 1.14
+    renderer.toneMappingExposure = 1.12
     renderer.outputColorSpace = THREE.SRGBColorSpace
     container.appendChild(renderer.domElement)
 
     const scene = new THREE.Scene()
-    const fog = new THREE.FogExp2(0x101c3a, 0.0046)
+    const fog = new THREE.FogExp2(THEMES.night.fog, THEMES.night.fogDensity)
     scene.fog = fog
 
-    const camera = new THREE.PerspectiveCamera(42, initW / initH, 0.5, 650)
-    camera.position.set(-18, 12.6, 48)
-    camera.lookAt(4, 9.2, -12)
+    // 36° vertical FOV (~38mm cinema lens) for majestic coastal compression & depth
+    const camera = new THREE.PerspectiveCamera(36, initW / initH, 0.5, 800)
+    camera.position.set(-25.5, 10.6, 52.5)
+    camera.lookAt(5.8, 11.4, -13.0)
 
     const texturesToDispose: THREE.Texture[] = []
     const trackTex = <T extends THREE.Texture>(t: T): T => {
@@ -692,42 +933,43 @@ export default function SantaMonicaPier3D({
 
     const warmGlowTex = trackTex(
       makeRadialTexture([
-        [0, 'rgba(255, 246, 200, 1)'],
-        [0.24, 'rgba(255, 192, 74, 0.78)'],
-        [0.58, 'rgba(244, 118, 56, 0.24)'],
-        [1, 'rgba(244, 92, 42, 0)'],
+        [0, 'rgba(255, 248, 220, 1)'],
+        [0.2, 'rgba(255, 206, 115, 0.72)'],
+        [0.52, 'rgba(240, 134, 68, 0.20)'],
+        [1, 'rgba(240, 96, 48, 0)'],
       ]),
     )
-    const coolGlowTex = trackTex(
+    const moonHaloTex = trackTex(
       makeRadialTexture([
-        [0, 'rgba(245, 252, 255, 1)'],
-        [0.28, 'rgba(120, 224, 255, 0.7)'],
-        [0.62, 'rgba(56, 152, 244, 0.18)'],
-        [1, 'rgba(30, 80, 180, 0)'],
+        [0, 'rgba(255, 252, 240, 1)'],
+        [0.14, 'rgba(235, 244, 255, 0.85)'],
+        [0.36, 'rgba(170, 204, 255, 0.24)'],
+        [1, 'rgba(110, 150, 220, 0)'],
       ]),
     )
-    const sparkTex = trackTex(
-      makeRadialTexture(
-        [
-          [0, 'rgba(255, 255, 255, 1)'],
-          [0.35, 'rgba(255, 248, 220, 0.9)'],
-          [0.7, 'rgba(255, 200, 120, 0.25)'],
-          [1, 'rgba(255, 160, 60, 0)'],
-        ],
-        64,
-      ),
+    const sunHaloTex = trackTex(
+      makeRadialTexture([
+        [0, 'rgba(255, 252, 232, 1)'],
+        [0.18, 'rgba(255, 214, 138, 0.88)'],
+        [0.48, 'rgba(255, 146, 84, 0.28)'],
+        [1, 'rgba(244, 102, 62, 0)'],
+      ]),
     )
+    const cloudTex = trackTex(makePainterlyCloudTexture(3107))
+    const cloudTexB = trackTex(makePainterlyCloudTexture(7823))
+
+    const dummy = new THREE.Object3D()
 
     // =========================================================================
-    // 1. PIXAR CALIFORNIA SKY DOME + STARS + MOON/SUN + PAINTED CLOUDS
+    // 1. CINEMATIC CALIFORNIA COASTAL SKY DOME + VOLUMETRIC CLOUDS + STARS
     // =========================================================================
     const skyUniforms = {
       uTime: { value: 0 },
       uTopColor: { value: new THREE.Color(THEMES.night.top) },
-      uMidColor: { value: new THREE.Color(THEMES.night.mid) },
+      uUpperMidColor: { value: new THREE.Color(THEMES.night.upperMid) },
+      uLowerMidColor: { value: new THREE.Color(THEMES.night.lowerMid) },
       uHorizonColor: { value: new THREE.Color(THEMES.night.horizon) },
       uGlowColor: { value: new THREE.Color(THEMES.night.glow) },
-      uCloudTint: { value: new THREE.Color(THEMES.night.cloudTint) },
     }
     const skyMat = new THREE.ShaderMaterial({
       side: THREE.BackSide,
@@ -744,13 +986,377 @@ export default function SantaMonicaPier3D({
       fragmentShader: `
         uniform float uTime;
         uniform vec3 uTopColor;
-        uniform vec3 uMidColor;
+        uniform vec3 uUpperMidColor;
+        uniform vec3 uLowerMidColor;
         uniform vec3 uHorizonColor;
         uniform vec3 uGlowColor;
-        uniform vec3 uCloudTint;
         varying vec3 vDir;
 
         float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+
+        void main() {
+          vec3 d = normalize(vDir);
+          float h = clamp(d.y, 0.0, 1.0);
+
+          // 4-stop velvety California twilight-to-zenith gradient
+          vec3 col = mix(uHorizonColor, uLowerMidColor, smoothstep(0.0, 0.14, h));
+          col = mix(col, uUpperMidColor, smoothstep(0.11, 0.36, h));
+          col = mix(col, uTopColor, smoothstep(0.32, 0.82, h));
+
+          // Luminous Pacific horizon afterglow (backlighting the pier & palms)
+          vec3 glowDir = normalize(vec3(-0.18, 0.045, -0.98));
+          float sunDot = max(dot(d, glowDir), 0.0);
+          float horizonBand = exp(-h * 7.5);
+          col += uGlowColor * pow(sunDot, 4.0) * 0.44 * (0.35 + 0.65 * horizonBand);
+          col += uGlowColor * pow(sunDot, 18.0) * 0.28 * horizonBand;
+
+          // Subtle film dither to eliminate sky gradient banding
+          col += (hash(gl_FragCoord.xy) - 0.5) * 0.004;
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+    })
+    scene.add(new THREE.Mesh(new THREE.SphereGeometry(380, 32, 24), skyMat))
+
+    // Twinkling multi-hued stars (custom GLSL Points)
+    const starCount = isAndroid ? 360 : 720
+    const starPos = new Float32Array(starCount * 3)
+    const starCol = new Float32Array(starCount * 3)
+    const starSeed = new Float32Array(starCount)
+    const starRnd = mulberry32(1909)
+    const starPalette = [
+      new THREE.Color(0xfff4e0),
+      new THREE.Color(0xdceaff),
+      new THREE.Color(0xffe4b8),
+      new THREE.Color(0xffffff),
+    ]
+    for (let i = 0; i < starCount; i++) {
+      const theta = starRnd() * Math.PI * 2
+      const elev = 0.09 + Math.pow(starRnd(), 0.72) * 0.82
+      const rad = 340
+      const rHoriz = Math.cos(elev * Math.PI * 0.5) * rad
+      starPos[i * 3] = Math.cos(theta) * rHoriz
+      starPos[i * 3 + 1] = Math.sin(elev * Math.PI * 0.5) * rad
+      starPos[i * 3 + 2] = Math.sin(theta) * rHoriz
+      const c = starPalette[i % starPalette.length]
+      starCol[i * 3] = c.r
+      starCol[i * 3 + 1] = c.g
+      starCol[i * 3 + 2] = c.b
+      starSeed[i] = starRnd() * 6.283
+    }
+    const starGeo = new THREE.BufferGeometry()
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3))
+    starGeo.setAttribute('color', new THREE.BufferAttribute(starCol, 3))
+    starGeo.setAttribute('aSeed', new THREE.BufferAttribute(starSeed, 1))
+    const starUniforms = {
+      uTime: { value: 0 },
+      uOpacity: { value: THEMES.night.stars },
+      uPixelRatio: { value: renderer.getPixelRatio() },
+    }
+    const starMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      fog: false,
+      blending: THREE.AdditiveBlending,
+      uniforms: starUniforms,
+      vertexShader: `
+        attribute vec3 color;
+        attribute float aSeed;
+        uniform float uTime;
+        uniform float uPixelRatio;
+        varying vec3 vColor;
+        varying float vAlpha;
+        void main() {
+          vColor = color;
+          float tw = 0.62 + 0.38 * sin(uTime * (1.4 + fract(aSeed) * 2.2) + aSeed * 11.0);
+          vAlpha = tw * smoothstep(28.0, 95.0, position.y);
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          gl_PointSize = (1.3 + fract(aSeed * 3.7) * 1.9) * uPixelRatio;
+          gl_Position = projectionMatrix * mv;
+        }
+      `,
+      fragmentShader: `
+        uniform float uOpacity;
+        varying vec3 vColor;
+        varying float vAlpha;
+        void main() {
+          float d = length(gl_PointCoord - 0.5) * 2.0;
+          if (d > 1.0) discard;
+          float core = exp(-d * d * 5.5);
+          gl_FragColor = vec4(vColor, core * vAlpha * uOpacity);
+        }
+      `,
+    })
+    scene.add(new THREE.Points(starGeo, starMat))
+
+    // Moon & Setting Sun sprites
+    const moonMat = new THREE.SpriteMaterial({
+      map: moonHaloTex,
+      transparent: true,
+      opacity: THEMES.night.moonOp,
+      depthWrite: false,
+      fog: false,
+      blending: THREE.AdditiveBlending,
+    })
+    const moonSprite = new THREE.Sprite(moonMat)
+    moonSprite.position.set(-48, 86, -240)
+    moonSprite.scale.set(34, 34, 1)
+    scene.add(moonSprite)
+
+    const sunMat = new THREE.SpriteMaterial({
+      map: sunHaloTex,
+      transparent: true,
+      opacity: THEMES.night.sunOp,
+      depthWrite: false,
+      fog: false,
+      blending: THREE.AdditiveBlending,
+    })
+    const sunSprite = new THREE.Sprite(sunMat)
+    sunSprite.position.set(-42, 24, -245)
+    sunSprite.scale.set(66, 66, 1)
+    scene.add(sunSprite)
+
+    // Layered painterly volumetric clouds (rim-lit undersides + drifting motion)
+    const cloudUniforms = {
+      uMap: { value: cloudTex },
+      uShadowColor: { value: new THREE.Color(THEMES.night.cloudShadow) },
+      uRimColor: { value: new THREE.Color(THEMES.night.cloudRim) },
+      uOpacity: { value: THEMES.night.cloudOp },
+    }
+    const cloudMatA = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      fog: false,
+      uniforms: cloudUniforms,
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform sampler2D uMap;
+        uniform vec3 uShadowColor;
+        uniform vec3 uRimColor;
+        uniform float uOpacity;
+        varying vec2 vUv;
+        void main() {
+          vec4 s = texture2D(uMap, vUv);
+          if (s.a < 0.01) discard;
+          // G channel encodes lower rim-lit belly; blend warm golden/coral rim onto cool cloud body
+          vec3 col = mix(uShadowColor, uRimColor, smoothstep(0.28, 0.92, s.g));
+          gl_FragColor = vec4(col, s.a * uOpacity);
+        }
+      `,
+    })
+    const cloudMatB = cloudMatA.clone()
+    cloudMatB.uniforms = {
+      uMap: { value: cloudTexB },
+      uShadowColor: cloudUniforms.uShadowColor,
+      uRimColor: cloudUniforms.uRimColor,
+      uOpacity: cloudUniforms.uOpacity,
+    }
+
+    interface CloudItem {
+      mesh: THREE.Mesh
+      baseX: number
+      speed: number
+      wrapMin: number
+      wrapMax: number
+    }
+    const clouds: CloudItem[] = []
+    const cloudSpecs: Array<[number, number, number, number, number, number, boolean]> = [
+      [-155, 58, -235, 118, 42, 0.65, true],
+      [-68, 44, -225, 110, 38, 0.82, false],
+      [28, 62, -242, 134, 46, 0.58, true],
+      [124, 48, -230, 122, 42, 0.74, false],
+      [-120, 32, -205, 88, 30, 0.95, false],
+      [-18, 28, -200, 96, 32, 0.88, true],
+      [88, 34, -210, 102, 34, 0.78, false],
+      [-180, 82, -255, 140, 48, 0.52, true],
+      [62, 86, -260, 148, 50, 0.48, false],
+      [182, 68, -245, 128, 44, 0.62, true],
+    ]
+    const cloudPlaneGeo = new THREE.PlaneGeometry(1, 1)
+    for (const [cx, cy, cz, cw, ch, spd, useA] of cloudSpecs) {
+      const m = new THREE.Mesh(cloudPlaneGeo, useA ? cloudMatA : cloudMatB)
+      m.position.set(cx, cy, cz)
+      m.scale.set(cw, ch, 1)
+      m.lookAt(0, cy * 0.75, 45)
+      scene.add(m)
+      clouds.push({ mesh: m, baseX: cx, speed: spd, wrapMin: -230, wrapMax: 240 })
+    }
+
+    // =========================================================================
+    // 2. DISTANT MALIBU / SANTA MONICA BAY HEADLAND SILHOUETTE + COASTAL MIST
+    // =========================================================================
+    const headlandShape = new THREE.Shape()
+    headlandShape.moveTo(-270, -2)
+    const ridgePts: Array<[number, number]> = [
+      [-270, 18],
+      [-235, 24],
+      [-198, 20],
+      [-165, 25],
+      [-128, 17],
+      [-92, 19],
+      [-58, 12],
+      [-28, 8.5],
+      [-4, 4.5],
+      [22, 1.2],
+      [42, -2],
+    ]
+    for (const [rx, ry] of ridgePts) headlandShape.lineTo(rx, ry)
+    headlandShape.closePath()
+    const headlandGeo = new THREE.ShapeGeometry(headlandShape)
+    const headlandUniforms = {
+      uColor: { value: new THREE.Color(THEMES.night.headland) },
+      uHorizonColor: { value: new THREE.Color(THEMES.night.horizon) },
+    }
+    const headlandMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      fog: false,
+      uniforms: headlandUniforms,
+      vertexShader: `
+        varying vec2 vWorldXY;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldXY = wp.xy;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uColor;
+        uniform vec3 uHorizonColor;
+        varying vec2 vWorldXY;
+        void main() {
+          // Fade coastal mountain ridges softly into horizon mist
+          float mist = smoothstep(22.0, 0.0, vWorldXY.y);
+          vec3 col = mix(uColor, uHorizonColor, mist * 0.62);
+          float alpha = smoothstep(42.0, -40.0, vWorldXY.x) * 0.78;
+          gl_FragColor = vec4(col, alpha);
+        }
+      `,
+    })
+    const headlandMesh = new THREE.Mesh(headlandGeo, headlandMat)
+    headlandMesh.position.set(-18, -0.5, -205)
+    scene.add(headlandMesh)
+
+    // Soft Pacific horizon sea-mist ribbon for true 35mm atmospheric depth
+    const mistUniforms = {
+      uColor: { value: new THREE.Color(THEMES.night.mist) },
+      uOpacity: { value: THEMES.night.mistOp },
+    }
+    const mistMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      fog: false,
+      uniforms: mistUniforms,
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uColor;
+        uniform float uOpacity;
+        varying vec2 vUv;
+        void main() {
+          float vFade = smoothstep(0.0, 0.35, vUv.y) * (1.0 - smoothstep(0.45, 1.0, vUv.y));
+          float hFade = smoothstep(0.0, 0.15, vUv.x) * (1.0 - smoothstep(0.85, 1.0, vUv.x));
+          gl_FragColor = vec4(uColor, vFade * hFade * uOpacity);
+        }
+      `,
+    })
+    const horizonMist = new THREE.Mesh(new THREE.PlaneGeometry(440, 26), mistMat)
+    horizonMist.position.set(10, 7.5, -168)
+    scene.add(horizonMist)
+
+    // =========================================================================
+    // 3. LIGHTING (GOLDEN/BLUE-HOUR CALIFORNIA KEY + WARM PIER PRACTICALS)
+    // =========================================================================
+    const hemiLight = new THREE.HemisphereLight(THEMES.night.hemiSky, THEMES.night.hemiGround, THEMES.night.hemiInt)
+    scene.add(hemiLight)
+
+    const keyLight = new THREE.DirectionalLight(THEMES.night.sunKey, THEMES.night.sunInt)
+    keyLight.position.set(-48, 36, -68)
+    scene.add(keyLight)
+
+    // Warm coastal rim light catching palm fronds, pier edges, and pavilion eaves
+    const rimLight = new THREE.DirectionalLight(THEMES.night.rimColor, THEMES.night.rimInt)
+    rimLight.position.set(-34, 14, -46)
+    scene.add(rimLight)
+
+    const pierWarmLight = new THREE.PointLight(0xffb463, THEMES.night.warmInt, 65, 1.35)
+    pierWarmLight.position.set(2, 12.5, -9.5)
+    scene.add(pierWarmLight)
+
+    const wheelWarmLight = new THREE.PointLight(0xffc97a, THEMES.night.warmInt * 1.1, 78, 1.3)
+    wheelWarmLight.position.set(23.5, 22, -7.5)
+    scene.add(wheelWarmLight)
+
+    // =========================================================================
+    // 4. PHOTOREALISTIC-STYLIZED PACIFIC OCEAN (CUSTOM GLSL SHADER)
+    // =========================================================================
+    const oceanUniforms = {
+      uTime: { value: 0 },
+      uDeepColor: { value: new THREE.Color(THEMES.night.waterDeep) },
+      uShallowColor: { value: new THREE.Color(THEMES.night.waterShallow) },
+      uSkyHorizon: { value: new THREE.Color(THEMES.night.horizon) },
+      uSkyMid: { value: new THREE.Color(THEMES.night.upperMid) },
+      uSpecColor: { value: new THREE.Color(THEMES.night.waterSpec) },
+      uWheelColor: { value: new THREE.Color(0xffcf82) },
+      uFogColor: { value: new THREE.Color(THEMES.night.fog) },
+      uFogDensity: { value: THEMES.night.fogDensity },
+      uLightsOn: { value: THEMES.night.lightsOn },
+      uFireworkFlash: { value: 0 },
+      uFireworkX: { value: 18 },
+      uFireworkColor: { value: new THREE.Color(0xffd27d) },
+    }
+    const oceanMat = new THREE.ShaderMaterial({
+      transparent: true,
+      uniforms: oceanUniforms,
+      vertexShader: `
+        uniform float uTime;
+        varying vec3 vWorldPos;
+        varying float vWaveH;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          float shoreX = -18.5 + sin(wp.z * 0.042) * 3.8 + wp.z * 0.16;
+          float shoreDist = max(0.0, wp.x - shoreX);
+          float swellMask = smoothstep(0.0, 14.0, shoreDist);
+
+          float w1 = sin(wp.x * 0.16 - uTime * 1.15 + wp.z * 0.06) * 0.24;
+          float w2 = cos(wp.z * 0.21 + uTime * 0.85 - wp.x * 0.09) * 0.14;
+          float w3 = sin((wp.x + wp.z * 0.7) * 0.42 - uTime * 1.9) * 0.055;
+          float h = (w1 + w2 + w3) * swellMask;
+          wp.y += h;
+          vWaveH = h;
+          vWorldPos = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        uniform vec3 uDeepColor;
+        uniform vec3 uShallowColor;
+        uniform vec3 uSkyHorizon;
+        uniform vec3 uSkyMid;
+        uniform vec3 uSpecColor;
+        uniform vec3 uWheelColor;
+        uniform vec3 uFogColor;
+        uniform float uFogDensity;
+        uniform float uLightsOn;
+        uniform float uFireworkFlash;
+        uniform float uFireworkX;
+        uniform vec3 uFireworkColor;
+        varying vec3 vWorldPos;
+        varying float vWaveH;
+
+        float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
         float noise(vec2 p) {
           vec2 i = floor(p), f = fract(p);
           f = f * f * (3.0 - 2.0 * f);
@@ -763,851 +1369,969 @@ export default function SantaMonicaPier3D({
         float fbm(vec2 p) {
           float v = 0.0;
           float a = 0.5;
-          for (int i = 0; i < 4; i++) {
+          for (int i = 0; i < 3; i++) {
             v += a * noise(p);
-            p *= 2.03;
+            p = p * 2.04 + vec2(13.1, 7.7);
             a *= 0.5;
           }
           return v;
         }
 
+        // Delicate wave-broken vertical reflection glint column (NEVER a blurry neon smear!)
+        float shimmerGlint(vec2 p, float srcX, float srcZ, float widthX, float lenZ, vec3 n, float t) {
+          float dx = (p.x - srcX) / widthX;
+          // Reflections stretch toward the viewer (+z) from the light source
+          float dz = (p.y - srcZ) / lenZ;
+          if (dz < -0.15) return 0.0;
+          float colMask = exp(-dx * dx * 1.65) * exp(-max(0.0, dz) * 1.15) * smoothstep(-0.15, 0.08, dz);
+          // Crisp horizontal ripple breaks driven by analytical wave normal tilt
+          float ripple = sin(p.y * 2.4 + n.z * 9.5 - t * 2.6) * 0.5 + 0.5;
+          float micro = sin(p.y * 5.8 - n.x * 11.0 + t * 3.8) * 0.5 + 0.5;
+          float sliver = pow(ripple * 0.65 + micro * 0.35, 3.2);
+          return colMask * sliver;
+        }
+
         void main() {
-          float h = clamp(vDir.y, 0.0, 1.0);
-          vec3 col = mix(uHorizonColor, uMidColor, smoothstep(0.0, 0.28, h));
-          col = mix(col, uTopColor, smoothstep(0.24, 0.82, h));
+          vec2 wp = vWorldPos.xz;
+          float shoreX = -18.5 + sin(wp.y * 0.042) * 3.8 + wp.y * 0.16;
+          float shoreDist = wp.x - shoreX;
+          if (shoreDist < -2.2) discard;
 
-          // Warm Pacific horizon sun/sunset wash
-          vec3 glowDir = normalize(vec3(0.25, 0.06, -0.96));
-          float sunDot = max(dot(normalize(vDir), glowDir), 0.0);
-          col += uGlowColor * pow(sunDot, 5.0) * 0.42 * (1.0 - smoothstep(0.05, 0.48, h));
+          // Multi-directional analytical wave + micro-ripple normal
+          vec2 p1 = wp * 0.24 + vec2(-uTime * 0.36, uTime * 0.18);
+          vec2 p2 = wp * 0.62 + vec2(uTime * 0.42, -uTime * 0.31);
+          float r1 = fbm(p1);
+          float r2 = fbm(p2);
+          float nx = (r1 - 0.5) * 0.26 + (r2 - 0.5) * 0.22 + cos(wp.x * 0.16 - uTime * 1.15) * 0.10;
+          float nz = (r2 - 0.5) * 0.32 - (r1 - 0.5) * 0.18 + sin(wp.y * 0.22 + uTime * 0.9) * 0.12;
+          vec3 N = normalize(vec3(nx, 1.0, nz));
+          vec3 V = normalize(cameraPosition - vWorldPos);
 
-          // Soft painterly California clouds
-          if (h > 0.03) {
-            vec2 uv = vDir.xz / (h + 0.18) * 1.45 + vec2(uTime * 0.008, -uTime * 0.004);
-            float c = fbm(uv);
-            float mask = smoothstep(0.50, 0.78, c) * smoothstep(0.03, 0.16, h) * (1.0 - smoothstep(0.58, 0.92, h));
-            col = mix(col, uCloudTint, mask * 0.38);
+          // Schlick Fresnel sky reflection
+          float NdotV = max(dot(N, V), 0.0);
+          float fresnel = 0.04 + 0.96 * pow(1.0 - NdotV, 4.2);
+
+          // Water body color: coastal shallow turquoise-slate near beach -> deep Pacific indigo
+          float shallowMix = 1.0 - smoothstep(0.0, 26.0, max(0.0, shoreDist));
+          vec3 waterBody = mix(uDeepColor, uShallowColor, shallowMix * 0.72);
+          vec3 skyRefl = mix(uSkyMid, uSkyHorizon, pow(1.0 - NdotV, 1.45));
+          vec3 col = mix(waterBody, skyRefl, clamp(fresnel * 0.88, 0.0, 0.92));
+
+          // Crisp glittering golden moon/sunset sun-path sparkles across the Pacific
+          vec3 L = normalize(vec3(-0.22, 0.20, -0.95));
+          vec3 H = normalize(L + V);
+          float NdotH = max(dot(N, H), 0.0);
+          float broadSpec = pow(NdotH, 34.0) * 0.42;
+          float glitter = pow(NdotH, 210.0) * 2.2;
+          col += uSpecColor * (broadSpec + glitter);
+
+          // Delicate shimmering light glints from Ferris wheel, pier lamps & Santa Monica sign
+          if (uLightsOn > 0.02) {
+            // Ferris wheel warm champagne & accent glints (broken into fine wave slivers)
+            float wGlint1 = shimmerGlint(wp, 23.5, -12.6, 8.5, 42.0, N, uTime);
+            float wGlint2 = shimmerGlint(wp, 18.0, -12.6, 5.5, 34.0, N, uTime * 1.15);
+            col += mix(vec3(1.0, 0.86, 0.58), uWheelColor, 0.45) * (wGlint1 * 0.72 + wGlint2 * 0.36) * uLightsOn;
+
+            // Warm golden boardwalk lamp reflection streaks along the pier
+            float pierGlint =
+              shimmerGlint(wp, -4.0, -9.0, 4.5, 28.0, N, uTime * 0.92) +
+              shimmerGlint(wp, 6.5, -9.0, 5.0, 30.0, N, uTime * 1.04) +
+              shimmerGlint(wp, 15.0, -9.0, 4.2, 26.0, N, uTime * 0.98);
+            col += vec3(1.0, 0.78, 0.44) * pierGlint * 0.42 * uLightsOn;
+
+            // Subtle Santa Monica sign cyan-gold glint near shore
+            float signGlint = shimmerGlint(wp, -12.5, -11.5, 3.6, 22.0, N, uTime * 0.96);
+            col += vec3(0.55, 0.88, 1.0) * signGlint * 0.28 * uLightsOn;
+
+            // Firework momentary glints on the wave crests
+            if (uFireworkFlash > 0.01) {
+              float fwG = shimmerGlint(wp, uFireworkX, -22.0, 14.0, 55.0, N, uTime * 1.3);
+              col += uFireworkColor * fwG * uFireworkFlash * 0.85;
+            }
           }
 
-          gl_FragColor = vec4(col, 1.0);
+          // Layered translucent California shoreline surf foam curling onto wet sand
+          float foamNoise = fbm(wp * 0.42 + vec2(-uTime * 0.25, uTime * 0.12));
+          float swashPhase = sin(shoreDist * 0.78 - uTime * 1.45 + foamNoise * 3.8);
+          float surfLine1 = smoothstep(0.62, 0.92, swashPhase) * smoothstep(16.0, 1.5, shoreDist) * smoothstep(-1.5, 0.5, shoreDist);
+          float lacyEdge = smoothstep(2.4, -0.4, shoreDist + (foamNoise - 0.5) * 2.2) * (0.45 + 0.55 * foamNoise);
+          float foamMask = clamp(surfLine1 * 0.65 + lacyEdge * 0.82, 0.0, 0.9);
+          vec3 foamCol = mix(vec3(0.88, 0.92, 0.96), uSkyHorizon * 1.15, 0.35);
+          col = mix(col, foamCol, foamMask * 0.86);
+
+          // Soft alpha feathering at the very edge of the swash zone
+          float alpha = smoothstep(-2.0, 0.9, shoreDist + (foamNoise - 0.5) * 1.6);
+
+          // Exponential distance fog matching Three.js FogExp2
+          float dist = length(cameraPosition - vWorldPos);
+          float fogFactor = 1.0 - exp(-pow(dist * uFogDensity, 2.0));
+          col = mix(col, uFogColor, clamp(fogFactor, 0.0, 1.0));
+
+          gl_FragColor = vec4(col, alpha);
         }
       `,
     })
-    scene.add(new THREE.Mesh(new THREE.SphereGeometry(320, 28, 20), skyMat))
+    const oceanGeo = new THREE.PlaneGeometry(360, 280, isAndroid ? 72 : 120, isAndroid ? 56 : 88)
+    oceanGeo.rotateX(-Math.PI / 2)
+    const oceanMesh = new THREE.Mesh(oceanGeo, oceanMat)
+    oceanMesh.position.set(28, 0, -48)
+    scene.add(oceanMesh)
 
-    // Stars
-    const starCount = isAndroid ? 380 : 720
-    const starPos = new Float32Array(starCount * 3)
-    const starCol = new Float32Array(starCount * 3)
-    const starRnd = mulberry32(2027)
-    for (let i = 0; i < starCount; i++) {
-      const theta = starRnd() * Math.PI * 2
-      const phi = Math.acos(0.10 + starRnd() * 0.88)
-      const r = 285
-      starPos[i * 3] = r * Math.sin(phi) * Math.cos(theta)
-      starPos[i * 3 + 1] = r * Math.cos(phi)
-      starPos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta)
-      const pick = starRnd()
-      const c =
-        pick < 0.25 ? new THREE.Color(0xffe7a8) : pick < 0.55 ? new THREE.Color(0xc8e4ff) : new THREE.Color(0xffffff)
-      starCol[i * 3] = c.r
-      starCol[i * 3 + 1] = c.g
-      starCol[i * 3 + 2] = c.b
+    // =========================================================================
+    // 5. GOLDEN CALIFORNIA BEACH & REFLECTIVE WET-SAND SWASH ZONE (CUSTOM GLSL)
+    // =========================================================================
+    const beachGeo = new THREE.PlaneGeometry(84, 175, 48, 48)
+    beachGeo.rotateX(-Math.PI / 2)
+    const bPos = beachGeo.attributes.position
+    for (let i = 0; i < bPos.count; i++) {
+      const lx = bPos.getX(i)
+      const lz = bPos.getZ(i)
+      const wx = lx - 44
+      const wz = lz - 12
+      const shoreX = -18.5 + Math.sin(wz * 0.042) * 3.8 + wz * 0.16
+      const distInland = shoreX - wx
+      // Smooth coastal berm slope: below water at ocean side, gently rising to +3.2m inland
+      let y = -0.65
+      if (distInland > -6) {
+        const t = THREE.MathUtils.clamp((distInland + 6) / 38, 0, 1)
+        y = -0.65 + Math.pow(t, 1.15) * 4.1 + Math.sin(wx * 0.12 + wz * 0.09) * 0.12
+      }
+      bPos.setY(i, y)
     }
-    const starGeo = new THREE.BufferGeometry()
-    starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3))
-    starGeo.setAttribute('color', new THREE.BufferAttribute(starCol, 3))
-    const starMat = new THREE.PointsMaterial({
-      size: 2.1,
-      map: sparkTex,
-      vertexColors: true,
-      transparent: true,
-      opacity: 0.9,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      fog: false,
-    })
-    scene.add(new THREE.Points(starGeo, starMat))
+    beachGeo.computeVertexNormals()
 
-    // Luminous Moon (night) & California Sun (day/dusk)
-    const moonMat = new THREE.SpriteMaterial({
-      map: coolGlowTex,
-      color: 0xe8f4ff,
-      transparent: true,
-      opacity: 0.95,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      fog: false,
-    })
-    const moonSprite = new THREE.Sprite(moonMat)
-    moonSprite.position.set(42, 68, -195)
-    moonSprite.scale.set(17, 17, 1)
-    scene.add(moonSprite)
-
-    const sunMat = new THREE.SpriteMaterial({
-      map: warmGlowTex,
-      color: 0xffe4a0,
-      transparent: true,
-      opacity: 0.0,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      fog: false,
-    })
-    const sunSprite = new THREE.Sprite(sunMat)
-    sunSprite.position.set(52, 42, -195)
-    sunSprite.scale.set(48, 48, 1)
-    scene.add(sunSprite)
-
-    // =========================================================================
-    // 2. THREE-POINT PIXAR LIGHTING
-    // =========================================================================
-    const hemiLight = new THREE.HemisphereLight(THEMES.night.hemiSky, THEMES.night.hemiGround, THEMES.night.hemiInt)
-    scene.add(hemiLight)
-
-    const keyLight = new THREE.DirectionalLight(THEMES.night.sunKey, THEMES.night.sunInt)
-    keyLight.position.set(35, 58, -42)
-    scene.add(keyLight)
-
-    // Warm rim/fill from the glowing boardwalk & Ferris wheel
-    const pierWarmLight = new THREE.PointLight(0xffb454, 2.2, 85, 1.4)
-    pierWarmLight.position.set(-4, 11, 8)
-    scene.add(pierWarmLight)
-
-    const wheelWarmLight = new THREE.PointLight(0xff8a5c, 2.5, 95, 1.35)
-    wheelWarmLight.position.set(22, 18, 4)
-    scene.add(wheelWarmLight)
-
-    const beachFillLight = new THREE.DirectionalLight(0xffcfa0, 0.55)
-    beachFillLight.position.set(-45, 22, 38)
-    scene.add(beachFillLight)
-
-    // =========================================================================
-    // 3. PACIFIC OCEAN (CUSTOM LIGHTWEIGHT SHADER WITH REFLECTIONS & SURF)
-    // =========================================================================
-    const oceanUniforms = {
+    const beachUniforms = {
       uTime: { value: 0 },
-      uDeepColor: { value: new THREE.Color(THEMES.night.waterDeep) },
-      uShallowColor: { value: new THREE.Color(THEMES.night.waterShallow) },
-      uSpecColor: { value: new THREE.Color(THEMES.night.waterSpec) },
-      uWheelColor: { value: new THREE.Color(0xff9e54) },
-      uFireworkFlash: { value: 0.0 },
-      uFireworkColor: { value: new THREE.Color(0xffcc66) },
-      uFireworkX: { value: 12.0 },
-      uLightsOn: { value: 1.0 },
+      uDrySand: { value: new THREE.Color(THEMES.night.sandDry) },
+      uWetSand: { value: new THREE.Color(THEMES.night.sandWet) },
+      uSkyHorizon: { value: new THREE.Color(THEMES.night.horizon) },
+      uFogColor: { value: new THREE.Color(THEMES.night.fog) },
+      uFogDensity: { value: THEMES.night.fogDensity },
+      uLightsOn: { value: THEMES.night.lightsOn },
     }
-    const oceanMat = new THREE.ShaderMaterial({
-      uniforms: oceanUniforms,
+    const beachMat = new THREE.ShaderMaterial({
+      uniforms: beachUniforms,
       vertexShader: `
-        uniform float uTime;
         varying vec3 vWorldPos;
-        varying float vWaveH;
+        varying vec3 vNormal;
         void main() {
           vec4 wp = modelMatrix * vec4(position, 1.0);
-          float w1 = sin(wp.x * 0.14 + uTime * 1.15 + wp.z * 0.08) * 0.28;
-          float w2 = cos(wp.z * 0.22 - uTime * 1.45 + wp.x * 0.05) * 0.18;
-          float w3 = sin((wp.x - wp.z) * 0.36 + uTime * 2.1) * 0.08;
-          float h = w1 + w2 + w3;
-          wp.y += h;
-          vWaveH = h;
           vWorldPos = wp.xyz;
+          vNormal = normalize(mat3(modelMatrix) * normal);
           gl_Position = projectionMatrix * viewMatrix * wp;
         }
       `,
       fragmentShader: `
         uniform float uTime;
-        uniform vec3 uDeepColor;
-        uniform vec3 uShallowColor;
-        uniform vec3 uSpecColor;
-        uniform vec3 uWheelColor;
-        uniform float uFireworkFlash;
-        uniform vec3 uFireworkColor;
-        uniform float uFireworkX;
+        uniform vec3 uDrySand;
+        uniform vec3 uWetSand;
+        uniform vec3 uSkyHorizon;
+        uniform vec3 uFogColor;
+        uniform float uFogDensity;
         uniform float uLightsOn;
         varying vec3 vWorldPos;
-        varying float vWaveH;
+        varying vec3 vNormal;
+
+        float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 
         void main() {
-          // Approximate wave normal for sparkling specular highlights
-          float nx = cos(vWorldPos.x * 0.14 + uTime * 1.15 + vWorldPos.z * 0.08) * 0.16
-                   + cos((vWorldPos.x - vWorldPos.z) * 0.36 + uTime * 2.1) * 0.09;
-          float nz = -sin(vWorldPos.z * 0.22 - uTime * 1.45 + vWorldPos.x * 0.05) * 0.15;
-          vec3 N = normalize(vec3(-nx, 1.0, -nz));
+          vec2 wp = vWorldPos.xz;
+          float shoreX = -18.5 + sin(wp.y * 0.042) * 3.8 + wp.y * 0.16;
+          float inland = shoreX - wp.x;
+
+          // Subtle coastal wind-rippled sand grain
+          float ripple = sin(wp.x * 1.4 + sin(wp.y * 0.5) * 1.2) * 0.04;
+          float grain = (hash(floor(wp * 6.0)) - 0.5) * 0.045;
+
+          // Wet reflective swash sand near waterline -> warm dry golden-umber sand inland
+          float wetMask = 1.0 - smoothstep(0.0, 7.5, inland);
+          vec3 sand = mix(uDrySand, uWetSand, wetMask) + ripple + grain;
+
+          // Soft grazing sky & warm pier glow reflection on wet swash sand
           vec3 V = normalize(cameraPosition - vWorldPos);
-          float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.0);
+          float fresnel = pow(1.0 - max(dot(vNormal, V), 0.0), 3.2);
+          sand = mix(sand, uSkyHorizon * 0.78, wetMask * fresnel * 0.62);
 
-          // Shoreline gradient on the left (x around -18 to -8)
-          float shoreLine = -14.5 + sin(vWorldPos.z * 0.11) * 3.5;
-          float distFromShore = max(0.0, vWorldPos.x - shoreLine);
-          float shallowMix = exp(-distFromShore * 0.055);
-          vec3 col = mix(uDeepColor, uShallowColor, clamp(shallowMix + fresnel * 0.35, 0.0, 1.0));
+          // Warm golden spill from pier lamps & Santa Monica sign onto nearby beach sand
+          float dPier = length(wp - vec2(-16.0, -11.0));
+          sand += vec3(1.0, 0.72, 0.42) * exp(-dPier * 0.055) * 0.24 * uLightsOn;
 
-          // Moon/Sun specular path out toward the horizon
-          vec3 L = normalize(vec3(0.28, 0.34, -0.9));
-          vec3 H = normalize(L + V);
-          float spec = pow(max(dot(N, H), 0.0), 42.0);
-          col += uSpecColor * spec * 0.85;
-
-          // Shimmering Ferris Wheel reflection ribbon below x ~ 22
-          float wheelDx = (vWorldPos.x - 22.0) / 11.5;
-          float wheelDz = smoothstep(-28.0, 42.0, vWorldPos.z);
-          float ripple = 0.55 + 0.45 * sin(vWorldPos.z * 1.35 + uTime * 3.2 + vWaveH * 4.0);
-          float wheelRefl = exp(-wheelDx * wheelDx * 1.5) * wheelDz * ripple * uLightsOn;
-          col += uWheelColor * wheelRefl * 0.62;
-
-          // Warm pier boardwalk & string light reflection under pier (z around -4 to +24)
-          float pierBand = smoothstep(-16.0, 26.0, vWorldPos.x) * (1.0 - smoothstep(26.0, 42.0, vWorldPos.x));
-          float pierZ = exp(-pow((vWorldPos.z - 8.0) / 14.0, 2.0));
-          float warmShimmer = 0.5 + 0.5 * sin(vWorldPos.x * 0.9 - uTime * 2.5 + vWorldPos.z * 0.6);
-          col += vec3(1.0, 0.72, 0.32) * pierBand * pierZ * warmShimmer * 0.34 * uLightsOn;
-
-          // Dynamic Firework flash reflection on water
-          float fwDx = (vWorldPos.x - uFireworkX) / 18.0;
-          float fwRefl = exp(-fwDx * fwDx) * smoothstep(-60.0, 35.0, vWorldPos.z) * (0.6 + 0.4 * sin(vWorldPos.z * 1.6 - uTime * 4.0));
-          col += uFireworkColor * fwRefl * uFireworkFlash * 0.75;
-
-          // Animated foamy Pacific surf waves rolling onto the golden sand
-          float surfWave1 = sin(distFromShore * 0.9 - uTime * 1.85 + sin(vWorldPos.z * 0.25) * 1.4);
-          float foamBand = smoothstep(0.62, 0.95, surfWave1) * exp(-distFromShore * 0.14);
-          float shoreEdgeFoam = exp(-distFromShore * 0.52) * (0.75 + 0.25 * sin(vWorldPos.z * 0.45 + uTime * 2.2));
-          float foam = clamp(foamBand * 0.7 + shoreEdgeFoam, 0.0, 1.0);
-          vec3 foamCol = mix(vec3(0.75, 0.86, 0.98), vec3(1.0, 0.98, 0.94), 1.0 - uLightsOn * 0.45);
-          col = mix(col, foamCol, foam * 0.78);
-
-          // Distance atmospheric horizon blend
-          float dist = length(vWorldPos.xz - cameraPosition.xz);
-          float fogFactor = 1.0 - exp(-pow(dist * 0.0044, 2.0));
-          col = mix(col, mix(uDeepColor, uShallowColor, 0.45), clamp(fogFactor * 0.65, 0.0, 0.75));
-
-          gl_FragColor = vec4(col, 1.0);
+          float dist = length(cameraPosition - vWorldPos);
+          float fogFactor = 1.0 - exp(-pow(dist * uFogDensity, 2.0));
+          sand = mix(sand, uFogColor, clamp(fogFactor, 0.0, 1.0));
+          gl_FragColor = vec4(sand, 1.0);
         }
       `,
     })
-    const oceanGeo = new THREE.PlaneGeometry(340, 260, isAndroid ? 56 : 92, isAndroid ? 48 : 76)
-    oceanGeo.rotateX(-Math.PI / 2)
-    const oceanMesh = new THREE.Mesh(oceanGeo, oceanMat)
-    oceanMesh.position.set(28, 0, -24)
-    scene.add(oceanMesh)
+    const beachMesh = new THREE.Mesh(beachGeo, beachMat)
+    beachMesh.position.set(-44, 0, -12)
+    scene.add(beachMesh)
 
     // =========================================================================
-    // 4. GOLDEN CALIFORNIA BEACH + DISTANT MALIBU COASTAL HILLS
+    // 6. WEATHERED SANTA MONICA PIER DECK, PILINGS & AUTHENTIC ARCHITECTURE
     // =========================================================================
-    const sandTex = trackTex(makeSandTexture())
-    const sandMat = new THREE.MeshStandardMaterial({
-      map: sandTex,
+    const pierGroup = new THREE.Group()
+    scene.add(pierGroup)
+
+    const PIER_Y = 6.4
+    const PIER_Z = -12.2
+    const PIER_W = 12.6
+    const PIER_START_X = -26.0
+    const PIER_END_X = 46.5
+    const PIER_LEN = PIER_END_X - PIER_START_X
+    const PIER_MID_X = (PIER_START_X + PIER_END_X) * 0.5
+
+    const { map: plankMap, roughnessMap: plankRough } = makePierPlankTextures()
+    trackTex(plankMap)
+    trackTex(plankRough)
+
+    const deckMat = new THREE.MeshStandardMaterial({
+      map: plankMap,
+      roughnessMap: plankRough,
+      roughness: 0.72,
+      metalness: 0.06,
+    })
+    const deckMesh = new THREE.Mesh(new THREE.BoxGeometry(PIER_LEN, 0.52, PIER_W), deckMat)
+    deckMesh.position.set(PIER_MID_X, PIER_Y - 0.26, PIER_Z)
+    pierGroup.add(deckMesh)
+
+    // Weathered dark coastal timber curb & fascia beams along front/back deck edges
+    const darkTimberMat = new THREE.MeshStandardMaterial({
+      color: 0x352c28,
+      roughness: 0.88,
+      metalness: 0.04,
+    })
+    const fasciaGeo = new THREE.BoxGeometry(PIER_LEN + 0.3, 0.68, 0.42)
+    const frontFascia = new THREE.Mesh(fasciaGeo, darkTimberMat)
+    frontFascia.position.set(PIER_MID_X, PIER_Y - 0.42, PIER_Z + PIER_W * 0.5 + 0.08)
+    const backFascia = new THREE.Mesh(fasciaGeo, darkTimberMat)
+    backFascia.position.set(PIER_MID_X, PIER_Y - 0.42, PIER_Z - PIER_W * 0.5 - 0.08)
+    pierGroup.add(frontFascia, backFascia)
+
+    // Weathered timber pilings with mossy dark waterline bases (InstancedMesh)
+    const pilingTex = trackTex(makePilingWoodTexture())
+    const pilingMat = new THREE.MeshStandardMaterial({
+      map: pilingTex,
       roughness: 0.92,
       metalness: 0.02,
     })
-    const beachGeo = new THREE.PlaneGeometry(66, 175, 32, 36)
-    beachGeo.rotateX(-Math.PI / 2)
-    const bPos = beachGeo.attributes.position
-    for (let i = 0; i < bPos.count; i++) {
-      const lx = bPos.getX(i) // -33..+33
-      const lz = bPos.getZ(i)
-      const wx = lx - 40
-      const shoreCurve = -14.5 + Math.sin(lz * 0.11) * 3.5
-      const inland = shoreCurve - wx
-      let y = -1.8
-      if (inland > -3) {
-        y = THREE.MathUtils.smoothstep(inland, -3, 18) * 3.6 + Math.sin(lz * 0.09 + lx * 0.15) * 0.35
-      }
-      bPos.setY(i, y)
-    }
-    beachGeo.computeVertexNormals()
-    const beachMesh = new THREE.Mesh(beachGeo, sandMat)
-    beachMesh.position.set(-40, 0, 8)
-    scene.add(beachMesh)
+    const bentCount = 15
+    const rowsPerBent = 3
+    const pilingCount = bentCount * rowsPerBent
+    const pilingGeo = new THREE.CylinderGeometry(0.24, 0.28, 8.6, 8)
+    const pilingInst = new THREE.InstancedMesh(pilingGeo, pilingMat, pilingCount)
 
-    // Distant Santa Monica / Malibu coastal headland silhouette on far-left horizon
-    const headlandGeo = new THREE.PlaneGeometry(160, 42, 24, 6)
-    const hPos = headlandGeo.attributes.position
-    for (let i = 0; i < hPos.count; i++) {
-      const x = hPos.getX(i)
-      const y = hPos.getY(i)
-      if (y > 0) {
-        const t = (x + 80) / 160
-        const ridge =
-          Math.sin(t * Math.PI) * 18 +
-          Math.sin(t * 7.2) * 3.5 +
-          Math.cos(t * 13.0) * 1.8
-        hPos.setY(i, Math.max(0.5, ridge * (1 - t * 0.45)))
-      } else {
-        hPos.setY(i, -2)
-      }
-    }
-    headlandGeo.computeVertexNormals()
-    const headlandMat = new THREE.MeshStandardMaterial({
-      color: 0x26314f,
-      roughness: 0.95,
-      metalness: 0.0,
-    })
-    const headland = new THREE.Mesh(headlandGeo, headlandMat)
-    headland.position.set(-96, 1, -135)
-    headland.rotation.y = 0.34
-    scene.add(headland)
+    // Subtle shadowed longitudinal stringers & slender X-bracing underneath deck
+    const braceGeo = new THREE.BoxGeometry(0.14, 0.14, 1.0)
+    const braceInst = new THREE.InstancedMesh(braceGeo, darkTimberMat, bentCount * 2)
+    const capGeo = new THREE.BoxGeometry(0.36, 0.38, PIER_W + 0.4)
+    const capInst = new THREE.InstancedMesh(capGeo, darkTimberMat, bentCount)
 
-    // =========================================================================
-    // 5. SANTA MONICA PIER (WOODEN DECK, PILINGS, RAILINGS, STRING LIGHTS)
-    // =========================================================================
-    const pierGroup = new THREE.Group()
-    // Slight diagonal angle for cinematic Pixar 3/4 perspective
-    pierGroup.position.set(2, 0, 2)
-    pierGroup.rotation.y = 0.08
-    scene.add(pierGroup)
-
-    const PIER_Y = 5.2
-    const PIER_LEN = 74
-    const PIER_W = 14.5
-    const PIER_X0 = -36
-
-    const plankTex = trackTex(makePierPlankTexture())
-    const deckMat = new THREE.MeshStandardMaterial({
-      map: plankTex,
-      roughness: 0.84,
-      metalness: 0.04,
-    })
-    const darkWoodMat = new THREE.MeshStandardMaterial({
-      color: 0x8f6645,
-      roughness: 0.86,
-      metalness: 0.03,
-    })
-    const pilingMat = new THREE.MeshStandardMaterial({
-      color: 0x7e5a3e,
-      roughness: 0.88,
-      metalness: 0.02,
-    })
-
-    // Main wooden pier deck + beveled side timber fascia beams
-    const deckMesh = new THREE.Mesh(new THREE.BoxGeometry(PIER_LEN, 0.52, PIER_W), deckMat)
-    deckMesh.position.set(PIER_X0 + PIER_LEN / 2, PIER_Y, 0)
-    pierGroup.add(deckMesh)
-
-    const fasciaGeo = new THREE.BoxGeometry(PIER_LEN + 0.4, 0.72, 0.38)
-    for (const fz of [-PIER_W / 2 - 0.1, PIER_W / 2 + 0.1]) {
-      const beam = new THREE.Mesh(fasciaGeo, darkWoodMat)
-      beam.position.set(PIER_X0 + PIER_LEN / 2, PIER_Y - 0.18, fz)
-      pierGroup.add(beam)
-    }
-
-    // Instanced timber pilings + cross-braces
-    const pilingCols = 13
-    const pilingRows = 4
-    const totalPilings = pilingCols * pilingRows
-    const pilingGeo = new THREE.CylinderGeometry(0.28, 0.34, 7.6, 8)
-    const pilingInst = new THREE.InstancedMesh(pilingGeo, pilingMat, totalPilings)
-    const dummy = new THREE.Object3D()
     let pIdx = 0
-    for (let c = 0; c < pilingCols; c++) {
-      const px = PIER_X0 + 3 + (c / (pilingCols - 1)) * (PIER_LEN - 6)
-      for (let r = 0; r < pilingRows; r++) {
-        const pz = -PIER_W * 0.44 + (r / (pilingRows - 1)) * (PIER_W * 0.88)
-        dummy.position.set(px, PIER_Y - 4.0, pz)
-        dummy.rotation.set(0, 0, (r === 0 ? 0.04 : r === pilingRows - 1 ? -0.04 : 0))
+    let bIdx = 0
+    for (let i = 0; i < bentCount; i++) {
+      const x = PIER_START_X + 2.5 + (i / (bentCount - 1)) * (PIER_LEN - 4.5)
+      // Transverse timber pile cap beam under deck
+      dummy.position.set(x, PIER_Y - 0.72, PIER_Z)
+      dummy.rotation.set(0, 0, 0)
+      dummy.scale.set(1, 1, 1)
+      dummy.updateMatrix()
+      capInst.setMatrixAt(i, dummy.matrix)
+
+      const zOffsets = [-PIER_W * 0.44, 0, PIER_W * 0.44]
+      for (const dz of zOffsets) {
+        dummy.position.set(x, PIER_Y - 4.7, PIER_Z + dz)
+        dummy.rotation.set(0, (i + pIdx) * 0.7, 0)
         dummy.scale.set(1, 1, 1)
         dummy.updateMatrix()
         pilingInst.setMatrixAt(pIdx++, dummy.matrix)
       }
-    }
-    pilingInst.instanceMatrix.needsUpdate = true
-    pierGroup.add(pilingInst)
 
-    // Diagonal cross-braces along front-facing pilings (warm cedar timber)
-    const braceGeo = new THREE.BoxGeometry(0.22, 4.6, 0.20)
-    const braceInst = new THREE.InstancedMesh(braceGeo, darkWoodMat, (pilingCols - 1) * 2)
-    let bIdx = 0
-    for (let c = 0; c < pilingCols - 1; c++) {
-      const px = PIER_X0 + 3 + ((c + 0.5) / (pilingCols - 1)) * (PIER_LEN - 6)
+      // Slender dark diagonal bracing tucked beneath the front bay
       for (const dir of [-1, 1]) {
-        dummy.position.set(px, PIER_Y - 2.3, PIER_W * 0.44)
-        dummy.rotation.set(0, 0, dir * 0.72)
-        dummy.scale.set(1, 1, 1)
+        dummy.position.set(x, PIER_Y - 2.65, PIER_Z + PIER_W * 0.22)
+        dummy.rotation.set(dir * 0.56, 0, 0)
+        dummy.scale.set(1, 1, 5.9)
         dummy.updateMatrix()
         braceInst.setMatrixAt(bIdx++, dummy.matrix)
       }
     }
+    pilingInst.instanceMatrix.needsUpdate = true
+    capInst.instanceMatrix.needsUpdate = true
     braceInst.instanceMatrix.needsUpdate = true
-    pierGroup.add(braceInst)
+    pierGroup.add(pilingInst, capInst, braceInst)
 
-    // Pier railings, vintage lamp posts, and warm catenary string lights
-    const railMat = new THREE.MeshStandardMaterial({ color: 0xe9dec9, roughness: 0.7, metalness: 0.08 })
-    const postMat = new THREE.MeshStandardMaterial({ color: 0x1e384b, roughness: 0.45, metalness: 0.5 })
-    const railBarGeo = new THREE.BoxGeometry(PIER_LEN, 0.14, 0.14)
-    for (const rz of [-PIER_W / 2 + 0.25, PIER_W / 2 - 0.25]) {
-      const topRail = new THREE.Mesh(railBarGeo, railMat)
-      topRail.position.set(PIER_X0 + PIER_LEN / 2, PIER_Y + 1.18, rz)
-      const midRail = new THREE.Mesh(railBarGeo, railMat)
-      midRail.position.set(PIER_X0 + PIER_LEN / 2, PIER_Y + 0.68, rz)
-      pierGroup.add(topRail, midRail)
-    }
-
-    // Lamp posts + glowing globes + festoon string lights along front & back edges
-    const lampPostsCount = 10
-    const postGeo = new THREE.CylinderGeometry(0.08, 0.12, 3.6, 7)
-    const globeGeo = new THREE.SphereGeometry(0.28, 10, 8)
-    const globeMat = new THREE.MeshStandardMaterial({
-      color: 0xfff5d6,
-      emissive: 0xffb84d,
-      emissiveIntensity: 2.2,
-      roughness: 0.2,
-    })
-    const lampHalos: THREE.Sprite[] = []
-    const bulbPositions: THREE.Vector3[] = []
-
-    for (const rz of [PIER_W / 2 - 0.35, -PIER_W / 2 + 0.35]) {
-      for (let i = 0; i < lampPostsCount; i++) {
-        const px = PIER_X0 + 4 + (i / (lampPostsCount - 1)) * (PIER_LEN - 8)
-        const post = new THREE.Mesh(postGeo, postMat)
-        post.position.set(px, PIER_Y + 2.0, rz)
-        pierGroup.add(post)
-
-        const globe = new THREE.Mesh(globeGeo, globeMat)
-        globe.position.set(px, PIER_Y + 3.9, rz)
-        pierGroup.add(globe)
-
-        if (rz > 0 || i % 2 === 0) {
-          const halo = new THREE.Sprite(
-            new THREE.SpriteMaterial({
-              map: warmGlowTex,
-              transparent: true,
-              opacity: 0.72,
-              depthWrite: false,
-              blending: THREE.AdditiveBlending,
-            }),
-          )
-          halo.position.set(px, PIER_Y + 3.9, rz)
-          halo.scale.set(3.2, 3.2, 1)
-          pierGroup.add(halo)
-          lampHalos.push(halo)
-        }
-
-        // Catenary string light bulbs to next post
-        if (i < lampPostsCount - 1) {
-          const nextX = PIER_X0 + 4 + ((i + 1) / (lampPostsCount - 1)) * (PIER_LEN - 8)
-          const bulbsPerSpan = 6
-          for (let b = 1; b < bulbsPerSpan; b++) {
-            const u = b / bulbsPerSpan
-            const bx = THREE.MathUtils.lerp(px, nextX, u)
-            const sag = Math.sin(u * Math.PI) * 0.78
-            bulbPositions.push(new THREE.Vector3(bx, PIER_Y + 3.55 - sag, rz))
-          }
-        }
-      }
-    }
-
-    const stringBulbMat = new THREE.MeshBasicMaterial({ color: 0xffe49e })
-    const stringBulbInst = new THREE.InstancedMesh(
-      new THREE.SphereGeometry(0.11, 6, 5),
-      stringBulbMat,
-      bulbPositions.length,
-    )
-    bulbPositions.forEach((bp, idx) => {
-      dummy.position.copy(bp)
+    // Boardwalk front timber railings (InstancedMesh posts + continuous top/mid rails)
+    const postCount = 34
+    const postGeo = new THREE.BoxGeometry(0.14, 1.15, 0.14)
+    const postInst = new THREE.InstancedMesh(postGeo, darkTimberMat, postCount)
+    for (let i = 0; i < postCount; i++) {
+      const x = PIER_START_X + 1.0 + (i / (postCount - 1)) * (PIER_LEN - 2.0)
+      dummy.position.set(x, PIER_Y + 0.58, PIER_Z + PIER_W * 0.5 - 0.12)
       dummy.rotation.set(0, 0, 0)
       dummy.scale.set(1, 1, 1)
       dummy.updateMatrix()
-      stringBulbInst.setMatrixAt(idx, dummy.matrix)
-    })
-    stringBulbInst.instanceMatrix.needsUpdate = true
-    pierGroup.add(stringBulbInst)
+      postInst.setMatrixAt(i, dummy.matrix)
+    }
+    postInst.instanceMatrix.needsUpdate = true
+    pierGroup.add(postInst)
+
+    const topRail = new THREE.Mesh(new THREE.BoxGeometry(PIER_LEN - 1.5, 0.11, 0.18), darkTimberMat)
+    topRail.position.set(PIER_MID_X, PIER_Y + 1.14, PIER_Z + PIER_W * 0.5 - 0.12)
+    const midRail = new THREE.Mesh(new THREE.BoxGeometry(PIER_LEN - 1.5, 0.08, 0.12), darkTimberMat)
+    midRail.position.set(PIER_MID_X, PIER_Y + 0.62, PIER_Z + PIER_W * 0.5 - 0.12)
+    pierGroup.add(topRail, midRail)
 
     // =========================================================================
-    // 6. ICONIC ARCHED "SANTA MONICA" PIER ENTRANCE SIGN (LEFT WING)
+    // 7. ARCHITECTURALLY FAITHFUL ARCHED "SANTA MONICA" NEON PIER SIGN
     // =========================================================================
     const signGroup = new THREE.Group()
-    signGroup.position.set(-17.8, PIER_Y + 0.25, 0)
-    signGroup.rotation.y = Math.PI * 0.14
-    signGroup.scale.setScalar(0.92)
+    signGroup.position.set(-13.2, PIER_Y, PIER_Z + 0.4)
+    signGroup.rotation.y = 0.26
     pierGroup.add(signGroup)
 
-    const pillarMat = new THREE.MeshStandardMaterial({ color: 0xf4ede0, roughness: 0.55, metalness: 0.1 })
-    const pillarTrimMat = new THREE.MeshStandardMaterial({ color: 0x0f5e8a, roughness: 0.45, metalness: 0.2 })
-    for (const sx of [-5.2, 5.2]) {
-      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 6.2, 10), pillarMat)
-      col.position.set(sx, 3.1, 0)
-      const base = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.85, 1.1), pillarTrimMat)
-      base.position.set(sx, 0.42, 0)
-      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), pillarTrimMat)
-      cap.position.set(sx, 6.3, 0)
-      signGroup.add(col, base, cap)
+    const steelMat = new THREE.MeshStandardMaterial({
+      color: 0x1b2330,
+      metalness: 0.78,
+      roughness: 0.34,
+    })
+
+    // Slender dark steel structural pylon legs framing the boardwalk
+    const pylonGeo = new THREE.CylinderGeometry(0.14, 0.18, 6.2, 8)
+    for (const sx of [-4.6, 4.6]) {
+      const pylon = new THREE.Mesh(pylonGeo, steelMat)
+      pylon.position.set(sx, 3.1, 0)
+      signGroup.add(pylon)
+      // Base pedestal collar
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 0.55, 8), steelMat)
+      base.position.set(sx, 0.28, 0)
+      signGroup.add(base)
     }
 
-    const signTextures = makeSantaMonicaSignTextures()
-    trackTex(signTextures.map)
-    trackTex(signTextures.emissiveMap)
+    const { map: signMap, emissiveMap: signEmissive } = makeSantaMonicaSignTextures()
+    trackTex(signMap)
+    trackTex(signEmissive)
     const signBoardMat = new THREE.MeshStandardMaterial({
-      map: signTextures.map,
-      emissiveMap: signTextures.emissiveMap,
-      emissive: new THREE.Color(0xffdfa0),
-      emissiveIntensity: 1.65,
+      map: signMap,
+      emissiveMap: signEmissive,
+      emissive: new THREE.Color(0xfff4d4),
+      emissiveIntensity: 1.85,
       transparent: true,
-      alphaTest: 0.08,
+      alphaTest: 0.15,
+      roughness: 0.38,
+      metalness: 0.18,
       side: THREE.DoubleSide,
-      roughness: 0.35,
     })
-    const signPlane = new THREE.Mesh(new THREE.PlaneGeometry(11.6, 4.35), signBoardMat)
-    signPlane.position.set(0, 7.6, 0)
-    signGroup.add(signPlane)
-
-    const signHalo = new THREE.Sprite(
-      new THREE.SpriteMaterial({
-        map: warmGlowTex,
-        transparent: true,
-        opacity: 0.55,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-      }),
-    )
-    signHalo.position.set(0, 7.6, 0.4)
-    signHalo.scale.set(14.5, 6.2, 1)
-    signGroup.add(signHalo)
-    lampHalos.push(signHalo)
+    const signBoard = new THREE.Mesh(new THREE.PlaneGeometry(10.6, 4.0), signBoardMat)
+    signBoard.position.set(0, 6.95, 0)
+    signGroup.add(signBoard)
 
     // =========================================================================
-    // 7. COZY COLORFUL PIXAR CARNIVAL BOOTHS & BOARDWALK PAVILION
+    // 8. AUTHENTIC SILHOUETTE-RICH SEASIDE PAVILIONS (LOOFF HIPPODROME & ARCADE)
     // =========================================================================
-    const boothSpecs = [
-      { x: -9.4, z: -3.9, w: 5.2, h: 3.4, d: 3.5, c1: '#e63946', c2: '#ffd166', label: 'ARCADE & PRIZES' },
-      { x: -2.9, z: -4.1, w: 4.8, h: 3.1, d: 3.4, c1: '#0ea5a4', c2: '#fde047', label: 'CHURROS · ICE CREAM' },
-      { x: 3.5, z: -4.0, w: 5.0, h: 3.3, d: 3.5, c1: '#f97316', c2: '#fff1b8', label: 'PACIFIC GAMES' },
+    const pavilionEmissiveMats: THREE.MeshStandardMaterial[] = []
+    const roofSlateMat = new THREE.MeshStandardMaterial({ color: 0x262c3a, roughness: 0.76, metalness: 0.12 })
+    const roofTerraMat = new THREE.MeshStandardMaterial({ color: 0x7c3e32, roughness: 0.78, metalness: 0.08 })
+    const trimCreamMat = new THREE.MeshStandardMaterial({ color: 0xd8cbb8, roughness: 0.75 })
+    const awningTexRed = trackTex(makeCoastalAwningTexture('#9e3c32', '#efe4cf'))
+    const awningTexTeal = trackTex(makeCoastalAwningTexture('#235466', '#efe4cf'))
+    const awningMatRed = new THREE.MeshStandardMaterial({ map: awningTexRed, roughness: 0.85, side: THREE.DoubleSide })
+    const awningMatTeal = new THREE.MeshStandardMaterial({ map: awningTexTeal, roughness: 0.85, side: THREE.DoubleSide })
+
+    // 8A. Historic Looff Hippodrome / Carousel Pavilion (warm stucco, hipped roof + glowing cupola turret!)
+    {
+      const g = new THREE.Group()
+      g.position.set(-2.6, PIER_Y, PIER_Z - 3.3)
+      pierGroup.add(g)
+
+      const { map, emissiveMap } = makeSeasidePavilionTextures('#cbbba6', '#4a3d38', 4, 2101)
+      trackTex(map)
+      trackTex(emissiveMap)
+      const frontMat = new THREE.MeshStandardMaterial({
+        map,
+        emissiveMap,
+        emissive: new THREE.Color(0xffc978),
+        emissiveIntensity: 1.45,
+        roughness: 0.78,
+      })
+      pavilionEmissiveMats.push(frontMat)
+      const sideMat = new THREE.MeshStandardMaterial({ color: 0x9b8c7c, roughness: 0.85 })
+
+      const body = new THREE.Mesh(new THREE.BoxGeometry(9.6, 4.4, 4.8), [
+        sideMat,
+        sideMat,
+        roofSlateMat,
+        sideMat,
+        frontMat,
+        sideMat,
+      ])
+      body.position.y = 2.2
+      g.add(body)
+
+      // Architectural hipped roof with overhanging eaves
+      const hipRoof = new THREE.Mesh(new THREE.ConeGeometry(7.2, 2.5, 4), roofTerraMat)
+      hipRoof.rotation.y = Math.PI / 4
+      hipRoof.scale.set(1.06, 1.0, 0.58)
+      hipRoof.position.y = 5.55
+      g.add(hipRoof)
+
+      // Octagonal Carousel Cupola Lantern Turret at peak
+      const cupolaGlassMat = new THREE.MeshStandardMaterial({
+        color: 0xffe4a8,
+        emissive: new THREE.Color(0xffbe5c),
+        emissiveIntensity: 1.6,
+        roughness: 0.3,
+      })
+      pavilionEmissiveMats.push(cupolaGlassMat)
+      const cupolaBody = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.22, 1.35, 8), cupolaGlassMat)
+      cupolaBody.position.y = 6.95
+      const cupolaRoof = new THREE.Mesh(new THREE.ConeGeometry(1.5, 1.35, 8), roofSlateMat)
+      cupolaRoof.position.y = 8.25
+      const finial = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.05, 1.1, 6), steelMat)
+      finial.position.y = 9.2
+      g.add(cupolaBody, cupolaRoof, finial)
+
+      // Softly angled striped seaside canvas awning
+      const awning = new THREE.Mesh(new THREE.PlaneGeometry(8.8, 1.6), awningMatRed)
+      awning.position.set(0, 3.15, 3.05)
+      awning.rotation.x = -0.92
+      g.add(awning)
+    }
+
+    // 8B. Seaside Arcade & Boardwalk Shops (2 stepped coastal silhouettes with pitched roofs)
+    const shopSpecs: Array<{
+      x: number
+      w: number
+      h: number
+      d: number
+      wall: string
+      trim: string
+      bays: number
+      seed: number
+      awningMat: THREE.Material
+      roofMat: THREE.Material
+    }> = [
+      {
+        x: 6.4,
+        w: 6.8,
+        h: 3.85,
+        d: 4.4,
+        wall: '#9aa8b0',
+        trim: '#2c3844',
+        bays: 3,
+        seed: 2202,
+        awningMat: awningMatTeal,
+        roofMat: roofSlateMat,
+      },
+      {
+        x: 12.6,
+        w: 4.8,
+        h: 3.35,
+        d: 4.0,
+        wall: '#c8b49c',
+        trim: '#4a352c',
+        bays: 2,
+        seed: 2303,
+        awningMat: awningMatRed,
+        roofMat: roofTerraMat,
+      },
     ]
-    const boothEmissiveMats: THREE.MeshStandardMaterial[] = []
 
-    for (const bs of boothSpecs) {
-      const bg = new THREE.Group()
-      bg.position.set(bs.x, PIER_Y + 0.25, bs.z)
+    for (const sp of shopSpecs) {
+      const g = new THREE.Group()
+      g.position.set(sp.x, PIER_Y, PIER_Z - 3.45)
+      pierGroup.add(g)
 
-      const bt = makeBoothTextures(bs.c1, bs.c2, bs.label)
-      trackTex(bt.map)
-      trackTex(bt.emissiveMap)
-      const wallMat = new THREE.MeshStandardMaterial({
-        map: bt.map,
-        emissiveMap: bt.emissiveMap,
-        emissive: new THREE.Color(0xffcc66),
-        emissiveIntensity: 1.35,
-        roughness: 0.55,
+      const { map, emissiveMap } = makeSeasidePavilionTextures(sp.wall, sp.trim, sp.bays, sp.seed)
+      trackTex(map)
+      trackTex(emissiveMap)
+      const frontMat = new THREE.MeshStandardMaterial({
+        map,
+        emissiveMap,
+        emissive: new THREE.Color(0xffc978),
+        emissiveIntensity: 1.4,
+        roughness: 0.78,
       })
-      boothEmissiveMats.push(wallMat)
+      pavilionEmissiveMats.push(frontMat)
+      const sideMat = new THREE.MeshStandardMaterial({ color: sp.wall, roughness: 0.86 })
 
-      const body = new THREE.Mesh(new THREE.BoxGeometry(bs.w, bs.h, bs.d), wallMat)
-      body.position.y = bs.h / 2
-      bg.add(body)
+      const body = new THREE.Mesh(new THREE.BoxGeometry(sp.w, sp.h, sp.d), [
+        sideMat,
+        sideMat,
+        sp.roofMat,
+        sideMat,
+        frontMat,
+        sideMat,
+      ])
+      body.position.y = sp.h * 0.5
+      g.add(body)
 
-      // Striped Pixar scalloped awning positioned cleanly below the marquee sign
-      const awningTex = trackTex(makeAwningTexture(bs.c1, '#fff8eb'))
-      const awningMat = new THREE.MeshStandardMaterial({ map: awningTex, roughness: 0.65 })
-      const awning = new THREE.Mesh(new THREE.BoxGeometry(bs.w + 0.36, 0.22, 1.35), awningMat)
-      awning.position.set(0, bs.h - 0.92, bs.d / 2 + 0.42)
-      awning.rotation.x = 0.36
-      bg.add(awning)
-
-      // Crisp raised marquee signboard mounted cleanly ABOVE the awning & below the roof peak
-      const st = makeBoothSignTextures(bs.c1, bs.c2, bs.label)
-      trackTex(st.map)
-      trackTex(st.emissiveMap)
-      const signMat = new THREE.MeshStandardMaterial({
-        map: st.map,
-        emissiveMap: st.emissiveMap,
-        emissive: new THREE.Color(0xffda7a),
-        emissiveIntensity: 1.35,
-        roughness: 0.42,
-      })
-      boothEmissiveMats.push(signMat)
-      const marquee = new THREE.Mesh(new THREE.BoxGeometry(bs.w + 0.12, 0.92, 0.24), signMat)
-      marquee.position.set(0, bs.h + 0.14, bs.d / 2 + 0.18)
-      bg.add(marquee)
-
-      // Pitched carnival roof + pennant finial
-      const roof = new THREE.Mesh(
-        new THREE.ConeGeometry(Math.max(bs.w, bs.d) * 0.64, 1.55, 4),
-        new THREE.MeshStandardMaterial({ color: bs.c1, roughness: 0.55 }),
-      )
-      roof.position.y = bs.h + 0.88
+      // Crisp overhanging pitched gable/hipped roof
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(sp.w * 0.74, 1.75, 4), sp.roofMat)
       roof.rotation.y = Math.PI / 4
-      bg.add(roof)
+      roof.scale.set(1.06, 1.0, (sp.d / sp.w) * 1.15)
+      roof.position.y = sp.h + 0.85
+      g.add(roof)
 
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.2, 6), railMat)
-      pole.position.y = bs.h + 1.95
-      const flag = new THREE.Mesh(
-        new THREE.ConeGeometry(0.28, 0.85, 3),
-        new THREE.MeshStandardMaterial({ color: bs.c2, roughness: 0.5 }),
-      )
-      flag.position.set(0.38, bs.h + 2.35, 0)
-      flag.rotation.z = -Math.PI / 2
-      bg.add(pole, flag)
+      // Subtle cornice fascia strip
+      const cornice = new THREE.Mesh(new THREE.BoxGeometry(sp.w + 0.25, 0.22, sp.d + 0.25), trimCreamMat)
+      cornice.position.y = sp.h - 0.04
+      g.add(cornice)
 
-      pierGroup.add(bg)
+      // Coastal striped awning
+      const awning = new THREE.Mesh(new THREE.PlaneGeometry(sp.w * 0.88, 1.35), sp.awningMat)
+      awning.position.set(0, sp.h * 0.68, sp.d * 0.5 + 0.52)
+      awning.rotation.x = -0.95
+      g.add(awning)
     }
 
     // =========================================================================
-    // 8. STYLIZED WEST COASTER ROLLER COASTER TRACK + GLIDING MINI TRAIN
+    // 9. VINTAGE DOUBLE-GLOBE PIER LAMPS & CATENARY EDISON STRING LIGHTS
     // =========================================================================
-    const coasterPts = [
-      new THREE.Vector3(-4, PIER_Y + 2.6, -5.8),
-      new THREE.Vector3(2, PIER_Y + 6.8, -6.4),
-      new THREE.Vector3(8, PIER_Y + 3.4, -5.5),
-      new THREE.Vector3(14, PIER_Y + 8.6, -6.2),
-      new THREE.Vector3(21, PIER_Y + 4.0, -5.8),
-      new THREE.Vector3(28, PIER_Y + 7.2, -5.0),
-      new THREE.Vector3(33, PIER_Y + 3.2, -3.2),
-      new THREE.Vector3(30, PIER_Y + 2.4, -1.6),
-      new THREE.Vector3(16, PIER_Y + 2.6, -2.5),
-      new THREE.Vector3(4, PIER_Y + 2.4, -3.0),
-      new THREE.Vector3(-4, PIER_Y + 2.6, -5.8),
-    ]
-    const coasterCurve = new THREE.CatmullRomCurve3(coasterPts, true)
-    const trackMat = new THREE.MeshStandardMaterial({
-      color: 0xfacc15,
-      emissive: 0xd97706,
-      emissiveIntensity: 0.25,
-      roughness: 0.35,
-      metalness: 0.45,
+    const lampXs = [-21.5, -16.5, -7.8, 1.8, 10.2, 16.5, 31.5, 38.5, 44.5]
+    const lampPoleInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.055, 0.085, 3.6, 6), steelMat, lampXs.length)
+    const globeMat = new THREE.MeshStandardMaterial({
+      color: 0xfff4d6,
+      emissive: new THREE.Color(0xffbe5c),
+      emissiveIntensity: 2.2,
+      roughness: 0.2,
     })
-    const coasterTube = new THREE.Mesh(new THREE.TubeGeometry(coasterCurve, 72, 0.2, 7, true), trackMat)
-    pierGroup.add(coasterTube)
+    const globeInst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.2, 10, 8), globeMat, lampXs.length * 2)
+    const lampHaloPositions: number[] = []
 
-    // Coaster vertical support columns
-    const coasterSupMat = new THREE.MeshStandardMaterial({ color: 0xe11d48, roughness: 0.5, metalness: 0.3 })
-    const supSamples = 16
-    for (let i = 0; i < supSamples; i++) {
-      const pt = coasterCurve.getPoint(i / supSamples)
-      const h = Math.max(0.5, pt.y - PIER_Y)
-      const sup = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, h, 6), coasterSupMat)
-      sup.position.set(pt.x, PIER_Y + h / 2, pt.z)
-      pierGroup.add(sup)
+    lampXs.forEach((lx, i) => {
+      const lz = PIER_Z + PIER_W * 0.5 - 0.55
+      dummy.position.set(lx, PIER_Y + 1.8, lz)
+      dummy.rotation.set(0, 0, 0)
+      dummy.scale.set(1, 1, 1)
+      dummy.updateMatrix()
+      lampPoleInst.setMatrixAt(i, dummy.matrix)
+
+      for (const side of [-1, 1]) {
+        const gx = lx + side * 0.28
+        const gy = PIER_Y + 3.65
+        dummy.position.set(gx, gy, lz)
+        dummy.updateMatrix()
+        globeInst.setMatrixAt(i * 2 + (side === -1 ? 0 : 1), dummy.matrix)
+      }
+      lampHaloPositions.push(lx, PIER_Y + 3.65, lz)
+    })
+    lampPoleInst.instanceMatrix.needsUpdate = true
+    globeInst.instanceMatrix.needsUpdate = true
+    pierGroup.add(lampPoleInst, globeInst)
+
+    // Catenary Edison string lights draped gracefully along the boardwalk
+    const stringSpans: Array<[THREE.Vector3, THREE.Vector3]> = [
+      [new THREE.Vector3(-16.5, PIER_Y + 3.55, PIER_Z + 5.7), new THREE.Vector3(-7.8, PIER_Y + 3.55, PIER_Z + 5.7)],
+      [new THREE.Vector3(-7.8, PIER_Y + 3.55, PIER_Z + 5.7), new THREE.Vector3(1.8, PIER_Y + 3.55, PIER_Z + 5.7)],
+      [new THREE.Vector3(1.8, PIER_Y + 3.55, PIER_Z + 5.7), new THREE.Vector3(10.2, PIER_Y + 3.55, PIER_Z + 5.7)],
+      [new THREE.Vector3(10.2, PIER_Y + 3.55, PIER_Z + 5.7), new THREE.Vector3(16.5, PIER_Y + 3.55, PIER_Z + 5.7)],
+      // Diagonal overhead boardwalk festoons
+      [new THREE.Vector3(-7.8, PIER_Y + 3.6, PIER_Z + 5.7), new THREE.Vector3(-2.6, PIER_Y + 4.3, PIER_Z - 0.8)],
+      [new THREE.Vector3(1.8, PIER_Y + 3.6, PIER_Z + 5.7), new THREE.Vector3(6.4, PIER_Y + 3.9, PIER_Z - 1.1)],
+    ]
+    const wireVerts: number[] = []
+    const edisonPositions: number[] = []
+    const bulbsPerSpan = 10
+    for (const [a, b] of stringSpans) {
+      const segs = 14
+      for (let s = 0; s < segs; s++) {
+        const t0 = s / segs
+        const t1 = (s + 1) / segs
+        const p0 = new THREE.Vector3().lerpVectors(a, b, t0)
+        const p1 = new THREE.Vector3().lerpVectors(a, b, t1)
+        p0.y -= Math.sin(t0 * Math.PI) * 0.72
+        p1.y -= Math.sin(t1 * Math.PI) * 0.72
+        wireVerts.push(p0.x, p0.y, p0.z, p1.x, p1.y, p1.z)
+      }
+      for (let k = 1; k < bulbsPerSpan; k++) {
+        const t = k / bulbsPerSpan
+        const p = new THREE.Vector3().lerpVectors(a, b, t)
+        p.y -= Math.sin(t * Math.PI) * 0.72 + 0.06
+        edisonPositions.push(p.x, p.y, p.z)
+      }
+    }
+    const wireGeo = new THREE.BufferGeometry()
+    wireGeo.setAttribute('position', new THREE.Float32BufferAttribute(wireVerts, 3))
+    pierGroup.add(new THREE.LineSegments(wireGeo, new THREE.LineBasicMaterial({ color: 0x1e2028 })))
+
+    // Combine pier lamp halos + Edison bulb bokeh points into 1 custom additive Points shader!
+    const allHaloPos = new Float32Array(lampHaloPositions.length + edisonPositions.length)
+    const allHaloSize = new Float32Array((lampHaloPositions.length + edisonPositions.length) / 3)
+    const lampCount = lampHaloPositions.length / 3
+    allHaloPos.set(lampHaloPositions, 0)
+    allHaloPos.set(edisonPositions, lampHaloPositions.length)
+    for (let i = 0; i < allHaloSize.length; i++) {
+      allHaloSize[i] = i < lampCount ? 3.8 : 1.05
+    }
+    const pierGlowGeo = new THREE.BufferGeometry()
+    pierGlowGeo.setAttribute('position', new THREE.BufferAttribute(allHaloPos, 3))
+    pierGlowGeo.setAttribute('aSize', new THREE.BufferAttribute(allHaloSize, 1))
+    const pierGlowUniforms = {
+      uOpacity: { value: THEMES.night.lightsOn },
+      uPixelRatio: { value: renderer.getPixelRatio() },
+    }
+    const pierGlowMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      uniforms: pierGlowUniforms,
+      vertexShader: `
+        attribute float aSize;
+        uniform float uPixelRatio;
+        varying float vIsLamp;
+        void main() {
+          vIsLamp = step(2.0, aSize);
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          gl_PointSize = clamp(aSize * 155.0 * uPixelRatio / max(1.0, -mv.z), 2.0, 56.0);
+          gl_Position = projectionMatrix * mv;
+        }
+      `,
+      fragmentShader: `
+        uniform float uOpacity;
+        varying float vIsLamp;
+        void main() {
+          float d = length(gl_PointCoord - 0.5) * 2.0;
+          if (d > 1.0) discard;
+          float core = exp(-d * d * 12.0);
+          float halo = exp(-d * d * 3.0) * (vIsLamp > 0.5 ? 0.52 : 0.42);
+          vec3 col = mix(vec3(1.0, 0.72, 0.36), vec3(1.0, 0.96, 0.84), core);
+          gl_FragColor = vec4(col, (core * 0.95 + halo) * uOpacity);
+        }
+      `,
+    })
+    pierGroup.add(new THREE.Points(pierGlowGeo, pierGlowMat))
+
+    // =========================================================================
+    // 10. ARCHITECTURAL-GRADE PACIFIC PARK FERRIS WHEEL
+    // =========================================================================
+    const wheelGroup = new THREE.Group()
+    wheelGroup.position.set(23.5, PIER_Y, PIER_Z - 0.5)
+    wheelGroup.rotation.y = -0.16
+    pierGroup.add(wheelGroup)
+
+    const HUB_Y = 15.6
+    const WHEEL_R = 13.6
+    const WHEEL_DEPTH = 0.82
+    const SPOKE_COUNT = 20
+
+    // Slender structural A-frame legs with crisp cross-ties & diagonal X-bracing
+    const legGeo = new THREE.CylinderGeometry(0.17, 0.24, 17.6, 8)
+    const aFrameGroup = new THREE.Group()
+    wheelGroup.add(aFrameGroup)
+
+    const legConfigs: Array<[number, number, number]> = [
+      [-4.6, 1.55, 0.275],
+      [4.6, 1.55, -0.275],
+      [-4.6, -1.55, 0.275],
+      [4.6, -1.55, -0.275],
+    ]
+    for (const [bx, bz, tiltZ] of legConfigs) {
+      const leg = new THREE.Mesh(legGeo, steelMat)
+      leg.position.set(bx * 0.5, HUB_Y * 0.5, bz)
+      leg.rotation.z = tiltZ
+      aFrameGroup.add(leg)
+    }
+    // Horizontal A-frame tie beams
+    for (const ty of [4.2, 9.2]) {
+      const span = THREE.MathUtils.lerp(8.6, 1.4, ty / HUB_Y)
+      for (const bz of [-1.55, 1.55]) {
+        const tie = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, span, 6), steelMat)
+        tie.rotation.z = Math.PI / 2
+        tie.position.set(0, ty, bz)
+        aFrameGroup.add(tie)
+      }
     }
 
-    // Cute glowing 3-car coaster train
+    // Central rotating wheel assembly
+    const wheelSpinner = new THREE.Group()
+    wheelSpinner.position.set(0, HUB_Y, 0)
+    wheelGroup.add(wheelSpinner)
+
+    // Ultra-fine concentric dual-plane steel truss rims (NO thick plastic pipes!)
+    const rimSpecs: Array<[number, number]> = [
+      [WHEEL_R, 0.095],
+      [WHEEL_R - 0.55, 0.072],
+      [WHEEL_R * 0.72, 0.068],
+      [WHEEL_R * 0.42, 0.058],
+    ]
+    for (const [rad, tube] of rimSpecs) {
+      const tGeo = new THREE.TorusGeometry(rad, tube, 8, 64)
+      for (const zSign of [-1, 1]) {
+        const rim = new THREE.Mesh(tGeo, steelMat)
+        rim.position.z = zSign * WHEEL_DEPTH
+        wheelSpinner.add(rim)
+      }
+    }
+
+    // Instanced ultra-fine radial spokes + diagonal truss web struts + cross-ties (1 draw call!)
+    const rodCount = SPOKE_COUNT * 2 + SPOKE_COUNT * 2 + SPOKE_COUNT * 2
+    const rodGeo = new THREE.CylinderGeometry(0.042, 0.042, 1.0, 5)
+    const rodInst = new THREE.InstancedMesh(rodGeo, steelMat, rodCount)
+    let rIdx = 0
+    const pA = new THREE.Vector3()
+    const pB = new THREE.Vector3()
+    const dirV = new THREE.Vector3()
+    const upY = new THREE.Vector3(0, 1, 0)
+    const quat = new THREE.Quaternion()
+
+    const placeRod = (a: THREE.Vector3, b: THREE.Vector3, thickness = 1.0) => {
+      dirV.subVectors(b, a)
+      const len = dirV.length()
+      dummy.position.addVectors(a, b).multiplyScalar(0.5)
+      quat.setFromUnitVectors(upY, dirV.normalize())
+      dummy.quaternion.copy(quat)
+      dummy.scale.set(thickness, len, thickness)
+      dummy.updateMatrix()
+      rodInst.setMatrixAt(rIdx++, dummy.matrix)
+    }
+
+    for (let i = 0; i < SPOKE_COUNT; i++) {
+      const a0 = (i / SPOKE_COUNT) * Math.PI * 2
+      const a1 = ((i + 1) / SPOKE_COUNT) * Math.PI * 2
+      const c0 = Math.cos(a0)
+      const s0 = Math.sin(a0)
+      const c1 = Math.cos(a1)
+      const s1 = Math.sin(a1)
+
+      // Front & back radial tension spokes
+      for (const zSign of [-1, 1]) {
+        pA.set(c0 * 1.1, s0 * 1.1, zSign * WHEEL_DEPTH)
+        pB.set(c0 * WHEEL_R, s0 * WHEEL_R, zSign * WHEEL_DEPTH)
+        placeRod(pA, pB, 0.95)
+      }
+      // Cross-laced truss diagonals between outer & inner rim
+      pA.set(c0 * (WHEEL_R - 0.55), s0 * (WHEEL_R - 0.55), WHEEL_DEPTH)
+      pB.set(c1 * WHEEL_R, s1 * WHEEL_R, -WHEEL_DEPTH)
+      placeRod(pA, pB, 0.72)
+
+      pA.set(c0 * WHEEL_R, s0 * WHEEL_R, WHEEL_DEPTH)
+      pB.set(c1 * (WHEEL_R - 0.55), s1 * (WHEEL_R - 0.55), -WHEEL_DEPTH)
+      placeRod(pA, pB, 0.72)
+
+      // Transverse axle pins at gondola mount & mid-rim
+      pA.set(c0 * WHEEL_R, s0 * WHEEL_R, -WHEEL_DEPTH)
+      pB.set(c0 * WHEEL_R, s0 * WHEEL_R, WHEEL_DEPTH)
+      placeRod(pA, pB, 1.15)
+
+      pA.set(c0 * WHEEL_R * 0.72, s0 * WHEEL_R * 0.72, -WHEEL_DEPTH)
+      pB.set(c0 * WHEEL_R * 0.72, s0 * WHEEL_R * 0.72, WHEEL_DEPTH)
+      placeRod(pA, pB, 0.82)
+    }
+    rodInst.instanceMatrix.needsUpdate = true
+    wheelSpinner.add(rodInst)
+
+    // Refined architectural hub housing with warm glowing concentric ring
+    const hubDrum = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.45, 3.3, 18), steelMat)
+    hubDrum.rotation.x = Math.PI / 2
+    wheelSpinner.add(hubDrum)
+
+    const hubRingMat = new THREE.MeshStandardMaterial({
+      color: 0xfff2cc,
+      emissive: new THREE.Color(0xffbd59),
+      emissiveIntensity: 1.85,
+      roughness: 0.25,
+    })
+    const hubRing = new THREE.Mesh(new THREE.TorusGeometry(1.12, 0.12, 8, 28), hubRingMat)
+    hubRing.position.z = 1.68
+    wheelSpinner.add(hubRing)
+
+    // 20 sleek glass-and-steel gondolas (4 InstancedMeshes = 4 draw calls total!)
+    const gondolaBodyMat = new THREE.MeshStandardMaterial({
+      color: 0x263447,
+      metalness: 0.62,
+      roughness: 0.32,
+    })
+    const gondolaCanopyMat = new THREE.MeshStandardMaterial({
+      color: 0xebe4d8,
+      roughness: 0.55,
+      metalness: 0.15,
+    })
+    const gondolaWindowMat = new THREE.MeshStandardMaterial({
+      color: 0xffefc4,
+      emissive: new THREE.Color(0xffb85c),
+      emissiveIntensity: 1.45,
+      roughness: 0.2,
+    })
+    const gHangerInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.032, 0.032, 0.75, 5), steelMat, SPOKE_COUNT)
+    const gCanopyInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.42, 0.62, 0.24, 10), gondolaCanopyMat, SPOKE_COUNT)
+    const gWindowInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.56, 0.52, 0.56, 10), gondolaWindowMat, SPOKE_COUNT)
+    const gBodyInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.54, 0.36, 0.58, 10), gondolaBodyMat, SPOKE_COUNT)
+    // Add gondolas directly to wheelGroup (positioned around hub in tick so they stay effortlessly upright!)
+    wheelGroup.add(gHangerInst, gCanopyInst, gWindowInst, gBodyInst)
+
+    // 320 delicate pinpoint incandescent/LED bokeh lights on the Ferris wheel (1 GLSL Points draw call!)
+    const SPOKE_LEDS = 11
+    const RIM_LEDS = 100
+    const LED_TOTAL = SPOKE_COUNT * SPOKE_LEDS + RIM_LEDS
+    const ledPos = new Float32Array(LED_TOTAL * 3)
+    const ledCol = new Float32Array(LED_TOTAL * 3)
+    const ledMeta: Array<{ spoke: number; ring: number; isRim: boolean }> = []
+    let lIdx = 0
+    for (let s = 0; s < SPOKE_COUNT; s++) {
+      const ang = (s / SPOKE_COUNT) * Math.PI * 2
+      for (let r = 0; r < SPOKE_LEDS; r++) {
+        const rad = THREE.MathUtils.lerp(2.2, WHEEL_R - 0.55, r / (SPOKE_LEDS - 1))
+        ledPos[lIdx * 3] = Math.cos(ang) * rad
+        ledPos[lIdx * 3 + 1] = Math.sin(ang) * rad
+        ledPos[lIdx * 3 + 2] = WHEEL_DEPTH + 0.08
+        ledMeta.push({ spoke: s, ring: r, isRim: false })
+        lIdx++
+      }
+    }
+    for (let k = 0; k < RIM_LEDS; k++) {
+      const ang = (k / RIM_LEDS) * Math.PI * 2
+      ledPos[lIdx * 3] = Math.cos(ang) * WHEEL_R
+      ledPos[lIdx * 3 + 1] = Math.sin(ang) * WHEEL_R
+      ledPos[lIdx * 3 + 2] = WHEEL_DEPTH + 0.1
+      ledMeta.push({ spoke: (k / RIM_LEDS) * SPOKE_COUNT, ring: SPOKE_LEDS, isRim: true })
+      lIdx++
+    }
+    const ledGeo = new THREE.BufferGeometry()
+    ledGeo.setAttribute('position', new THREE.BufferAttribute(ledPos, 3))
+    ledGeo.setAttribute('color', new THREE.BufferAttribute(ledCol, 3))
+    const ledUniforms = {
+      uOpacity: { value: THEMES.night.lightsOn },
+      uPixelRatio: { value: renderer.getPixelRatio() },
+    }
+    const ledMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      uniforms: ledUniforms,
+      vertexShader: `
+        attribute vec3 color;
+        uniform float uPixelRatio;
+        varying vec3 vColor;
+        void main() {
+          vColor = color;
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          gl_PointSize = clamp(380.0 * uPixelRatio / max(1.0, -mv.z), 5.0, 22.0);
+          gl_Position = projectionMatrix * mv;
+        }
+      `,
+      fragmentShader: `
+        uniform float uOpacity;
+        varying vec3 vColor;
+        void main() {
+          float d = length(gl_PointCoord - 0.5) * 2.0;
+          if (d > 1.0) discard;
+          float core = exp(-d * d * 10.0);
+          float bokeh = exp(-d * d * 2.6) * 0.82;
+          vec3 col = mix(vColor, vec3(1.0, 0.98, 0.92), core * 0.72);
+          gl_FragColor = vec4(col * 1.25, (core + bokeh) * (0.28 + 0.72 * uOpacity));
+        }
+      `,
+    })
+    wheelSpinner.add(new THREE.Points(ledGeo, ledMat))
+
+    // Subtle atmospheric warm aura behind the Ferris wheel
+    const wheelHaloMat = new THREE.SpriteMaterial({
+      map: warmGlowTex,
+      color: 0xffc675,
+      transparent: true,
+      opacity: 0.28,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    })
+    const wheelHalo = new THREE.Sprite(wheelHaloMat)
+    wheelHalo.position.set(0, HUB_Y, -1.2)
+    wheelHalo.scale.set(36, 36, 1)
+    wheelGroup.add(wheelHalo)
+
+    // =========================================================================
+    // 11. PACIFIC PARK WEST COASTER SILHOUETTE (DELICATE STEEL TRACK + TRAIN)
+    // =========================================================================
+    const coasterCurve = new THREE.CatmullRomCurve3(
+      [
+        new THREE.Vector3(28.5, PIER_Y + 2.2, PIER_Z - 4.2),
+        new THREE.Vector3(33.5, PIER_Y + 7.8, PIER_Z - 4.5),
+        new THREE.Vector3(39.0, PIER_Y + 4.4, PIER_Z - 3.6),
+        new THREE.Vector3(44.2, PIER_Y + 6.8, PIER_Z + 0.2),
+        new THREE.Vector3(41.8, PIER_Y + 3.2, PIER_Z + 3.6),
+        new THREE.Vector3(35.0, PIER_Y + 5.6, PIER_Z + 3.0),
+        new THREE.Vector3(29.8, PIER_Y + 1.8, PIER_Z + 1.2),
+      ],
+      true,
+    )
+    const coasterTrackGeo = new THREE.TubeGeometry(coasterCurve, 72, 0.11, 6, true)
+    pierGroup.add(new THREE.Mesh(coasterTrackGeo, steelMat))
+
+    const coasterSupCount = 16
+    const coasterSupInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.06, 0.08, 1.0, 5), steelMat, coasterSupCount)
+    const tmpP = new THREE.Vector3()
+    for (let i = 0; i < coasterSupCount; i++) {
+      coasterCurve.getPointAt(i / coasterSupCount, tmpP)
+      const h = Math.max(0.5, tmpP.y - PIER_Y)
+      dummy.position.set(tmpP.x, PIER_Y + h * 0.5, tmpP.z)
+      dummy.rotation.set(0, 0, 0)
+      dummy.scale.set(1, h, 1)
+      dummy.updateMatrix()
+      coasterSupInst.setMatrixAt(i, dummy.matrix)
+    }
+    coasterSupInst.instanceMatrix.needsUpdate = true
+    pierGroup.add(coasterSupInst)
+
+    const coasterCarMat = new THREE.MeshStandardMaterial({
+      color: 0xd95f4a,
+      emissive: new THREE.Color(0xff9c5a),
+      emissiveIntensity: 0.65,
+      roughness: 0.4,
+    })
+    const coasterCarGeo = new THREE.BoxGeometry(0.62, 0.38, 0.92)
     const coasterCars: THREE.Mesh[] = []
-    const carColors = [0xff4d6d, 0x38bdf8, 0xfde047]
-    for (let i = 0; i < 3; i++) {
-      const car = new THREE.Mesh(
-        new THREE.BoxGeometry(0.75, 0.52, 1.15),
-        new THREE.MeshStandardMaterial({
-          color: carColors[i],
-          emissive: carColors[i],
-          emissiveIntensity: 0.55,
-          roughness: 0.3,
-        }),
-      )
+    for (let c = 0; c < 4; c++) {
+      const car = new THREE.Mesh(coasterCarGeo, coasterCarMat)
       pierGroup.add(car)
       coasterCars.push(car)
     }
 
     // =========================================================================
-    // 9. ICONIC PACIFIC PARK FERRIS WHEEL (RIGHT WING HERO LANDMARK)
+    // 12. REALISTIC SCULPTED CALIFORNIA FAN PALMS (ALPHA-CUTOUT SERRATED FRONDS)
     // =========================================================================
-    const WHEEL_X = 21.5
-    const WHEEL_Z = 0.6
-    const WHEEL_R = 11.4
-    const HUB_Y = PIER_Y + 13.8
-
-    const wheelRoot = new THREE.Group()
-    wheelRoot.position.set(WHEEL_X, 0, WHEEL_Z)
-    wheelRoot.rotation.y = -0.22 // angled gently toward camera for dimensional Pixar depth
-    pierGroup.add(wheelRoot)
-
-    const steelWhiteMat = new THREE.MeshStandardMaterial({
-      color: 0xf4f7fb,
-      roughness: 0.36,
-      metalness: 0.42,
+    const palmBarkTex = trackTex(makePalmBarkTexture())
+    const palmFrondTex = trackTex(makePalmFrondTexture())
+    const palmBarkMat = new THREE.MeshStandardMaterial({
+      map: palmBarkTex,
+      roughness: 0.92,
+      metalness: 0.02,
     })
-    const steelRedMat = new THREE.MeshStandardMaterial({
-      color: 0xe63946,
-      roughness: 0.38,
-      metalness: 0.32,
-    })
-
-    // Sculpted A-frame support legs planted on the pier deck
-    for (const sz of [-1.85, 1.85]) {
-      for (const dir of [-1, 1]) {
-        const legLen = Math.hypot(4.6, HUB_Y - PIER_Y)
-        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.34, legLen, 8), steelWhiteMat)
-        leg.position.set(dir * 2.3, PIER_Y + (HUB_Y - PIER_Y) * 0.5, sz)
-        leg.rotation.z = dir * Math.atan2(4.6, HUB_Y - PIER_Y)
-        wheelRoot.add(leg)
-      }
-      // Horizontal brace bar
-      const cross = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 5.4, 7), steelRedMat)
-      cross.rotation.z = Math.PI / 2
-      cross.position.set(0, PIER_Y + 4.8, sz)
-      wheelRoot.add(cross)
-    }
-
-    // Rotating wheel assembly
-    const wheelSpinner = new THREE.Group()
-    wheelSpinner.position.set(0, HUB_Y, 0)
-    wheelRoot.add(wheelSpinner)
-
-    // Dual outer & inner rims
-    for (const rz of [-1.15, 1.15]) {
-      const outerRim = new THREE.Mesh(new THREE.TorusGeometry(WHEEL_R, 0.22, 10, 48), steelWhiteMat)
-      outerRim.position.z = rz
-      const midRim = new THREE.Mesh(new THREE.TorusGeometry(WHEEL_R * 0.64, 0.13, 8, 36), steelRedMat)
-      midRim.position.z = rz
-      const innerRim = new THREE.Mesh(new THREE.TorusGeometry(WHEEL_R * 0.32, 0.11, 8, 28), steelWhiteMat)
-      innerRim.position.z = rz
-      wheelSpinner.add(outerRim, midRim, innerRim)
-    }
-
-    // Central axle & glowing sunburst hub cap
-    const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, 4.1, 14), steelRedMat)
-    axle.rotation.x = Math.PI / 2
-    wheelSpinner.add(axle)
-
-    const hubCapMat = new THREE.MeshStandardMaterial({
-      color: 0xffe494,
-      emissive: 0xff9f1c,
-      emissiveIntensity: 1.8,
-      roughness: 0.25,
-    })
-    for (const hz of [-1.3, 1.3]) {
-      const cap = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.6, 0.35, 16), hubCapMat)
-      cap.rotation.x = Math.PI / 2
-      cap.position.z = hz
-      wheelSpinner.add(cap)
-    }
-
-    // 16 Radial spokes + 16 counter-rotating colorful Pixar gondolas
-    const SPOKE_COUNT = 16
-    const spokeGeo = new THREE.CylinderGeometry(0.075, 0.075, WHEEL_R * 2, 6)
-    const gondolaPivots: THREE.Group[] = []
-    const gondolaPalette = [0xff595e, 0xffca3a, 0x2ec4b6, 0x3a86ff, 0xff924c, 0xa855f7]
-    const gondolaWindowMat = new THREE.MeshStandardMaterial({
-      color: 0xfff8dc,
-      emissive: 0xffcb66,
-      emissiveIntensity: 1.5,
-      roughness: 0.25,
-    })
-
-    for (let i = 0; i < SPOKE_COUNT; i++) {
-      const ang = (i / SPOKE_COUNT) * Math.PI * 2
-      if (i < SPOKE_COUNT / 2) {
-        for (const rz of [-1.15, 1.15]) {
-          const sp = new THREE.Mesh(spokeGeo, steelWhiteMat)
-          sp.rotation.z = ang
-          sp.position.z = rz
-          wheelSpinner.add(sp)
-        }
-      }
-
-      // Cross-bar at rim + suspended gondola
-      const gx = Math.cos(ang) * WHEEL_R
-      const gy = Math.sin(ang) * WHEEL_R
-      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.5, 6), steelWhiteMat)
-      bar.rotation.x = Math.PI / 2
-      bar.position.set(gx, gy, 0)
-      wheelSpinner.add(bar)
-
-      const pivot = new THREE.Group()
-      pivot.position.set(gx, gy, 0)
-
-      const gCol = gondolaPalette[i % gondolaPalette.length]
-      const gMat = new THREE.MeshStandardMaterial({ color: gCol, roughness: 0.36, metalness: 0.12 })
-
-      // Rounded Pixar cabin: lower painted hull + warm glowing window band + domed roof
-      const hanger = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.72, 5), steelWhiteMat)
-      hanger.position.y = -0.36
-      const hull = new THREE.Mesh(new THREE.CylinderGeometry(0.74, 0.56, 0.72, 10), gMat)
-      hull.position.y = -1.36
-      const winBand = new THREE.Mesh(new THREE.CylinderGeometry(0.70, 0.70, 0.42, 10), gondolaWindowMat)
-      winBand.position.y = -0.86
-      const roof = new THREE.Mesh(
-        new THREE.SphereGeometry(0.76, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.5),
-        gMat,
-      )
-      roof.position.y = -0.66
-      pivot.add(hanger, hull, winBand, roof)
-
-      wheelSpinner.add(pivot)
-      gondolaPivots.push(pivot)
-    }
-
-    // Animated Pacific Park LED Light Show (single InstancedMesh for 224 LEDs!)
-    const LED_RINGS = 7
-    const LED_TOTAL = SPOKE_COUNT * LED_RINGS * 2 // front & back faces
-    const ledGeo = new THREE.SphereGeometry(0.21, 6, 5)
-    const ledMat = new THREE.MeshBasicMaterial({ color: 0xffffff })
-    const ledInst = new THREE.InstancedMesh(ledGeo, ledMat, LED_TOTAL)
-    const ledMeta: Array<{ spoke: number; ring: number }> = []
-    let ledIdx = 0
-    for (let s = 0; s < SPOKE_COUNT; s++) {
-      const ang = (s / SPOKE_COUNT) * Math.PI * 2
-      for (let r = 0; r < LED_RINGS; r++) {
-        const rad = THREE.MathUtils.lerp(2.1, WHEEL_R - 0.25, r / (LED_RINGS - 1))
-        for (const zSide of [1.34, -1.34]) {
-          dummy.position.set(Math.cos(ang) * rad, Math.sin(ang) * rad, zSide)
-          dummy.rotation.set(0, 0, 0)
-          dummy.scale.set(1, 1, 1)
-          dummy.updateMatrix()
-          ledInst.setMatrixAt(ledIdx, dummy.matrix)
-          ledMeta.push({ spoke: s, ring: r })
-          ledIdx++
-        }
-      }
-    }
-    ledInst.instanceMatrix.needsUpdate = true
-    wheelSpinner.add(ledInst)
-
-    // Soft additive aura behind Ferris wheel
-    const wheelHaloMat = new THREE.SpriteMaterial({
-      map: warmGlowTex,
-      color: 0xff9e54,
-      transparent: true,
-      opacity: 0.42,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-    })
-    const wheelHalo = new THREE.Sprite(wheelHaloMat)
-    wheelHalo.position.set(0, HUB_Y, -1.6)
-    wheelHalo.scale.set(32, 32, 1)
-    wheelRoot.add(wheelHalo)
-
-    // =========================================================================
-    // 10. SWAYING SCULPTED CALIFORNIA PALM TREES (FRAMING BEACH EDGE)
-    // =========================================================================
-    const barkTex = trackTex(makePalmBarkTexture())
-    const barkMat = new THREE.MeshStandardMaterial({ map: barkTex, roughness: 0.86, metalness: 0.02 })
-    const frondMat = new THREE.MeshStandardMaterial({
-      color: 0x3b8a5c,
-      roughness: 0.66,
-      metalness: 0.04,
+    const palmFrondMat = new THREE.MeshStandardMaterial({
+      map: palmFrondTex,
+      alphaTest: 0.32,
       side: THREE.DoubleSide,
+      roughness: 0.72,
+      metalness: 0.04,
     })
-    const coconutMat = new THREE.MeshStandardMaterial({ color: 0x6b4426, roughness: 0.82 })
+    const crownBaseMat = new THREE.MeshStandardMaterial({ color: 0x3b2d22, roughness: 0.92 })
 
-    const palmConfigs = [
-      // Lush left foreground & midground beach framing palms clearly visible inside 1920x1080
-      { x: -24.5, y: 1.5, z: 24.5, h: 15.8, lx: 3.1, lz: -0.9, seed: 101 },
-      { x: -28.0, y: 1.9, z: 16.5, h: 18.6, lx: 3.8, lz: 0.6, seed: 202 },
-      { x: -25.8, y: 1.6, z: -5.5, h: 16.8, lx: 3.2, lz: 0.8, seed: 303 },
-      { x: -32.0, y: 2.2, z: 7.0, h: 19.4, lx: 4.0, lz: -0.7, seed: 404 },
-      { x: -34.5, y: 2.4, z: -15.0, h: 18.0, lx: 3.6, lz: 1.2, seed: 505 },
-      { x: -22.2, y: 1.3, z: 30.5, h: 13.8, lx: 2.4, lz: -1.3, seed: 606 },
+    const palmSpecs: Array<[number, number, number, number, number, number, number]> = [
+      // [x, y, z, height, leanX, leanZ, seed] — framing the left beach foreground cleanly
+      [-33.5, 2.2, 22.5, 16.4, 2.8, 0.4, 501],
+      [-29.2, 1.7, 14.5, 14.2, 3.2, -0.6, 502],
+      [-37.5, 2.6, 9.0, 18.2, 2.1, 0.7, 503],
+      [-26.4, 1.2, 29.5, 12.8, 2.3, -0.8, 504],
     ]
-    const palms = palmConfigs.map((cfg) => {
-      const p = buildCaliforniaPalm(barkMat, frondMat, coconutMat, cfg.h, cfg.lx, cfg.lz, cfg.seed)
-      p.group.position.set(cfg.x, cfg.y, cfg.z)
+    const palms = palmSpecs.map(([x, y, z, h, lx, lz, seed]) => {
+      const p = buildCaliforniaPalm(palmBarkMat, palmFrondMat, crownBaseMat, h, lx, lz, seed)
+      p.group.position.set(x, y, z)
       scene.add(p.group)
       return p
     })
 
     // =========================================================================
-    // 11. 3D CHRYSANTHEMUM & WILLOW FIREWORKS WITH SPARK TRAILS (NIGHT / DUSK)
+    // 13. CINEMATIC MULTI-STAGE 3D FIREWORKS (RISING EMBER + WILLOW STREAMS + SMOKE)
     // =========================================================================
-    const fwHaloTex = trackTex(
-      makeRadialTexture([
-        [0, 'rgba(255, 250, 235, 0.55)'],
-        [0.32, 'rgba(255, 220, 150, 0.22)'],
-        [0.68, 'rgba(255, 160, 80, 0.06)'],
-        [1, 'rgba(255, 120, 40, 0)'],
-      ]),
-    )
-    const FW_BURSTS = isAndroid ? 4 : 6
-    const FW_RAYS_PER_BURST = isAndroid ? 36 : 52
-    const FW_TRAIL_STEPS = 3
-    const FW_PARTICLES_PER_BURST = FW_RAYS_PER_BURST * FW_TRAIL_STEPS
+    const FW_BURSTS = isAndroid ? 3 : 4
+    const FW_RAYS_PER_BURST = isAndroid ? 64 : 96
+    const FW_TRAIL_STEPS = 5
+    const FW_RISER_STEPS = 6
+    const FW_PARTICLES_PER_BURST = FW_RAYS_PER_BURST * FW_TRAIL_STEPS + FW_RISER_STEPS
     const FW_TOTAL = FW_BURSTS * FW_PARTICLES_PER_BURST
+
     const fwPos = new Float32Array(FW_TOTAL * 3)
     const fwCol = new Float32Array(FW_TOTAL * 3)
+    const fwSize = new Float32Array(FW_TOTAL)
     const fwRayPos = new Float32Array(FW_BURSTS * FW_RAYS_PER_BURST * 3)
     const fwRayVel = new Float32Array(FW_BURSTS * FW_RAYS_PER_BURST * 3)
     const fwRayCol = new Float32Array(FW_BURSTS * FW_RAYS_PER_BURST * 3)
@@ -1615,99 +2339,128 @@ export default function SantaMonicaPier3D({
     const fwGeo = new THREE.BufferGeometry()
     fwGeo.setAttribute('position', new THREE.BufferAttribute(fwPos, 3))
     fwGeo.setAttribute('color', new THREE.BufferAttribute(fwCol, 3))
-    const fwMat = new THREE.PointsMaterial({
-      size: 1.85,
-      map: sparkTex,
-      vertexColors: true,
+    fwGeo.setAttribute('aSize', new THREE.BufferAttribute(fwSize, 1))
+
+    const fwUniforms = {
+      uPixelRatio: { value: renderer.getPixelRatio() },
+    }
+    const fwMat = new THREE.ShaderMaterial({
       transparent: true,
-      opacity: 0.95,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
-      fog: false,
+      uniforms: fwUniforms,
+      vertexShader: `
+        attribute vec3 color;
+        attribute float aSize;
+        uniform float uPixelRatio;
+        varying vec3 vColor;
+        void main() {
+          vColor = color;
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          gl_PointSize = clamp(aSize * 185.0 * uPixelRatio / max(1.0, -mv.z), 1.2, 16.0);
+          gl_Position = projectionMatrix * mv;
+        }
+      `,
+      fragmentShader: `
+        varying vec3 vColor;
+        void main() {
+          float d = length(gl_PointCoord - 0.5) * 2.0;
+          if (d > 1.0) discard;
+          float core = exp(-d * d * 14.0);
+          float halo = exp(-d * d * 3.2) * 0.45;
+          vec3 c = vColor * (0.65 + 0.85 * core) + vec3(core * 0.25);
+          gl_FragColor = vec4(c, core + halo);
+        }
+      `,
     })
     const fwPoints = new THREE.Points(fwGeo, fwMat)
+    fwPoints.frustumCulled = false
     scene.add(fwPoints)
 
-    const fwPalettes = [
-      [0xffd166, 0xff8c42], // Warm Champagne Gold & Tangerine
-      [0xff5c8a, 0xffe066], // Coral Rose & Gold
-      [0x38bdf8, 0x99f6e4], // Pacific Turquoise & Aqua
-      [0xc084fc, 0xfde047], // LA Lavender & Gold
-      [0xff6b6b, 0xfff3b0], // Crimson & Warm White
+    // Tasteful Pixar/film firework color pairings (champagne gold, coral-rose, pale cyan, pearl)
+    const fwPalettes: Array<[number, number]> = [
+      [0xffe4a0, 0xffaa62], // champagne willow gold
+      [0xff9e7d, 0xfff3d8], // coral-peach & pearl
+      [0x8ae8e8, 0xffe8b0], // seafoam aqua & warm gold
+      [0xffcc70, 0xff8ea6], // golden amber & rose
     ]
+    const fwRnd = mulberry32(2027)
 
-    interface BurstState {
+    interface FireworkBurst {
+      origin: THREE.Vector3
+      launchY: number
       age: number
+      riseDur: number
       life: number
       isWillow: boolean
-      initialized: boolean
-      origin: THREE.Vector3
       colorHex: number
-      flashSprite: THREE.Sprite
+      smokeSprite: THREE.Sprite
+      initialized: boolean
     }
 
-    const fwRnd = mulberry32(202701)
-    const bursts: BurstState[] = []
+    const bursts: FireworkBurst[] = []
     for (let b = 0; b < FW_BURSTS; b++) {
-      const flashSprite = new THREE.Sprite(
-        new THREE.SpriteMaterial({
-          map: fwHaloTex,
-          color: 0xffe4a0,
-          transparent: true,
-          opacity: 0,
-          depthWrite: false,
-          blending: THREE.AdditiveBlending,
-          fog: false,
-        }),
-      )
-      flashSprite.scale.set(24, 24, 1)
-      scene.add(flashSprite)
+      // Soft wispy translucent smoke-cloud illumination (uses painterly cloud texture, NEVER a solid orb!)
+      const smMat = new THREE.SpriteMaterial({
+        map: cloudTex,
+        color: 0xffd288,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
+      const smokeSprite = new THREE.Sprite(smMat)
+      smokeSprite.scale.set(28, 16, 1)
+      scene.add(smokeSprite)
       bursts.push({
-        age: -b * 0.72, // staggered launches
-        life: 2.6 + fwRnd() * 1.1,
-        isWillow: b % 2 === 1,
-        initialized: false,
         origin: new THREE.Vector3(),
-        colorHex: 0xffd166,
-        flashSprite,
+        launchY: PIER_Y + 2,
+        age: -b * 1.15,
+        riseDur: 0.72,
+        life: 3.1,
+        isWillow: b % 2 === 0,
+        colorHex: 0xffe4a0,
+        smokeSprite,
+        initialized: false,
       })
     }
 
-    const resetBurst = (bIdx: number) => {
-      const burst = bursts[bIdx]
-      burst.age = 0.08
-      burst.initialized = true
-      burst.life = 2.6 + fwRnd() * 1.2
-      burst.isWillow = fwRnd() > 0.45
-      // Frame bursts in upper sky (left, high-center, right above ocean/wheel)
-      const zones = [-26, -8, 10, 28, 42]
-      const bx = zones[bIdx % zones.length] + (fwRnd() - 0.5) * 14
-      const by = 29 + fwRnd() * 17
-      const bz = -46 - fwRnd() * 34
-      burst.origin.set(bx, by, bz)
+    const resetBurst = (b: number) => {
+      const burst = bursts[b]
       const pal = fwPalettes[Math.floor(fwRnd() * fwPalettes.length)]
-      burst.colorHex = pal[0]
-      burst.flashSprite.position.copy(burst.origin)
-      burst.flashSprite.material.color.setHex(pal[0])
-
       const cA = new THREE.Color(pal[0])
       const cB = new THREE.Color(pal[1])
-      const rayStart = bIdx * FW_RAYS_PER_BURST
+
+      const bx = -4 + fwRnd() * 48
+      const by = 26 + fwRnd() * 16
+      const bz = -30 - fwRnd() * 26
+      burst.origin.set(bx, by, bz)
+      burst.launchY = PIER_Y + 1.5
+      burst.riseDur = 0.65 + fwRnd() * 0.25
+      burst.age = 0
+      burst.life = 2.6 + fwRnd() * 1.1
+      burst.isWillow = fwRnd() > 0.38
+      burst.colorHex = pal[0]
+      burst.initialized = true
+
+      burst.smokeSprite.position.set(bx, by, bz - 1.5)
+      burst.smokeSprite.material.color.setHex(pal[0])
+
+      const rayStart = b * FW_RAYS_PER_BURST
       for (let i = 0; i < FW_RAYS_PER_BURST; i++) {
         const rIdx = (rayStart + i) * 3
-        // Spherical shell with small initial bloom radius so bursts never clump into a hard orb
         const u = fwRnd() * 2 - 1
         const theta = fwRnd() * Math.PI * 2
-        const s = Math.sqrt(1 - u * u)
+        const s = Math.sqrt(Math.max(0, 1 - u * u))
         const dx = s * Math.cos(theta)
         const dy = u
         const dz = s * Math.sin(theta)
-        const speed = (burst.isWillow ? 9.5 : 13.5) * (0.72 + fwRnd() * 0.42)
-        fwRayPos[rIdx] = bx + dx * 1.35
-        fwRayPos[rIdx + 1] = by + dy * 1.35
-        fwRayPos[rIdx + 2] = bz + dz * 1.35
+        const speed = (burst.isWillow ? 9.2 : 12.8) * (0.68 + fwRnd() * 0.44)
+        fwRayPos[rIdx] = bx + dx * 0.6
+        fwRayPos[rIdx + 1] = by + dy * 0.6
+        fwRayPos[rIdx + 2] = bz + dz * 0.6
         fwRayVel[rIdx] = dx * speed
-        fwRayVel[rIdx + 1] = dy * speed + (burst.isWillow ? 2.4 : 1.0)
+        fwRayVel[rIdx + 1] = dy * speed + (burst.isWillow ? 2.6 : 1.1)
         fwRayVel[rIdx + 2] = dz * speed
 
         const mixC = fwRnd() > 0.35 ? cA : cB
@@ -1717,85 +2470,79 @@ export default function SantaMonicaPier3D({
       }
     }
 
-    // Pre-seed two bursts so the night/dusk sky opens with delicate blooming fireworks
+    // Pre-seed two delicate bursts mid-bloom for immediate night/dusk magic
     for (let b = 0; b < Math.min(2, FW_BURSTS); b++) {
       resetBurst(b)
-      const preT = b === 0 ? 0.65 : 0.38
-      bursts[b].age = preT
+      const preT = b === 0 ? 0.62 : 0.34
+      bursts[b].age = bursts[b].riseDur + preT
       const rayStart = b * FW_RAYS_PER_BURST
       for (let i = 0; i < FW_RAYS_PER_BURST; i++) {
         const rIdx = (rayStart + i) * 3
-        fwRayPos[rIdx] += fwRayVel[rIdx] * preT * 0.8
-        fwRayPos[rIdx + 1] += fwRayVel[rIdx + 1] * preT * 0.8 - 1.8 * preT * preT
-        fwRayPos[rIdx + 2] += fwRayVel[rIdx + 2] * preT * 0.8
+        fwRayPos[rIdx] += fwRayVel[rIdx] * preT * 0.78
+        fwRayPos[rIdx + 1] += fwRayVel[rIdx + 1] * preT * 0.78 - 2.1 * preT * preT
+        fwRayPos[rIdx + 2] += fwRayVel[rIdx + 2] * preT * 0.78
       }
     }
 
     // =========================================================================
-    // 12. DAYTIME GLIDING CALIFORNIA PELICANS + OPTIONAL NEW YEAR'S DAY CONFETTI
+    // 14. DAYTIME GLIDING PELICANS + OPTIONAL NEW YEAR'S DAY CONFETTI
     // =========================================================================
-    const pelicanMat = new THREE.MeshStandardMaterial({ color: 0xf6f3eb, roughness: 0.65, side: THREE.DoubleSide })
-    const beakMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.5 })
+    const pelicanMat = new THREE.MeshStandardMaterial({ color: 0xf4f1e8, roughness: 0.68, side: THREE.DoubleSide })
+    const beakMat = new THREE.MeshStandardMaterial({ color: 0xe69524, roughness: 0.5 })
     interface Pelican {
       group: THREE.Group
       leftWing: THREE.Mesh
       rightWing: THREE.Mesh
       speed: number
       baseY: number
-      baseZ: number
       phase: number
     }
     const pelicans: Pelican[] = []
-    const wingGeo = new THREE.BoxGeometry(1.5, 0.08, 0.42)
-    wingGeo.translate(0.75, 0, 0)
-    const wingGeoL = new THREE.BoxGeometry(1.5, 0.08, 0.42)
-    wingGeoL.translate(-0.75, 0, 0)
+    const wingGeoR = new THREE.BoxGeometry(1.45, 0.06, 0.36)
+    wingGeoR.translate(0.72, 0, 0)
+    const wingGeoL = new THREE.BoxGeometry(1.45, 0.06, 0.36)
+    wingGeoL.translate(-0.72, 0, 0)
 
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 4; i++) {
       const g = new THREE.Group()
-      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.18, 0.65, 4, 6), pelicanMat)
+      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.15, 0.55, 4, 6), pelicanMat)
       body.rotation.x = Math.PI / 2
-      const beak = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.45, 5), beakMat)
+      const beak = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.4, 5), beakMat)
       beak.rotation.x = Math.PI / 2
-      beak.position.z = 0.55
-      const rightWing = new THREE.Mesh(wingGeo, pelicanMat)
+      beak.position.z = 0.48
+      const rightWing = new THREE.Mesh(wingGeoR, pelicanMat)
       const leftWing = new THREE.Mesh(wingGeoL, pelicanMat)
       g.add(body, beak, rightWing, leftWing)
-      g.rotation.y = Math.PI * 0.42
-      g.position.set(-45 + i * 22, 16 + (i % 3) * 4.5, -18 - i * 8)
+      g.rotation.y = Math.PI * 0.44
+      g.position.set(-42 + i * 24, 17 + (i % 3) * 4.2, -20 - i * 9)
       scene.add(g)
       pelicans.push({
         group: g,
         leftWing,
         rightWing,
-        speed: 4.2 + i * 0.55,
-        baseY: 16 + (i % 3) * 4.5,
-        baseZ: -16 - i * 7,
-        phase: i * 1.4,
+        speed: 4.0 + i * 0.55,
+        baseY: 17 + (i % 3) * 4.2,
+        phase: i * 1.5,
       })
     }
 
-    // Subtle floating golden New Year confetti (visible on daytime New Year's Day)
-    const CONFETTI_COUNT = isAndroid ? 90 : 160
-    const confettiGeo = new THREE.PlaneGeometry(0.32, 0.18)
-    const confettiMat = new THREE.MeshBasicMaterial({
-      color: 0xffe066,
-      side: THREE.DoubleSide,
-      transparent: true,
-      opacity: 0.88,
-    })
-    const confettiInst = new THREE.InstancedMesh(confettiGeo, confettiMat, CONFETTI_COUNT)
+    const CONFETTI_COUNT = isAndroid ? 80 : 140
+    const confettiInst = new THREE.InstancedMesh(
+      new THREE.PlaneGeometry(0.3, 0.16),
+      new THREE.MeshBasicMaterial({ color: 0xffe484, side: THREE.DoubleSide, transparent: true, opacity: 0.86 }),
+      CONFETTI_COUNT,
+    )
     const confettiData = Array.from({ length: CONFETTI_COUNT }, (_, i) => {
       const r = mulberry32(9000 + i)
-      const cPalette = [0xffd166, 0xff6b8b, 0x38bdf8, 0xfff8dc, 0xf59e0b]
+      const cPalette = [0xffe082, 0xff9e7d, 0x7de8e0, 0xfff8e6, 0xf5b041]
       confettiInst.setColorAt(i, new THREE.Color(cPalette[i % cPalette.length]))
       return {
-        x: (r() - 0.5) * 95,
-        y: r() * 44,
-        z: -25 + r() * 65,
-        vy: 1.4 + r() * 1.8,
+        x: (r() - 0.5) * 90,
+        y: r() * 40,
+        z: -24 + r() * 62,
+        vy: 1.3 + r() * 1.6,
         sway: r() * Math.PI * 2,
-        rotSpeed: 1.5 + r() * 2.5,
+        rotSpeed: 1.4 + r() * 2.4,
       }
     })
     if (confettiInst.instanceColor) confettiInst.instanceColor.needsUpdate = true
@@ -1803,7 +2550,7 @@ export default function SantaMonicaPier3D({
     scene.add(confettiInst)
 
     // =========================================================================
-    // 13. THEME APPLICATION (NIGHT / DUSK / DAY)
+    // 15. THEME APPLICATION (NIGHT / DUSK / DAY)
     // =========================================================================
     let currentThemeKey: ThemeKey = 'night'
     let fireworksEnabled = 1.0
@@ -1814,43 +2561,66 @@ export default function SantaMonicaPier3D({
       const th = THEMES[key]
 
       skyUniforms.uTopColor.value.setHex(th.top)
-      skyUniforms.uMidColor.value.setHex(th.mid)
+      skyUniforms.uUpperMidColor.value.setHex(th.upperMid)
+      skyUniforms.uLowerMidColor.value.setHex(th.lowerMid)
       skyUniforms.uHorizonColor.value.setHex(th.horizon)
       skyUniforms.uGlowColor.value.setHex(th.glow)
-      skyUniforms.uCloudTint.value.setHex(th.cloudTint)
+
+      cloudUniforms.uShadowColor.value.setHex(th.cloudShadow)
+      cloudUniforms.uRimColor.value.setHex(th.cloudRim)
+      cloudUniforms.uOpacity.value = th.cloudOp
+
+      headlandUniforms.uColor.value.setHex(th.headland)
+      headlandUniforms.uHorizonColor.value.setHex(th.horizon)
+      mistUniforms.uColor.value.setHex(th.mist)
+      mistUniforms.uOpacity.value = th.mistOp
 
       fog.color.setHex(th.fog)
       fog.density = th.fogDensity
 
-      starMat.opacity = th.stars
+      starUniforms.uOpacity.value = th.stars
       moonMat.opacity = th.moonOp
       sunMat.opacity = th.sunOp
 
       keyLight.color.setHex(th.sunKey)
       keyLight.intensity = th.sunInt
+      rimLight.color.setHex(th.rimColor)
+      rimLight.intensity = th.rimInt
       hemiLight.color.setHex(th.hemiSky)
       hemiLight.groundColor.setHex(th.hemiGround)
       hemiLight.intensity = th.hemiInt
       pierWarmLight.intensity = th.warmInt
-      wheelWarmLight.intensity = th.warmInt * 1.15
+      wheelWarmLight.intensity = th.warmInt * 1.1
 
       oceanUniforms.uDeepColor.value.setHex(th.waterDeep)
       oceanUniforms.uShallowColor.value.setHex(th.waterShallow)
+      oceanUniforms.uSkyHorizon.value.setHex(th.horizon)
+      oceanUniforms.uSkyMid.value.setHex(th.upperMid)
       oceanUniforms.uSpecColor.value.setHex(th.waterSpec)
+      oceanUniforms.uFogColor.value.setHex(th.fog)
+      oceanUniforms.uFogDensity.value = th.fogDensity
       oceanUniforms.uLightsOn.value = th.lightsOn
 
-      signBoardMat.emissiveIntensity = 0.25 + th.lightsOn * 1.55
-      globeMat.emissiveIntensity = 0.35 + th.lightsOn * 2.1
-      hubCapMat.emissiveIntensity = 0.35 + th.lightsOn * 1.65
-      gondolaWindowMat.emissiveIntensity = 0.3 + th.lightsOn * 1.4
-      for (const bm of boothEmissiveMats) bm.emissiveIntensity = 0.22 + th.lightsOn * 1.25
-      for (const h of lampHalos) h.material.opacity = th.lightsOn * 0.7
-      wheelHaloMat.opacity = th.lightsOn * 0.44
+      beachUniforms.uDrySand.value.setHex(th.sandDry)
+      beachUniforms.uWetSand.value.setHex(th.sandWet)
+      beachUniforms.uSkyHorizon.value.setHex(th.horizon)
+      beachUniforms.uFogColor.value.setHex(th.fog)
+      beachUniforms.uFogDensity.value = th.fogDensity
+      beachUniforms.uLightsOn.value = th.lightsOn
+
+      signBoardMat.emissiveIntensity = 0.25 + th.lightsOn * 1.6
+      globeMat.emissiveIntensity = 0.35 + th.lightsOn * 2.0
+      hubRingMat.emissiveIntensity = 0.35 + th.lightsOn * 1.55
+      gondolaWindowMat.emissiveIntensity = 0.28 + th.lightsOn * 1.35
+      pierGlowUniforms.uOpacity.value = th.lightsOn
+      ledUniforms.uOpacity.value = th.lightsOn
+      wheelHaloMat.opacity = th.lightsOn * 0.28
+      for (const bm of pavilionEmissiveMats) bm.emissiveIntensity = 0.22 + th.lightsOn * 1.28
 
       fireworksEnabled = th.fireworksOn
       fwPoints.visible = fireworksEnabled > 0.05
       if (!fwPoints.visible) {
-        for (const b of bursts) b.flashSprite.material.opacity = 0
+        for (const b of bursts) b.smokeSprite.material.opacity = 0
         oceanUniforms.uFireworkFlash.value = 0
       }
 
@@ -1861,7 +2631,7 @@ export default function SantaMonicaPier3D({
     applyTheme(phase)
 
     // =========================================================================
-    // 14. RESIZE OBSERVER (CACHED DIMENSIONS, ZERO LAYOUT THRASHING IN rAF)
+    // 16. RESIZE OBSERVER (CACHED DIMS, ZERO LAYOUT THRASHING IN rAF)
     // =========================================================================
     const handleResize = () => {
       const w = container.clientWidth || window.innerWidth
@@ -1875,7 +2645,7 @@ export default function SantaMonicaPier3D({
     window.addEventListener('resize', handleResize)
 
     // =========================================================================
-    // 15. ANIMATION LOOP (~14s CINEMATIC DRIFT + CONTINUOUS GENTLE AMBIENCE)
+    // 17. ANIMATION LOOP (14s CINEMA CRANE DRIFT + CONTINUOUS GENTLE AMBIENCE)
     // =========================================================================
     let elapsed = 0
     let hasCompleted = false
@@ -1883,6 +2653,10 @@ export default function SantaMonicaPier3D({
     let rafId = 0
     let destroyed = false
     const tmpColor = new THREE.Color()
+    const cGold = new THREE.Color(0xffe6a8)
+    const cCoral = new THREE.Color(0xff9c6e)
+    const cAqua = new THREE.Color(0x7de8e0)
+    const cPearl = new THREE.Color(0xfff8ee)
     const coasterPos = new THREE.Vector3()
     const coasterLook = new THREE.Vector3()
     const camTarget = new THREE.Vector3()
@@ -1902,119 +2676,185 @@ export default function SantaMonicaPier3D({
       }
 
       skyUniforms.uTime.value = elapsed
+      starUniforms.uTime.value = elapsed
       oceanUniforms.uTime.value = elapsed
+      beachUniforms.uTime.value = elapsed
 
-      // Gentle Pixar cinematic camera drift (smoothly glides and breathes even after 14s)
-      const drift = Math.sin(elapsed * 0.22)
-      const drift2 = Math.cos(elapsed * 0.16)
+      // Gentle 35mm cinema crane drift
+      const drift = Math.sin(elapsed * 0.2)
+      const drift2 = Math.cos(elapsed * 0.15)
       camera.position.set(
-        -18.5 + drift * 5.2,
-        12.4 + Math.sin(elapsed * 0.31) * 0.9,
-        48.5 - drift2 * 3.8,
+        -25.5 + drift * 4.8,
+        10.5 + Math.sin(elapsed * 0.28) * 0.8,
+        52.5 - drift2 * 3.6,
       )
-      camTarget.set(4.5 + drift * 1.4, 9.4 + Math.sin(elapsed * 0.25) * 0.45, -10)
+      camTarget.set(5.8 + drift * 1.2, 11.4 + Math.sin(elapsed * 0.24) * 0.4, -13.0)
       camera.lookAt(camTarget)
 
-      // Rotate Pacific Park Ferris wheel & keep gondolas level
-      const wheelAngle = elapsed * 0.24
+      // Slowly drift painterly volumetric clouds across the California sky
+      for (const cl of clouds) {
+        cl.mesh.position.x += cl.speed * dt
+        if (cl.mesh.position.x > cl.wrapMax) cl.mesh.position.x = cl.wrapMin
+      }
+
+      // Rotate Pacific Park Ferris wheel & keep all 20 instanced gondolas perfectly upright
+      const wheelAngle = elapsed * 0.21
       wheelSpinner.rotation.z = wheelAngle
-      for (const piv of gondolaPivots) {
-        piv.rotation.z = -wheelAngle
-      }
+      for (let i = 0; i < SPOKE_COUNT; i++) {
+        const ang = (i / SPOKE_COUNT) * Math.PI * 2 + wheelAngle
+        const gx = Math.cos(ang) * WHEEL_R
+        const gy = HUB_Y + Math.sin(ang) * WHEEL_R
 
-      // Animated Pacific Park LED light show (cycles festive spiral, sunburst & NYE waves)
-      const patternPhase = (elapsed * 0.16) % 3
-      const hueBase = (elapsed * 0.08) % 1
+        dummy.rotation.set(0, 0, 0)
+        dummy.scale.set(1, 1, 1)
+
+        dummy.position.set(gx, gy - 0.36, 0)
+        dummy.updateMatrix()
+        gHangerInst.setMatrixAt(i, dummy.matrix)
+
+        dummy.position.set(gx, gy - 0.72, 0)
+        dummy.updateMatrix()
+        gCanopyInst.setMatrixAt(i, dummy.matrix)
+
+        dummy.position.set(gx, gy - 1.08, 0)
+        dummy.updateMatrix()
+        gWindowInst.setMatrixAt(i, dummy.matrix)
+
+        dummy.position.set(gx, gy - 1.56, 0)
+        dummy.updateMatrix()
+        gBodyInst.setMatrixAt(i, dummy.matrix)
+      }
+      gHangerInst.instanceMatrix.needsUpdate = true
+      gCanopyInst.instanceMatrix.needsUpdate = true
+      gWindowInst.instanceMatrix.needsUpdate = true
+      gBodyInst.instanceMatrix.needsUpdate = true
+
+      // Tasteful Pixar Ferris wheel bokeh light choreography (warm champagne, coral-amber, pale turquoise, pearl)
+      const ledColAttr = ledGeo.attributes.color as THREE.BufferAttribute
+      const patternPhase = (elapsed * 0.14) % 3
       for (let i = 0; i < LED_TOTAL; i++) {
-        const { spoke, ring } = ledMeta[i]
-        let hue = 0.1
-        let sat = 0.95
-        let lit = 0.62
-        if (patternPhase < 1) {
-          // Golden-coral-turquoise spinning spiral
-          const wave = (spoke / SPOKE_COUNT + ring * 0.12 - elapsed * 0.55) % 1
-          hue = ((wave < 0 ? wave + 1 : wave) * 0.58 + 0.04) % 1
-          lit = 0.54 + 0.22 * Math.sin(elapsed * 4.0 + ring * 0.9)
+        const { spoke, ring, isRim } = ledMeta[i]
+        if (isRim) {
+          const twinkle = 0.78 + 0.22 * Math.sin(elapsed * 4.2 + i * 0.65)
+          tmpColor.copy(cGold).lerp(cPearl, 0.35 + 0.3 * Math.sin(elapsed * 2.0 + i * 0.3))
+          tmpColor.multiplyScalar(twinkle)
+        } else if (patternPhase < 1) {
+          // Warm champagne-to-coral sweeping spiral
+          const w = 0.5 + 0.5 * Math.sin((spoke / SPOKE_COUNT) * Math.PI * 4 + ring * 0.45 - elapsed * 2.8)
+          tmpColor.copy(cCoral).lerp(cGold, w)
+          tmpColor.multiplyScalar(0.68 + 0.32 * w)
         } else if (patternPhase < 2) {
-          // Outward champagne sunburst ripple
-          const pulse = Math.sin(ring * 1.1 - elapsed * 4.8)
-          hue = pulse > 0 ? 0.11 : 0.52
-          sat = 0.92
-          lit = 0.48 + Math.max(0, pulse) * 0.34
+          // Outward golden-aqua coastal pulse
+          const pulse = 0.5 + 0.5 * Math.sin(ring * 0.68 - elapsed * 3.6)
+          tmpColor.copy(cAqua).lerp(cGold, pulse)
+          tmpColor.multiplyScalar(0.62 + 0.38 * pulse)
         } else {
-          // Festive rainbow twinkle
-          hue = (hueBase + spoke / SPOKE_COUNT + ring * 0.07) % 1
-          lit = 0.52 + 0.25 * Math.sin(elapsed * 5.5 + i * 0.7)
+          // Delicate pearl-champagne shimmer
+          const sh = 0.5 + 0.5 * Math.sin(elapsed * 3.8 + spoke * 0.9 + ring * 0.5)
+          tmpColor.copy(cGold).lerp(cPearl, sh * 0.7)
+          tmpColor.multiplyScalar(0.7 + 0.3 * sh)
         }
-        tmpColor.setHSL(hue, sat, lit)
-        ledInst.setColorAt(i, tmpColor)
+        ledCol[i * 3] = tmpColor.r
+        ledCol[i * 3 + 1] = tmpColor.g
+        ledCol[i * 3 + 2] = tmpColor.b
       }
-      if (ledInst.instanceColor) ledInst.instanceColor.needsUpdate = true
+      ledColAttr.needsUpdate = true
 
-      // Sync water reflection & wheel aura color with current dominant LED hue
-      tmpColor.setHSL((hueBase + 0.08) % 1, 0.88, 0.58)
-      oceanUniforms.uWheelColor.value.lerp(tmpColor, 0.08)
-      wheelHaloMat.color.lerp(tmpColor, 0.08)
-      wheelWarmLight.color.lerp(tmpColor, 0.08)
+      // Subtle ocean glint tint sync (always stays within warm champagne / coral / seafoam)
+      const tintWave = 0.5 + 0.5 * Math.sin(elapsed * 0.55)
+      tmpColor.copy(cGold).lerp(patternPhase >= 1 && patternPhase < 2 ? cAqua : cCoral, tintWave * 0.42)
+      oceanUniforms.uWheelColor.value.lerp(tmpColor, 0.06)
+      wheelHaloMat.color.lerp(tmpColor, 0.06)
 
-      // Gliding mini coaster train
+      // Gliding West Coaster train
       for (let c = 0; c < coasterCars.length; c++) {
-        const u = (elapsed * 0.085 - c * 0.024 + 10) % 1
+        const u = (elapsed * 0.075 - c * 0.022 + 10) % 1
         const uNext = (u + 0.01) % 1
         coasterCurve.getPointAt(u, coasterPos)
         coasterCurve.getPointAt(uNext, coasterLook)
-        coasterCars[c].position.copy(coasterPos).setY(coasterPos.y + 0.34)
-        coasterCars[c].lookAt(coasterLook.x, coasterLook.y + 0.34, coasterLook.z)
+        coasterCars[c].position.copy(coasterPos).setY(coasterPos.y + 0.24)
+        coasterCars[c].lookAt(coasterLook.x, coasterLook.y + 0.24, coasterLook.z)
       }
 
       // Gentle California ocean breeze swaying palm crowns
       for (const p of palms) {
-        p.crown.rotation.z = Math.sin(elapsed * 1.05 + p.phase) * 0.065
-        p.crown.rotation.x = Math.cos(elapsed * 0.85 + p.phase * 1.3) * 0.045
+        p.crown.rotation.z = Math.sin(elapsed * 0.95 + p.phase) * 0.055
+        p.crown.rotation.x = Math.cos(elapsed * 0.75 + p.phase * 1.2) * 0.038
       }
 
-      // 3D Fireworks update (night / dusk)
+      // Multi-stage 3D Fireworks update (rising ember tail -> willow/chrysanthemum streams -> wispy smoke glow)
       if (fireworksEnabled > 0.05) {
         let maxFlash = 0
-        let flashX = 12
-        let flashHex = 0xffcc66
+        let flashX = 18
+        let flashHex = 0xffe4a0
         const posAttr = fwGeo.attributes.position as THREE.BufferAttribute
         const colAttr = fwGeo.attributes.color as THREE.BufferAttribute
+        const sizeAttr = fwGeo.attributes.aSize as THREE.BufferAttribute
 
         for (let b = 0; b < FW_BURSTS; b++) {
           const burst = bursts[b]
           burst.age += dt
           const pStart = b * FW_PARTICLES_PER_BURST
           const rayStart = b * FW_RAYS_PER_BURST
+
           if (burst.age < 0) {
-            for (let i = 0; i < FW_PARTICLES_PER_BURST; i++) {
-              fwPos[(pStart + i) * 3 + 1] = -999
-            }
-            burst.flashSprite.material.opacity = 0
+            for (let i = 0; i < FW_PARTICLES_PER_BURST; i++) fwPos[(pStart + i) * 3 + 1] = -999
+            burst.smokeSprite.material.opacity = 0
             continue
           }
-          if (!burst.initialized || burst.age >= burst.life) {
+          if (!burst.initialized || burst.age >= burst.riseDur + burst.life) {
             resetBurst(b)
           }
 
-          const f = burst.age / burst.life
-          const drag = burst.isWillow ? 0.968 : 0.962
-          const grav = burst.isWillow ? -5.8 : -3.4
-          const fade = Math.max(0, 1 - Math.pow(f, 1.6)) * fireworksEnabled
+          const riserOffset = FW_RAYS_PER_BURST * FW_TRAIL_STEPS
+          if (burst.age < burst.riseDur) {
+            // Stage 1: Delicate rising golden ember tail
+            const rt = burst.age / burst.riseDur
+            const eased = 1 - Math.pow(1 - rt, 2.1)
+            const curY = THREE.MathUtils.lerp(burst.launchY, burst.origin.y, eased)
+            for (let i = 0; i < riserOffset; i++) fwPos[(pStart + i) * 3 + 1] = -999
+            for (let s = 0; s < FW_RISER_STEPS; s++) {
+              const idx = pStart + riserOffset + s
+              const lag = s * 0.035
+              const st = Math.max(0, rt - lag)
+              const sy = THREE.MathUtils.lerp(burst.launchY, burst.origin.y, 1 - Math.pow(1 - st, 2.1))
+              fwPos[idx * 3] = burst.origin.x + Math.sin(st * 18 + b) * 0.18
+              fwPos[idx * 3 + 1] = sy
+              fwPos[idx * 3 + 2] = burst.origin.z
+              const lum = (1 - s / FW_RISER_STEPS) * fireworksEnabled * 0.95
+              fwCol[idx * 3] = 1.0 * lum
+              fwCol[idx * 3 + 1] = 0.86 * lum
+              fwCol[idx * 3 + 2] = 0.54 * lum
+              fwSize[idx] = s === 0 ? 1.45 : 0.85 * (1 - s / FW_RISER_STEPS)
+            }
+            burst.smokeSprite.material.opacity = 0
+            continue
+          }
 
-          // Soft atmospheric sky bloom (never a hard solid orb!)
-          const flashOp = Math.max(0, 1 - f * 3.6) * 0.30 * fireworksEnabled
-          burst.flashSprite.material.opacity = flashOp
-          const flashS = 18 + f * 34
-          burst.flashSprite.scale.set(flashS, flashS, 1)
-          if (flashOp > maxFlash) {
-            maxFlash = flashOp * 2.2
+          // Hide riser once burst detonates
+          for (let s = 0; s < FW_RISER_STEPS; s++) fwPos[(pStart + riserOffset + s) * 3 + 1] = -999
+
+          const burstAge = burst.age - burst.riseDur
+          const f = burstAge / burst.life
+          const drag = burst.isWillow ? 0.966 : 0.96
+          const grav = burst.isWillow ? -5.4 : -3.2
+          const fade = Math.max(0, 1 - Math.pow(f, 1.55)) * fireworksEnabled
+
+          // Soft translucent smoke-cloud illumination (expands gently & drifts with breeze)
+          const smokeOp = Math.sin(Math.min(1, f * 2.2) * Math.PI) * 0.17 * fireworksEnabled * (1 - f * 0.7)
+          burst.smokeSprite.material.opacity = Math.max(0, smokeOp)
+          burst.smokeSprite.position.x = burst.origin.x + burstAge * 0.85
+          burst.smokeSprite.scale.set(22 + f * 26, 13 + f * 15, 1)
+
+          const flashStr = Math.max(0, 1 - f * 3.8) * fireworksEnabled
+          if (flashStr > maxFlash) {
+            maxFlash = flashStr
             flashX = burst.origin.x
             flashHex = burst.colorHex
           }
 
           const dragPow = Math.pow(drag, dt * 60)
-          const trailDt = burst.isWillow ? 0.14 : 0.095
+          const trailDt = burst.isWillow ? 0.085 : 0.062
           for (let i = 0; i < FW_RAYS_PER_BURST; i++) {
             const rIdx = (rayStart + i) * 3
             fwRayVel[rIdx] *= dragPow
@@ -2025,29 +2865,33 @@ export default function SantaMonicaPier3D({
             fwRayPos[rIdx + 1] += fwRayVel[rIdx + 1] * dt
             fwRayPos[rIdx + 2] += fwRayVel[rIdx + 2] * dt
 
-            const twinkle = burst.isWillow && f > 0.4 ? 0.58 + 0.42 * Math.sin(elapsed * 22 + i * 3.1) : 1.0
+            // Strobe glitter twinkle on willow tips as they droop
+            const twinkle = f > 0.35 ? 0.52 + 0.48 * Math.sin(elapsed * 26 + i * 3.7) : 1.0
             for (let tStep = 0; tStep < FW_TRAIL_STEPS; tStep++) {
-              const idx = (pStart + i * FW_TRAIL_STEPS + tStep) * 3
+              const pIdx = pStart + i * FW_TRAIL_STEPS + tStep
+              const idx3 = pIdx * 3
               const lag = tStep * trailDt
-              fwPos[idx] = fwRayPos[rIdx] - fwRayVel[rIdx] * lag
-              fwPos[idx + 1] = fwRayPos[rIdx + 1] - fwRayVel[rIdx + 1] * lag + 0.5 * grav * lag * lag
-              fwPos[idx + 2] = fwRayPos[rIdx + 2] - fwRayVel[rIdx + 2] * lag
+              fwPos[idx3] = fwRayPos[rIdx] - fwRayVel[rIdx] * lag
+              fwPos[idx3 + 1] = fwRayPos[rIdx + 1] - fwRayVel[rIdx + 1] * lag + 0.5 * grav * lag * lag
+              fwPos[idx3 + 2] = fwRayPos[rIdx + 2] - fwRayVel[rIdx + 2] * lag
 
-              const trailFade = tStep === 0 ? 1.0 : tStep === 1 ? 0.56 : 0.28
-              const lum = fade * twinkle * trailFade
-              fwCol[idx] = fwRayCol[rIdx] * lum
-              fwCol[idx + 1] = fwRayCol[rIdx + 1] * lum
-              fwCol[idx + 2] = fwRayCol[rIdx + 2] * lum
+              const tFrac = 1 - tStep / FW_TRAIL_STEPS
+              const lum = fade * twinkle * Math.pow(tFrac, 1.55)
+              fwCol[idx3] = fwRayCol[rIdx] * lum
+              fwCol[idx3 + 1] = fwRayCol[rIdx + 1] * lum
+              fwCol[idx3 + 2] = fwRayCol[rIdx + 2] * lum
+              fwSize[pIdx] = (tStep === 0 ? 1.55 : 1.05 * tFrac) * (0.65 + 0.35 * fade)
             }
           }
         }
         posAttr.needsUpdate = true
         colAttr.needsUpdate = true
+        sizeAttr.needsUpdate = true
 
         oceanUniforms.uFireworkFlash.value = THREE.MathUtils.lerp(oceanUniforms.uFireworkFlash.value, maxFlash, 0.22)
         oceanUniforms.uFireworkX.value = THREE.MathUtils.lerp(oceanUniforms.uFireworkX.value, flashX, 0.15)
         tmpColor.setHex(flashHex)
-        oceanUniforms.uFireworkColor.value.lerp(tmpColor, 0.2)
+        oceanUniforms.uFireworkColor.value.lerp(tmpColor, 0.18)
       }
 
       // Daytime gliding pelicans
@@ -2055,22 +2899,22 @@ export default function SantaMonicaPier3D({
         for (const pel of pelicans) {
           pel.group.position.x += pel.speed * dt
           if (pel.group.position.x > 64) pel.group.position.x = -62
-          pel.group.position.y = pel.baseY + Math.sin(elapsed * 1.4 + pel.phase) * 1.1
-          const flap = Math.sin(elapsed * 4.4 + pel.phase) * 0.42
+          pel.group.position.y = pel.baseY + Math.sin(elapsed * 1.3 + pel.phase) * 1.0
+          const flap = Math.sin(elapsed * 4.2 + pel.phase) * 0.38
           pel.rightWing.rotation.z = flap
           pel.leftWing.rotation.z = -flap
         }
       }
 
-      // Floating golden New Year's Day confetti
+      // Floating New Year's Day confetti (daytime NYD only)
       const showConfetti = isNYDRef.current && currentThemeKey === 'day'
       confettiInst.visible = showConfetti
       if (showConfetti) {
         for (let i = 0; i < CONFETTI_COUNT; i++) {
           const cf = confettiData[i]
           cf.y -= cf.vy * dt
-          if (cf.y < 1) cf.y = 42
-          dummy.position.set(cf.x + Math.sin(elapsed * 1.2 + cf.sway) * 1.8, cf.y, cf.z)
+          if (cf.y < 1) cf.y = 40
+          dummy.position.set(cf.x + Math.sin(elapsed * 1.2 + cf.sway) * 1.7, cf.y, cf.z)
           dummy.rotation.set(elapsed * cf.rotSpeed, elapsed * cf.rotSpeed * 0.7, cf.sway)
           dummy.scale.set(1, 1, 1)
           dummy.updateMatrix()
