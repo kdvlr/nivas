@@ -1,0 +1,50 @@
+# syntax=docker/dockerfile:1.7
+# Immutable base runtime image for Nivas (ghcr.io/kdvlr/nivas-base:latest).
+# Contains ffmpeg, deno, airplay2-rs, and the precompiled Python virtualenv.
+# Rebuilt only when pyproject.toml, Dockerfile.base, or airplay2-rs-repo/ changes.
+
+FROM mwader/static-ffmpeg:7.1 AS ffmpeg-bin
+FROM denoland/deno:bin-2.2.4 AS deno-bin
+
+FROM rust:alpine AS airplay2-builder
+WORKDIR /build
+RUN apk add --no-cache alsa-lib-dev musl-dev gcc g++ pkgconfig
+COPY airplay2-rs-repo ./
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/build/target \
+    cargo build --release -p airplay-client --example play_audio && \
+    cp /build/target/release/examples/play_audio /build/play_audio && \
+    strip /build/play_audio
+
+FROM python:3.12-slim AS py-builder
+COPY --from=ghcr.io/astral-sh/uv:0.6 /uv /usr/local/bin/uv
+WORKDIR /build
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt,sharing=locked \
+    apt-get update && apt-get install -y --no-install-recommends gcc g++
+COPY backend/pyproject.toml ./
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv venv /opt/venv && \
+    uv pip install --python /opt/venv/bin/python -r pyproject.toml && \
+    find /opt/venv/lib/python3.12/site-packages/googleapiclient/discovery_cache/documents \
+      -type f -name '*.json' ! -name 'calendar.*' ! -name 'oauth2.*' -delete && \
+    /opt/venv/bin/python -m compileall -q /opt/venv/lib/python3.12/site-packages
+
+FROM python:3.12-slim
+WORKDIR /app
+ENV PATH="/opt/venv/bin:$PATH" \
+    PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    DATA_DIR=/data \
+    AIRPLAY_IDENTITY_DIR=/data/airplay-identities \
+    STATIC_DIR=/app/static
+
+COPY --from=ffmpeg-bin /ffmpeg /ffprobe /usr/local/bin/
+COPY --from=deno-bin /deno /usr/local/bin/deno
+COPY --from=airplay2-builder /build/play_audio /usr/local/bin/airplay-play-audio
+COPY --from=py-builder /opt/venv /opt/venv
+RUN mkdir -p /app/static /app/app
+
+VOLUME /data
+EXPOSE 8000
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
