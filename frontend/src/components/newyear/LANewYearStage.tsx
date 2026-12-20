@@ -4,6 +4,7 @@ import type { SkyPhase } from '../sky/skyEngine'
 import { LA_PLATES } from './cinematic/sceneConfigs'
 
 const CinematicPlateScene = lazy(() => import('./cinematic/CinematicPlateScene'))
+const SantaMonicaToon = lazy(() => import('./toon/SantaMonicaToon'))
 
 export interface LANewYearStageProps {
   phase: SkyPhase
@@ -112,14 +113,24 @@ function LANewYearStageInner({ phase, paused, isNewYearsDay = false }: LANewYear
       >
         {/* Strictly mount ONE WebGL canvas at a time so Android WebView stays within context limits */}
         <Suspense fallback={null}>
-          <CinematicPlateScene
-            key={activeScene.id}
-            config={LA_PLATES[sceneIdx] ?? LA_PLATES[0]}
-            phase={phase}
-            paused={paused}
-            isNewYearsDay={isNewYearsDay}
-            onSceneComplete={handleSceneComplete}
-          />
+          {sceneIdx === 0 ? (
+            <SantaMonicaToon
+              key="santamonica-toon"
+              phase={phase}
+              paused={paused}
+              isNewYearsDay={isNewYearsDay}
+              onSceneComplete={handleSceneComplete}
+            />
+          ) : (
+            <CinematicPlateScene
+              key={activeScene.id}
+              config={LA_PLATES[sceneIdx] ?? LA_PLATES[0]}
+              phase={phase}
+              paused={paused}
+              isNewYearsDay={isNewYearsDay}
+              onSceneComplete={handleSceneComplete}
+            />
+          )}
         </Suspense>
 
         {/* Soft Golden-Twilight Scene Transition Veil */}
