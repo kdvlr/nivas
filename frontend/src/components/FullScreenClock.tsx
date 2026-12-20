@@ -5,7 +5,10 @@ import {
 } from '../lib/schoolMorningClock'
 import {
   generateClockQuizQuestion,
+  getNextClockDialMode,
   getQuizHandAngles,
+  type ClockDialMode,
+  type ClockQuizDifficulty,
   type ClockQuizQuestion,
 } from '../lib/clockQuiz'
 import { fireTabletConfetti } from '../lib/confettiEngine'
@@ -331,7 +334,8 @@ function readActivePaletteKey(): `${ThemeName}-${'light' | 'dark'}` {
 
 const DIAL_TICKS = Array.from({ length: 60 }, (_, idx) => {
   const isHour = idx % 5 === 0
-  return { idx, angle: idx * 6, isHour }
+  const isCardinal = idx % 15 === 0
+  return { idx, angle: idx * 6, isHour, isCardinal }
 })
 
 const CLOCK_CENTER = 220
@@ -389,8 +393,9 @@ export default function FullScreenClock({ now, onDismiss }: FullScreenClockProps
   const [paletteKey, setPaletteKey] = useState<`${ThemeName}-${'light' | 'dark'}`>(
     readActivePaletteKey,
   )
-  const [hideClues, setHideClues] = useState(false)
+  const [dialMode, setDialMode] = useState<ClockDialMode>('full')
   const [quizMode, setQuizMode] = useState(false)
+  const [quizDifficulty, setQuizDifficulty] = useState<ClockQuizDifficulty>('normal')
   const [quizPeekNumbers, setQuizPeekNumbers] = useState(false)
   const [question, setQuestion] = useState<ClockQuizQuestion>(() => generateClockQuizQuestion())
   const [wrongChoices, setWrongChoices] = useState<string[]>([])
@@ -435,29 +440,46 @@ export default function FullScreenClock({ now, onDismiss }: FullScreenClockProps
     }
   }
 
-  const handleToggleHideClues = (e: React.MouseEvent) => {
+  const handleCycleDialMode = (e: React.MouseEvent) => {
     e.stopPropagation()
-    setHideClues((prev) => !prev)
+    setDialMode((prev) => getNextClockDialMode(prev))
   }
 
-  const loadNextQuestion = (prevAnswer?: string) => {
+  const loadNextQuestion = (
+    prevAnswer?: string,
+    difficulty: ClockQuizDifficulty = quizDifficulty,
+  ) => {
     if (nextTimerRef.current) {
       clearTimeout(nextTimerRef.current)
       nextTimerRef.current = null
     }
-    setQuestion(generateClockQuizQuestion(Math.random, prevAnswer))
+    setQuestion(generateClockQuizQuestion(Math.random, prevAnswer, difficulty))
     setWrongChoices([])
     setSolved(false)
     setQuizPeekNumbers(false)
   }
 
-  const handleStartQuiz = (e: React.MouseEvent) => {
+  const handleStartQuiz = (
+    e: React.MouseEvent,
+    difficulty: ClockQuizDifficulty = quizDifficulty,
+  ) => {
     e.stopPropagation()
     setQuizMode(true)
-    setHideClues(false)
+    setQuizDifficulty(difficulty)
+    setDialMode('full')
     setScore(0)
     setStreak(0)
-    loadNextQuestion()
+    loadNextQuestion(undefined, difficulty)
+  }
+
+  const handleSwitchDifficulty = (
+    e: React.MouseEvent,
+    nextDifficulty: ClockQuizDifficulty,
+  ) => {
+    e.stopPropagation()
+    if (nextDifficulty === quizDifficulty) return
+    setQuizDifficulty(nextDifficulty)
+    loadNextQuestion(question.answer, nextDifficulty)
   }
 
   const handleExitQuiz = (e: React.MouseEvent) => {
@@ -521,7 +543,14 @@ export default function FullScreenClock({ now, onDismiss }: FullScreenClockProps
   const liveAngles = getClockHandAngles(liveNow)
   const quizAngles = getQuizHandAngles(question.hour, question.minute)
   const { hourDeg, minuteDeg, secondDeg } = quizMode ? quizAngles : liveAngles
-  const showDialNumbers = quizMode ? quizPeekNumbers : !hideClues
+  const activeDialMode: ClockDialMode = quizMode
+    ? quizPeekNumbers
+      ? 'full'
+      : quizDifficulty === 'hard'
+        ? 'cardinal-only'
+        : 'no-numbers'
+    : dialMode
+  const hideDigital = dialMode !== 'full'
   const showSecondHand = !quizMode
   const palette = CLOCK_PALETTES[paletteKey]
 
@@ -582,7 +611,7 @@ export default function FullScreenClock({ now, onDismiss }: FullScreenClockProps
             secondDeg={secondDeg}
             p={palette}
             paletteKey={paletteKey}
-            showNumbers={showDialNumbers}
+            dialMode={activeDialMode}
             showSecondHand={showSecondHand}
           />
         </svg>
@@ -595,6 +624,52 @@ export default function FullScreenClock({ now, onDismiss }: FullScreenClockProps
           className="flex flex-col items-center justify-center text-center w-full max-w-[540px] gap-4 md:gap-5 px-2"
         >
           <div className="flex flex-wrap items-center justify-center gap-2.5">
+            <div
+              role="group"
+              aria-label="Quiz difficulty"
+              className="inline-flex items-center rounded-full p-1"
+              style={{
+                background: 'var(--sc-high)',
+                border: '1px solid var(--outline-var)',
+              }}
+            >
+              <button
+                type="button"
+                onClick={(e) => handleSwitchDifficulty(e, 'normal')}
+                className="px-3.5 py-1 rounded-full text-sm md:text-base font-bold cursor-pointer transition-all"
+                style={
+                  quizDifficulty === 'normal'
+                    ? {
+                        background: 'var(--primary)',
+                        color: 'var(--on-primary)',
+                      }
+                    : {
+                        background: 'transparent',
+                        color: 'var(--on-surface-var)',
+                      }
+                }
+              >
+                Normal
+              </button>
+              <button
+                type="button"
+                onClick={(e) => handleSwitchDifficulty(e, 'hard')}
+                className="px-3.5 py-1 rounded-full text-sm md:text-base font-bold cursor-pointer transition-all"
+                style={
+                  quizDifficulty === 'hard'
+                    ? {
+                        background: 'var(--primary)',
+                        color: 'var(--on-primary)',
+                      }
+                    : {
+                        background: 'transparent',
+                        color: 'var(--on-surface-var)',
+                      }
+                }
+              >
+                🔥 Hard
+              </button>
+            </div>
             <span
               className="px-4 py-1.5 rounded-full text-sm md:text-base font-bold"
               style={{
@@ -709,19 +784,23 @@ export default function FullScreenClock({ now, onDismiss }: FullScreenClockProps
         <div className="flex flex-col items-center justify-center text-center min-w-0 max-w-full">
           <button
             type="button"
-            onClick={handleToggleHideClues}
+            onClick={handleCycleDialMode}
             title={
-              hideClues
-                ? 'Tap to reveal digital time and clock numbers'
-                : 'Tap to hide digital time and clock numbers'
+              dialMode === 'full'
+                ? 'Tap to hide digital time and clock numbers'
+                : dialMode === 'no-numbers'
+                  ? 'Tap again to keep only 12, 3, 6, and 9 ticks'
+                  : 'Tap to reveal digital time, numbers, and all ticks'
             }
             aria-label={
-              hideClues
-                ? 'Reveal digital time and clock numbers'
-                : `Current time ${timeText} ${periodText}. Tap to hide digital time and clock numbers.`
+              dialMode === 'full'
+                ? `Current time ${timeText} ${periodText}. Tap to hide digital time and clock numbers.`
+                : dialMode === 'no-numbers'
+                  ? 'Numbers hidden. Tap to remove ticks except 12, 3, 6, and 9.'
+                  : 'Only 12, 3, 6, and 9 ticks shown. Tap to restore full clock.'
             }
             className={`flex items-baseline justify-center gap-2 sm:gap-3.5 whitespace-nowrap cursor-pointer rounded-3xl px-3 py-1 transition-all duration-300 focus:outline-none ${
-              hideClues
+              hideDigital
                 ? 'opacity-0 hover:opacity-15'
                 : 'opacity-100 hover:scale-[1.02] active:scale-[0.98]'
             }`}
@@ -746,29 +825,45 @@ export default function FullScreenClock({ now, onDismiss }: FullScreenClockProps
           </button>
 
           <div
-            onClick={hideClues ? handleToggleHideClues : undefined}
+            onClick={hideDigital ? handleCycleDialMode : undefined}
             className={`mt-5 md:mt-8 font-semibold tracking-tight leading-tight text-[var(--on-surface-var)] max-w-full ${
-              hideClues ? 'cursor-pointer' : ''
+              hideDigital ? 'cursor-pointer' : ''
             }`}
             style={{ fontSize: 'clamp(1.45rem, min(3.4vw, 6.4vh), 4.5rem)' }}
           >
             {dateText}
           </div>
 
-          <button
-            type="button"
-            onClick={handleStartQuiz}
-            className="mt-6 md:mt-8 inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-base md:text-lg font-bold cursor-pointer transition-all duration-200 hover:scale-[1.04] active:scale-[0.96] focus:outline-none"
-            style={{
-              background: 'var(--sc)',
-              color: 'var(--on-surface)',
-              border: '1px solid var(--outline-var)',
-              boxShadow: 'var(--shadow-1)',
-            }}
-          >
-            <span>🎯</span>
-            <span>Quiz Mode</span>
-          </button>
+          <div className="mt-6 md:mt-8 flex flex-wrap items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={(e) => handleStartQuiz(e, 'normal')}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-base md:text-lg font-bold cursor-pointer transition-all duration-200 hover:scale-[1.04] active:scale-[0.96] focus:outline-none"
+              style={{
+                background: 'var(--sc)',
+                color: 'var(--on-surface)',
+                border: '1px solid var(--outline-var)',
+                boxShadow: 'var(--shadow-1)',
+              }}
+            >
+              <span>🎯</span>
+              <span>Quiz Mode</span>
+            </button>
+            <button
+              type="button"
+              onClick={(e) => handleStartQuiz(e, 'hard')}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-base md:text-lg font-bold cursor-pointer transition-all duration-200 hover:scale-[1.04] active:scale-[0.96] focus:outline-none"
+              style={{
+                background: 'var(--sc)',
+                color: 'var(--on-surface)',
+                border: '1px solid var(--outline-var)',
+                boxShadow: 'var(--shadow-1)',
+              }}
+            >
+              <span>🔥</span>
+              <span>Hard Quiz</span>
+            </button>
+          </div>
         </div>
       )}
     </div>
@@ -781,7 +876,7 @@ function ClockFace({
   secondDeg,
   p,
   paletteKey,
-  showNumbers,
+  dialMode,
   showSecondHand,
 }: {
   hourDeg: number
@@ -789,9 +884,14 @@ function ClockFace({
   secondDeg: number
   p: ClockPalette
   paletteKey: string
-  showNumbers: boolean
+  dialMode: ClockDialMode
   showSecondHand: boolean
 }) {
+  const showNumbers = dialMode === 'full'
+  const visibleTicks =
+    dialMode === 'cardinal-only'
+      ? DIAL_TICKS.filter((t) => t.isCardinal)
+      : DIAL_TICKS
   const hourRot = `rotate(${hourDeg} 220 220)`
   const minRot = `rotate(${minuteDeg} 220 220)`
   const secRot = `rotate(${secondDeg} 220 220)`
@@ -953,9 +1053,9 @@ function ClockFace({
         </g>
       )}
 
-      {/* 3. Middle Ring: 60 Tick indicators */}
+      {/* 3. Middle Ring: 60 Tick indicators (or 12, 3, 6, 9 only in cardinal-only mode) */}
       <g>
-        {DIAL_TICKS.map(({ idx, angle, isHour }) => (
+        {visibleTicks.map(({ idx, angle, isHour }) => (
           <g key={idx}>
             {isHour && (
               <line

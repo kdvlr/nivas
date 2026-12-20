@@ -1,14 +1,23 @@
 /**
- * Pure helper utilities for the interactive Analog Clock Quiz Mode.
- * Generates 5-minute-interval times (1:00–12:55) with pedagogically smart
- * multiple-choice distractors (off-by-one hour, off-by-5-min, swapped hands).
+ * Pure helper utilities for the interactive Analog Clock & Quiz Mode.
+ * Supports 3-stage dial clue cycling ('full' -> 'no-numbers' -> 'cardinal-only')
+ * and Normal vs Hard quiz difficulty with pedagogically smart distractors.
  */
+
+export type ClockDialMode = 'full' | 'no-numbers' | 'cardinal-only'
+export type ClockQuizDifficulty = 'normal' | 'hard'
 
 export interface ClockQuizQuestion {
   hour: number // 1..12
   minute: number // 0, 5, 10, ..., 55
   answer: string // e.g. "7:40"
   options: string[] // 4 unique shuffled options including `answer`
+}
+
+export function getNextClockDialMode(mode: ClockDialMode): ClockDialMode {
+  if (mode === 'full') return 'no-numbers'
+  if (mode === 'no-numbers') return 'cardinal-only'
+  return 'full'
 }
 
 export function formatQuizTime(hour: number, minute: number): string {
@@ -30,9 +39,12 @@ export function getQuizHandAngles(hour: number, minute: number): {
   }
 }
 
+const HARD_NON_CARDINAL_MINUTES = [5, 10, 20, 25, 35, 40, 50, 55] as const
+
 export function generateClockQuizQuestion(
   rng: () => number = Math.random,
   previousAnswer?: string,
+  difficulty: ClockQuizDifficulty = 'normal',
 ): ClockQuizQuestion {
   let hour = 1
   let minute = 0
@@ -41,7 +53,12 @@ export function generateClockQuizQuestion(
   // Avoid repeating the exact same question back-to-back
   for (let attempt = 0; attempt < 8; attempt++) {
     hour = Math.floor(rng() * 12) + 1
-    minute = Math.floor(rng() * 12) * 5
+    if (difficulty === 'hard') {
+      // Non-cardinal 5-minute marks land in the blank spaces between 12, 3, 6, and 9
+      minute = HARD_NON_CARDINAL_MINUTES[Math.floor(rng() * HARD_NON_CARDINAL_MINUTES.length)]
+    } else {
+      minute = Math.floor(rng() * 12) * 5
+    }
     answer = formatQuizTime(hour, minute)
     if (answer !== previousAnswer) break
   }
@@ -54,16 +71,25 @@ export function generateClockQuizQuestion(
     }
   }
 
-  // 1. Classic teaching trap: next hour when minute >= 35, else previous hour
-  addIfNew(minute >= 35 ? hour + 1 : hour - 1, minute)
+  if (difficulty === 'hard') {
+    // Tighter distractors for Hard Mode (cardinal-only dial):
+    // 1. Off-by-one hour trap (next hour when minute >= 35, else previous hour)
+    addIfNew(minute >= 35 ? hour + 1 : hour - 1, minute)
+    // 2 & 3. Both adjacent +/- 5 minute ticks around the unmarked target
+    addIfNew(hour, minute + 5)
+    addIfNew(hour, minute - 5)
+  } else {
+    // 1. Classic teaching trap: next hour when minute >= 35, else previous hour
+    addIfNew(minute >= 35 ? hour + 1 : hour - 1, minute)
 
-  // 2. Classic 5-minute slip (+/- 5 mins)
-  addIfNew(hour, minute + (rng() < 0.5 ? 5 : -5))
+    // 2. Classic 5-minute slip (+/- 5 mins)
+    addIfNew(hour, minute + (rng() < 0.5 ? 5 : -5))
 
-  // 3. Swapped-hand or opposite-minute distractor
-  const swappedHour = minute === 0 ? 12 : Math.floor(minute / 5)
-  const swappedMin = (hour % 12) * 5
-  addIfNew(swappedHour, swappedMin)
+    // 3. Swapped-hand or opposite-minute distractor
+    const swappedHour = minute === 0 ? 12 : Math.floor(minute / 5)
+    const swappedMin = (hour % 12) * 5
+    addIfNew(swappedHour, swappedMin)
+  }
 
   // 4. Fallbacks in case any candidate collided (e.g., 6:30 or 12:00)
   const fallbackOffsets: [number, number][] = [
