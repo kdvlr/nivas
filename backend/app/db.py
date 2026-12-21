@@ -97,6 +97,14 @@ def init_db() -> None:
             conn.execute(text("ALTER TABLE recipes ADD COLUMN nutrition JSON DEFAULT NULL"))
         except Exception:
             pass
+        try:
+            conn.execute(text("ALTER TABLE chores ADD COLUMN repeatable BOOLEAN DEFAULT 0"))
+        except Exception:
+            pass
+        try:
+            conn.execute(text("ALTER TABLE chores ADD COLUMN completion_count INTEGER DEFAULT 0"))
+        except Exception:
+            pass
         # Performance indexes for hot dashboard queries
         conn.execute(
             text(

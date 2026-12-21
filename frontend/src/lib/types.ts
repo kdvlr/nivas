@@ -147,6 +147,8 @@ export interface ChoreItem {
   due_date: string
   notes: string
   recurrence: string
+  repeatable?: boolean
+  completion_count?: number
   completed: boolean
   completed_at: string | null
   created_at: string

@@ -512,5 +512,93 @@ async def test_penalty_chore_resets_next_day_preserving_ledger_and_no_auto_deduc
     assert db.get(Chore, penalty_card.id) is not None
 
 
+async def test_repeatable_chore_multi_log_undo_and_next_day_reset(db, monkeypatch):
+    from datetime import timedelta
+    from zoneinfo import ZoneInfo
+    from app.config import get_settings
+    from app.routers.chores import (
+        create_chore,
+        log_repeatable_chore,
+        list_chores,
+        ChoreCreate,
+        ChoreLogRequest,
+    )
+    from app.routers.rewards import check_missed_chores, _get_balance_breakdown
+
+    async def mock_broadcast(*args, **kwargs):
+        pass
+
+    monkeypatch.setattr("app.routers.chores.manager.broadcast", mock_broadcast)
+    monkeypatch.setattr("app.routers.chores.manager.broadcast_threadsafe", lambda *args, **kwargs: None)
+    monkeypatch.setattr("app.routers.rewards.manager.broadcast_threadsafe", lambda *args, **kwargs: None)
+    test_session_maker = sessionmaker(bind=db.bind, expire_on_commit=False)
+    monkeypatch.setattr("app.routers.rewards.SessionLocal", test_session_maker)
+
+    tz = ZoneInfo(get_settings().tz)
+    today_date = datetime.now(tz).date()
+    yesterday = (today_date - timedelta(days=1)).isoformat()
+
+    # Create a repeatable positive chore and a repeatable penalty chore
+    bonus = await create_chore(
+        ChoreCreate(title="Extra Reading", assigned_to="Swara", coins=5, repeatable=True),
+        db=db,
+    )
+    penalty = await create_chore(
+        ChoreCreate(title="Interrupting", assigned_to="Swara", coins=-3, repeatable=True),
+        db=db,
+    )
+    assert bonus["repeatable"] is True
+    assert bonus["completion_count"] == 0
+    assert penalty["repeatable"] is True
+
+    # Tap bonus 3 times -> +15 coins, still not marked completed
+    for expected in (1, 2, 3):
+        res = await log_repeatable_chore(bonus["id"], ChoreLogRequest(delta=1), db=db)
+        assert res["completion_count"] == expected
+        assert res["completed"] is False
+    assert _get_balance_breakdown(db, "Swara")["earned"] == 15
+    assert _get_balance_breakdown(db, "Swara")["balance"] == 15
+
+    # Tap penalty 2 times -> -6 coins (net +9)
+    await log_repeatable_chore(penalty["id"], ChoreLogRequest(delta=1), db=db)
+    res_p2 = await log_repeatable_chore(penalty["id"], ChoreLogRequest(delta=1), db=db)
+    assert res_p2["completion_count"] == 2
+    assert _get_balance_breakdown(db, "Swara")["lost"] == -6
+    assert _get_balance_breakdown(db, "Swara")["balance"] == 9
+
+    # Undo 1 bonus tap -> +10 earned, net +4
+    res_undo = await log_repeatable_chore(bonus["id"], ChoreLogRequest(delta=-1), db=db)
+    assert res_undo["completion_count"] == 2
+    assert _get_balance_breakdown(db, "Swara")["earned"] == 10
+    assert _get_balance_breakdown(db, "Swara")["balance"] == 4
+
+    # Undo both penalty taps -> back to 0 lost, ledger row removed cleanly
+    await log_repeatable_chore(penalty["id"], ChoreLogRequest(delta=-1), db=db)
+    res_p0 = await log_repeatable_chore(penalty["id"], ChoreLogRequest(delta=-1), db=db)
+    assert res_p0["completion_count"] == 0
+    assert _get_balance_breakdown(db, "Swara")["lost"] == 0
+    assert _get_balance_breakdown(db, "Swara")["balance"] == 10
+
+    # End-of-day rollover resets completion_count to 0, keeps repeatable chores alive,
+    # preserves earned ledger balance, and never docks missed-chore penalties!
+    check_missed_chores()
+    db.expire_all()
+    bonus_row = db.get(Chore, bonus["id"])
+    penalty_row = db.get(Chore, penalty["id"])
+    assert bonus_row is not None and bonus_row.completion_count == 0
+    assert penalty_row is not None and penalty_row.completion_count == 0
+    assert _get_balance_breakdown(db, "Swara")["balance"] == 10
+
+    # Simulate yesterday activity on list_chores -> resets count cleanly on new day
+    bonus_row.due_date = yesterday
+    bonus_row.completion_count = 4
+    db.commit()
+    rows = list_chores(person="Swara", db=db)
+    refreshed_bonus = next(r for r in rows if r["id"] == bonus["id"])
+    assert refreshed_bonus["completion_count"] == 0
+    assert refreshed_bonus["due_date"] == today_date.isoformat()
+    assert _get_balance_breakdown(db, "Swara")["balance"] == 10
+
+
 
 

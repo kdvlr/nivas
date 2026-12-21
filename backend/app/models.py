@@ -156,6 +156,8 @@ class Chore(Base):
     completed: Mapped[bool] = mapped_column(Boolean, default=False)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     recurrence: Mapped[str] = mapped_column(String, default="")  # "" = one-off, "daily", "weekly:0,2,4"
+    repeatable: Mapped[bool] = mapped_column(Boolean, default=False)  # True = multi-check tally chore
+    completion_count: Mapped[int] = mapped_column(Integer, default=0)  # taps logged in current day/occurrence
     last_reset_date: Mapped[str] = mapped_column(String, default="")  # ISO date of last reset
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 

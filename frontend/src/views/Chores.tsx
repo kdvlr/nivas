@@ -5,7 +5,7 @@ import Avatar from '../components/Avatar'
 import CoinIcon from '../components/CoinIcon'
 import Icon from '../components/Icon'
 import { api } from '../lib/api'
-import { isChoreActionableToday, isPenaltyChore, sortTodayChores } from '../lib/chores'
+import { isChoreActionableToday, isPenaltyChore, isRepeatableChore, sortTodayChores } from '../lib/chores'
 import { useData, todayISO, fmtDate } from '../lib/hooks'
 import type { ChoreItem, CoinBalance } from '../lib/types'
 import { useCelebration } from '../components/celebrations/CelebrationContext'
@@ -50,6 +50,7 @@ interface Draft {
   due: string
   recurrence: '' | 'daily' | 'weekly' | 'biweekly' | 'monthly:day' | 'monthly:weekday'
   weekDays: number[]
+  repeatable: boolean
 }
 
 const emptyDraft = (): Draft => ({
@@ -59,6 +60,7 @@ const emptyDraft = (): Draft => ({
   due: todayISO(),
   recurrence: 'daily',
   weekDays: [],
+  repeatable: false,
 })
 
 const draftFrom = (c: ChoreItem): Draft => {
@@ -85,6 +87,7 @@ const draftFrom = (c: ChoreItem): Draft => {
     due: c.due_date || todayISO(),
     recurrence: rec,
     weekDays,
+    repeatable: Boolean(c.repeatable),
   }
 }
 
@@ -149,6 +152,7 @@ function ChoreCard({
   chore,
   isCompleting,
   onToggle,
+  onUndo,
   onEdit,
   onDelete,
   showPerson,
@@ -158,6 +162,7 @@ function ChoreCard({
   chore: ChoreItem
   isCompleting?: boolean
   onToggle: (c: ChoreItem) => void
+  onUndo?: (c: ChoreItem) => void
   onEdit: (c: ChoreItem) => void
   onDelete: (c: ChoreItem) => void
   showPerson?: boolean
@@ -172,14 +177,17 @@ function ChoreCard({
 
   const d = density ?? getChoreDensity(1)
 
-  const isChecked = isCompleting || chore.completed
+  const isRepeatable = Boolean(chore.repeatable)
+  const repeatCount = chore.completion_count ?? 0
+  const isChecked = isCompleting || (!isRepeatable && chore.completed)
   const isPenalty = chore.coins < 0
+  const totalSigned = chore.coins * repeatCount
 
   return (
     <motion.div
       initial={{ opacity: 0, scale: 0.95 }}
       animate={{
-        opacity: isCompleting ? 1 : chore.completed ? 0.6 : 1,
+        opacity: isCompleting ? 1 : !isRepeatable && chore.completed ? 0.6 : 1,
         scale: isCompleting ? 1.02 : 1,
       }}
       exit={{ opacity: 0, scale: 0.95 }}
@@ -259,12 +267,16 @@ function ChoreCard({
               ? isPenalty
                 ? 'border-rose-500 bg-rose-500 text-white shadow-sm shadow-rose-500/30'
                 : 'border-emerald-500 bg-emerald-500 text-white shadow-sm shadow-emerald-500/30'
-              : isPenalty
-                ? 'border-rose-400/50 text-transparent'
-                : 'border-teal-300/40 text-transparent'
+              : isRepeatable
+                ? isPenalty
+                  ? 'border-rose-400/70 bg-rose-500/10 text-rose-500 dark:text-rose-400'
+                  : 'border-emerald-400/70 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                : isPenalty
+                  ? 'border-rose-400/50 text-transparent'
+                  : 'border-teal-300/40 text-transparent'
           }`}
         >
-          {isChecked ? (isPenalty ? '✕' : '✓') : ''}
+          {isChecked ? (isPenalty ? '✕' : '✓') : isRepeatable ? (isPenalty ? '−' : '+') : ''}
         </motion.span>
         <span className="min-w-0 flex-1">
           <span
@@ -273,7 +285,7 @@ function ChoreCard({
                 ? isPenalty
                   ? 'text-rose-700 dark:text-rose-300 font-semibold'
                   : 'text-emerald-700 dark:text-emerald-300 font-semibold'
-                : chore.completed
+                : !isRepeatable && chore.completed
                   ? 'line-through text-ink-soft'
                   : 'text-ink'
             }`}
@@ -300,6 +312,23 @@ function ChoreCard({
                 Penalty
               </span>
             )}
+            {isRepeatable && (
+              repeatCount > 0 ? (
+                <span
+                  className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.2 font-bold text-[0.65rem] uppercase tracking-wider ${
+                    isPenalty
+                      ? 'bg-rose-500/20 text-rose-600 dark:text-rose-300'
+                      : 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
+                  }`}
+                >
+                  ×{repeatCount} today ({totalSigned > 0 ? `+${totalSigned}` : totalSigned})
+                </span>
+              ) : (
+                <span className="inline-flex items-center rounded-md bg-indigo-500/15 px-1.5 py-0.2 font-semibold text-indigo-600 dark:text-indigo-300 text-[0.65rem] uppercase tracking-wider">
+                  ♾️ Multi-check
+                </span>
+              )
+            )}
           </span>
         </span>
         <span
@@ -311,6 +340,21 @@ function ChoreCard({
           <CoinIcon className={d.coinIconSize} />
           {isPenalty ? ` ${Math.abs(chore.coins)}` : ` ×${chore.coins}`}
         </span>
+        {isRepeatable && repeatCount > 0 && onUndo && (
+          <motion.button
+            whileHover={{ scale: 1.1 }}
+            whileTap={{ scale: 0.9 }}
+            onClick={(e) => {
+              e.stopPropagation()
+              onUndo(chore)
+            }}
+            className={`btn-glass flex shrink-0 items-center justify-center !text-ink-soft cursor-pointer ${d.btnSize}`}
+            title="Undo last tap"
+            aria-label={`Undo last ${chore.title} tap`}
+          >
+            <Icon name="undo" className={d.iconSize} />
+          </motion.button>
+        )}
         <motion.button
           whileHover={{ scale: 1.1 }}
           whileTap={{ scale: 0.9 }}
@@ -456,7 +500,8 @@ export default function Chores() {
 
   const toggle = async (chore: ChoreItem) => {
     if (completingId !== null) return
-    const completing = !chore.completed
+    const isRepeatable = Boolean(chore.repeatable)
+    const completing = isRepeatable || !chore.completed
     if (completing) {
       setCompletingId(chore.id)
       if (typeof navigator !== 'undefined' && navigator.vibrate) {
@@ -482,7 +527,11 @@ export default function Chores() {
       }
 
       try {
-        await api.patch(`/api/chores/${chore.id}`, { completed: true })
+        if (isRepeatable) {
+          await api.post(`/api/chores/${chore.id}/log`, { delta: 1 })
+        } else {
+          await api.patch(`/api/chores/${chore.id}`, { completed: true })
+        }
       } catch (err) {
         console.error('Failed to complete chore', err)
         setCompletingId(null)
@@ -508,6 +557,12 @@ export default function Chores() {
       await api.patch(`/api/chores/${chore.id}`, { completed: false })
       reload()
     }
+  }
+
+  const undoRepeatable = async (chore: ChoreItem) => {
+    if (completingId !== null || !chore.repeatable || !(chore.completion_count ?? 0)) return
+    await api.post(`/api/chores/${chore.id}/log`, { delta: -1 })
+    reload()
   }
 
   const deleteChore = async (chore: ChoreItem) => {
@@ -539,6 +594,7 @@ export default function Chores() {
         coins: draft.coins,
         due_date: draft.due,
         recurrence,
+        repeatable: draft.repeatable,
       }
       await api.patch(`/api/chores/${draft.id}`, body)
     } else {
@@ -553,6 +609,7 @@ export default function Chores() {
           coins: draft.coins,
           due_date: draft.due,
           recurrence,
+          repeatable: draft.repeatable,
         })
       }
     }
@@ -798,7 +855,7 @@ export default function Chores() {
                     else if (tier === 2) medal = '🥉'
                   }
 
-                  const positiveToday = todayList.filter((c) => !isPenaltyChore(c))
+                  const positiveToday = todayList.filter((c) => !isPenaltyChore(c) && !isRepeatableChore(c))
                   const openPositiveCount = positiveToday.filter((c) => !c.completed).length
 
                   return (
@@ -864,6 +921,7 @@ export default function Chores() {
                               density={density}
                               isCompleting={completingId === chore.id}
                               onToggle={toggle}
+                              onUndo={undoRepeatable}
                               onEdit={(c) => setDraft(draftFrom(c))}
                               onDelete={deleteChore}
                             />
@@ -920,11 +978,12 @@ export default function Chores() {
             {!draft.id && (
               <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
                 {[
-                  { title: 'Do dishes', coins: 5, recurrence: 'daily', isPenalty: false },
-                  { title: 'Take out trash', coins: 10, recurrence: 'weekly', weekDays: [2], isPenalty: false }, // Wed
-                  { title: 'Clean room', coins: 15, recurrence: 'weekly', weekDays: [5], isPenalty: false }, // Sat
-                  { title: 'Feed pets', coins: 5, recurrence: 'daily', isPenalty: false },
-                  { title: 'Room Not Clean', coins: -10, recurrence: 'daily', isPenalty: true },
+                  { title: 'Do dishes', coins: 5, recurrence: 'daily', isPenalty: false, repeatable: false },
+                  { title: 'Extra Help', coins: 5, recurrence: 'daily', isPenalty: false, repeatable: true },
+                  { title: 'Take out trash', coins: 10, recurrence: 'weekly', weekDays: [2], isPenalty: false, repeatable: false }, // Wed
+                  { title: 'Clean room', coins: 15, recurrence: 'weekly', weekDays: [5], isPenalty: false, repeatable: false }, // Sat
+                  { title: 'Room Not Clean', coins: -10, recurrence: 'daily', isPenalty: true, repeatable: false },
+                  { title: 'Repeat Penalty', coins: -5, recurrence: 'daily', isPenalty: true, repeatable: true },
                 ].map((tpl) => (
                   <button
                     key={tpl.title}
@@ -936,6 +995,7 @@ export default function Chores() {
                         coins: tpl.coins,
                         recurrence: tpl.recurrence as any,
                         weekDays: tpl.weekDays || [],
+                        repeatable: tpl.repeatable,
                       })
                     }
                     className={`shrink-0 rounded-full px-3.5 py-1.5 text-sm font-medium border transition-transform active:scale-95 flex items-center gap-1.5 ${
@@ -944,7 +1004,7 @@ export default function Chores() {
                         : 'bg-sky-50 dark:bg-sky-900/30 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800 hover:bg-sky-100'
                     }`}
                   >
-                    <span>{tpl.isPenalty ? '⚠️' : '+'}</span>
+                    <span>{tpl.isPenalty ? '⚠️' : tpl.repeatable ? '♾️' : '+'}</span>
                     <span>{tpl.title}</span>
                     <span className="font-bold opacity-80">({tpl.coins > 0 ? `+${tpl.coins}` : tpl.coins})</span>
                   </button>
@@ -1047,10 +1107,44 @@ export default function Chores() {
                     <CoinIcon className="h-6 w-6 text-amber-500" />
                     <span className={`text-sm font-medium ${draft.coins < 0 ? 'text-rose-500 dark:text-rose-400 font-semibold' : 'text-ink-soft'}`}>
                       {draft.coins < 0 ? 'coins deducted' : 'coins earned'}
+                      {draft.repeatable ? ' per tap' : ''}
                     </span>
                   </div>
                 </div>
               </div>
+            </div>
+            {/* Check-off Mode (Single vs Multi-check) */}
+            <div className="flex flex-col gap-1.5">
+              <span className="text-base font-semibold text-ink-soft">Check-off Mode</span>
+              <div className="inline-flex w-fit rounded-xl p-1 bg-[var(--surface-container-low)] border border-[var(--outline-var)]">
+                <button
+                  type="button"
+                  onClick={() => setDraft({ ...draft, repeatable: false })}
+                  className={`rounded-lg px-4 py-2 text-sm font-semibold transition-all cursor-pointer ${
+                    !draft.repeatable
+                      ? 'bg-[var(--primary)] text-[var(--on-primary)] shadow-sm'
+                      : 'text-ink-soft hover:text-ink'
+                  }`}
+                >
+                  ✓ Once
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDraft({ ...draft, repeatable: true })}
+                  className={`rounded-lg px-4 py-2 text-sm font-semibold transition-all cursor-pointer ${
+                    draft.repeatable
+                      ? 'bg-indigo-500 text-white shadow-sm'
+                      : 'text-ink-soft hover:text-ink'
+                  }`}
+                >
+                  ♾️ Multi-check
+                </button>
+              </div>
+              {draft.repeatable && (
+                <p className="text-xs text-ink-soft">
+                  Tap multiple times per day to {draft.coins < 0 ? 'deduct' : 'add'} {Math.abs(draft.coins)} coin{Math.abs(draft.coins) === 1 ? '' : 's'} each time. Resets count each morning.
+                </p>
+              )}
             </div>
             {/* Recurrence */}
             <label className="flex flex-col gap-2 text-lg font-medium text-ink-soft">

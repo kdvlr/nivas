@@ -39,6 +39,7 @@ class ChoreCreate(BaseModel):
     due_date: str = ""
     notes: str = ""
     recurrence: str = ""  # "" = one-off, "daily", "weekly:0,2,4"
+    repeatable: bool = False
 
 
 class ChorePatch(BaseModel):
@@ -49,6 +50,11 @@ class ChorePatch(BaseModel):
     notes: str | None = None
     completed: bool | None = None
     recurrence: str | None = None
+    repeatable: bool | None = None
+
+
+class ChoreLogRequest(BaseModel):
+    delta: int = 1  # +1 to log a completion/penalty, -1 to undo one tap
 
 
 def _chore_dict(c: Chore) -> dict:
@@ -62,6 +68,8 @@ def _chore_dict(c: Chore) -> dict:
         "completed": c.completed,
         "completed_at": c.completed_at.isoformat() if c.completed_at else None,
         "recurrence": c.recurrence,
+        "repeatable": bool(c.repeatable),
+        "completion_count": int(c.completion_count or 0),
         "last_reset_date": c.last_reset_date,
         "created_at": c.created_at.isoformat() if c.created_at else None,
     }
@@ -138,7 +146,27 @@ def list_chores(
         created_date = _local_date(c.created_at, tz)
         completed_on_past_day = bool(c.completed and completed_date is not None and completed_date < today)
 
-        if c.coins < 0:
+        if c.repeatable:
+            # Multi-check tally chores (positive or penalty): never auto-dock missed points or auto-delete;
+            # reset daily count cleanly when a new day starts.
+            had_past_activity = bool(
+                (c.completion_count or 0) > 0 and completed_date is not None and completed_date < today
+            )
+            should_reset = (
+                (orig_due is not None and orig_due < today)
+                or (orig_due is None and (completed_on_past_day or had_past_activity))
+            )
+            if should_reset:
+                c.completed = False
+                c.completed_at = None
+                c.completion_count = 0
+                c.last_reset_date = today_iso
+                if c.recurrence:
+                    c.due_date = next_due_date(today, c.recurrence, ref_date=orig_due).isoformat()
+                elif orig_due is not None:
+                    c.due_date = today_iso
+                has_changes = True
+        elif c.coins < 0:
             # Manual penalty buttons: never auto-deduct if unselected; reset cleanly on a new day
             should_reset = (orig_due is not None and orig_due < today) or (orig_due is None and completed_on_past_day)
             if should_reset:
@@ -205,7 +233,7 @@ async def create_chore(body: ChoreCreate, db: Session = Depends(get_db)):
         orig_due = _parse_iso_date(due_date)
         ref = max(orig_due, today) if orig_due else today
         due_date = next_due_date(ref, body.recurrence, ref_date=orig_due).isoformat()
-    elif not due_date and body.coins >= 0:
+    elif not due_date and body.coins >= 0 and not body.repeatable:
         due_date = today.isoformat()
     row = Chore(
         title=body.title.strip(),
@@ -214,6 +242,8 @@ async def create_chore(body: ChoreCreate, db: Session = Depends(get_db)):
         due_date=due_date,
         notes=body.notes,
         recurrence=body.recurrence,
+        repeatable=body.repeatable,
+        completion_count=0,
     )
     db.add(row)
     db.commit()
@@ -243,6 +273,10 @@ async def patch_chore(chore_id: int, body: ChorePatch, db: Session = Depends(get
             orig_due = _parse_iso_date(row.due_date)
             ref = max(orig_due, today) if orig_due else today
             row.due_date = next_due_date(ref, body.recurrence, ref_date=orig_due).isoformat()
+    if body.repeatable is not None:
+        row.repeatable = body.repeatable
+        if body.repeatable:
+            row.completed = False
     if body.completed is not None and body.completed != row.completed:
         row.completed = body.completed
         if body.completed:
@@ -288,6 +322,72 @@ async def patch_chore(chore_id: int, body: ChorePatch, db: Session = Depends(get
                 CoinTransaction.reference_id == row.id,
                 CoinTransaction.occurrence_date.in_([occurrence_date, today_iso]),
             ).delete(synchronize_session="fetch")
+    db.commit()
+    await manager.broadcast("chores")
+    await manager.broadcast("rewards")
+    return _chore_dict(row)
+
+
+@router.post("/{chore_id}/log")
+async def log_repeatable_chore(
+    chore_id: int,
+    body: ChoreLogRequest = ChoreLogRequest(),
+    db: Session = Depends(get_db),
+):
+    """Increment (+1) or undo (-1) a repeatable multi-check chore occurrence for today."""
+    if body.delta not in (1, -1):
+        raise HTTPException(400, "delta must be 1 or -1")
+    row = db.get(Chore, chore_id)
+    if row is None:
+        raise HTTPException(404)
+    if not row.repeatable:
+        raise HTTPException(400, "chore is not repeatable")
+
+    tz = ZoneInfo(get_settings().tz)
+    today_iso = datetime.now(tz).date().isoformat()
+    current_count = int(row.completion_count or 0)
+    new_count = max(0, current_count + body.delta)
+    if new_count == current_count:
+        return _chore_dict(row)
+
+    row.completion_count = new_count
+    row.completed = False
+    row.completed_at = datetime.now(timezone.utc) if new_count > 0 else None
+
+    if row.assigned_to:
+        occ_date = _occurrence_date(row)
+        total_amount = row.coins * new_count
+        if new_count == 0:
+            db.query(CoinTransaction).filter(
+                CoinTransaction.reason == "chore_completed",
+                CoinTransaction.reference_id == row.id,
+                CoinTransaction.occurrence_date.in_([occ_date, today_iso]),
+            ).delete(synchronize_session="fetch")
+        else:
+            existing = (
+                db.query(CoinTransaction)
+                .filter(
+                    CoinTransaction.reason == "chore_completed",
+                    CoinTransaction.reference_id == row.id,
+                    CoinTransaction.occurrence_date == occ_date,
+                )
+                .first()
+            )
+            if existing is None:
+                db.add(
+                    CoinTransaction(
+                        person_name=row.assigned_to,
+                        amount=total_amount,
+                        reason="chore_completed",
+                        reference_id=row.id,
+                        occurrence_date=occ_date,
+                    )
+                )
+            else:
+                existing.person_name = row.assigned_to
+                existing.amount = total_amount
+                existing.created_at = datetime.now(timezone.utc)
+
     db.commit()
     await manager.broadcast("chores")
     await manager.broadcast("rewards")

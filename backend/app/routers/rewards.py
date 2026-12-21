@@ -494,6 +494,21 @@ def check_missed_chores() -> None:
         for chore in chores:
             orig_due = _parse_iso_date(chore.due_date)
 
+            if chore.repeatable:
+                # Multi-check tally chores (positive or penalty): never auto-dock missed points or auto-delete;
+                # reset daily count cleanly for the next day.
+                if (orig_due is None or orig_due <= today) and chore.last_reset_date != today_iso:
+                    chore.completed = False
+                    chore.completed_at = None
+                    chore.completion_count = 0
+                    chore.last_reset_date = today_iso
+                    if chore.recurrence:
+                        chore.due_date = next_due_date(tomorrow, chore.recurrence, ref_date=orig_due).isoformat()
+                    elif orig_due is not None:
+                        chore.due_date = tomorrow.isoformat()
+                    has_changes = True
+                continue
+
             if chore.coins < 0:
                 # Penalty items: untouched penalties do not change total score; reset for next day
                 if (orig_due is None or orig_due <= today) and chore.last_reset_date != today_iso:

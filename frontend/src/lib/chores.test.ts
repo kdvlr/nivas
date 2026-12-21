@@ -4,6 +4,7 @@ import {
   isChoreActionableToday,
   isDailyProgressChore,
   isPenaltyChore,
+  isRepeatableChore,
   sortTodayChores,
 } from './chores.ts'
 
@@ -54,6 +55,28 @@ describe('Same-day chores & penalty helpers', () => {
     assert.deepEqual(
       sorted.map((c) => c.id),
       [3, 2, 1],
+    )
+  })
+
+  it('excludes multi-check repeatable chores from daily progress counts and orders them below mandatory chores', () => {
+    assert.equal(isRepeatableChore({ repeatable: true }), true)
+    assert.equal(isRepeatableChore({ repeatable: false }), false)
+    assert.equal(isRepeatableChore({}), false)
+
+    const items = [
+      { id: 1, title: 'Repeat Penalty', coins: -5, due_date: today, completed: false, repeatable: true },
+      { id: 2, title: 'Extra Help', coins: 5, due_date: today, completed: false, repeatable: true },
+      { id: 3, title: 'Make bed', coins: 3, due_date: today, completed: false, repeatable: false },
+      { id: 4, title: 'Do dishes', coins: 5, due_date: today, completed: true, repeatable: false },
+    ]
+
+    assert.deepEqual(
+      items.filter((c) => isDailyProgressChore(c, today)).map((c) => c.id),
+      [3, 4],
+    )
+    assert.deepEqual(
+      sortTodayChores(items).map((c) => c.id),
+      [3, 4, 2, 1],
     )
   })
 })
